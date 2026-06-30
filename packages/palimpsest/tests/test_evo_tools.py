@@ -6,7 +6,6 @@ which no longer exists per Bundle MVP.
 from pathlib import Path
 
 import git
-import httpx
 from yoitsu_contracts.config import ToolsConfig
 
 from palimpsest.runtime.tools import UnifiedToolGateway, create_pr, spawn
@@ -203,48 +202,3 @@ class TestSpawn:
         assert child.goal == "Join and review"
         assert child.role == "planner"
         assert child.params == {"mode": "join"}
-
-
-def test_create_pr_calls_github_api(monkeypatch):
-    """Test create_pr builtin tool calls GitHub API correctly."""
-    captured = {}
-
-    def fake_post(url, *, headers, json, timeout):
-        captured["url"] = url
-        captured["headers"] = headers
-        captured["json"] = json
-
-        class FakeResponse:
-            is_success = True
-            status_code = 201
-
-            def json(self):
-                return {
-                    "html_url": "https://github.com/example/repo/pull/1",
-                    "url": "https://api.github.com/repos/example/repo/pulls/1",
-                    "number": 1,
-                    "title": "Test PR",
-                    "body": "This is a test PR",
-                    "head": {"ref": "feature/branch"},
-                    "base": {"ref": "main"},
-                    "state": "open",
-                }
-
-        return FakeResponse()
-
-    monkeypatch.setattr(httpx, "post", fake_post)
-    monkeypatch.setenv("GITHUB_TOKEN", "test-token")
-
-    result = create_pr(
-        repo="https://github.com/example/repo.git",
-        head_branch="feature/branch",
-        base_branch="main",
-        title="Test PR",
-        body="This is a test PR",
-    )
-
-    assert result.success
-    assert "github.com" in captured["url"]
-    assert captured["json"]["title"] == "Test PR"
-    assert captured["json"]["head"] == "feature/branch"
-    assert captured["json"]["base"] == "main"

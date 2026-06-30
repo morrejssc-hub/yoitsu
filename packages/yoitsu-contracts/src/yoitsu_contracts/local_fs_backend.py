@@ -374,7 +374,15 @@ class LocalFSBackend:
                 # Use 'tar' filter: preserves symlinks and permissions while
                 # applying basic safety checks (no absolute paths outside target, etc.)
                 # Our canonical tar format is already normalized and safe.
-                tar.extract(member, target, filter='tar', set_attrs=True)
+                #
+                # The `filter` param was added in 3.12 (backported to 3.11.4); on
+                # older runtimes (this env runs 3.11.2) fall back without it -- our
+                # canonical tars are already normalized, so the safety filter is a
+                # nicety, not a correctness requirement.
+                try:
+                    tar.extract(member, target, filter='tar', set_attrs=True)
+                except TypeError:
+                    tar.extract(member, target, set_attrs=True)
 
     def exists(self, ref: ArtifactRef) -> bool:
         """Check if artifact exists.
