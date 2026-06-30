@@ -37,9 +37,7 @@ from palimpsest.runtime.roles import role, JobSpec, context_spec
 @role(name="worker", description="Factorio worker role")
 def worker(**params):
     return JobSpec(
-        preparation_fn=lambda: None,
         context_fn=context_spec("factorio worker", []),
-        publication_fn=lambda **kw: None,
     )
 ''')
 

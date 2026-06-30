@@ -3,31 +3,32 @@
 The runner is part of the Runtime (skeleton) — it is immutable and not
 subject to Agent self-evolution.  It orchestrates:
 
-  1. Preparation  (workspace setup, artifact materialization, resource init)
-  2. Context      (system prompt, goal, tools, event-derived context)
-  3. Interaction  (LLM calls + tool execution loop)
-  4. Publication   (artifact store + optional git push + completion event)
+  1. Setup       (capability setup; or scratch dir for needs=[])
+  2. Context     (system prompt, goal, tools, event-derived context)
+  3. Interaction (LLM calls + tool execution loop)
+  4. Finalize    (capability finalize; or no-op for needs=[])
 
 Architecture note: Why are the stages fixed and not event-driven?
 During the runtime redesign exploration (2026-04), an alternative was
 considered where stages could be selected dynamically via an event-driven
 kernel. This was rejected because the four stages form a causal dependency
 chain: context cannot be built without a workspace, interaction cannot
-start without context, publication cannot happen without interaction
-output. An event-driven selector that always walks 1→2→3→4 adds overhead
-without flexibility. Variation between task types belongs in stage
-*implementations* (different preparation_fn, different publication_fn),
-not in stage *topology*.
+start without context, finalize cannot happen without interaction output.
+An event-driven selector that always walks 1→2→3→4 adds overhead without
+flexibility. Variation between task types belongs in capability
+*implementations*, not in stage *topology*.
 
 Stage-level events (transitions, job-started, cleanup issues) are emitted
 by the stage functions themselves.  The runner only emits job-lifecycle
 events (completed / failed) and orchestration-level events.
+
+ADR-0016: capability path is the ONLY path. needs==[] means zero capabilities,
+scratch workspace (tempfile.mkdtemp), no git, no publication.
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict, is_dataclass
-import inspect
 import io
 import os
 import signal
@@ -47,6 +48,7 @@ from palimpsest.emitter import EventEmitter
 from palimpsest.events import (
     JobCompletedData,
     JobFailedData,
+    JobStartedData,
     RuntimeIssueData,
 )
 from palimpsest.runtime import (
@@ -62,10 +64,7 @@ from palimpsest.runtime.roles import JobSpec
 from palimpsest.stages import (
     build_context,
     finalize_workspace_after_job,
-    PublicationGuardrailViolation,
     run_interaction_loop,
-    run_preparation,  # ADR-0009: canonical name
-    setup_workspace,  # Backward compatibility alias
 )
 
 # The evolvable repo is always located at <project_root>/evo.
@@ -83,14 +82,14 @@ class ControlledJobFailure(Exception):
 
 def run_job(config: JobConfig) -> None:
     """Resolve the role into a JobSpec and execute the four-stage pipeline.
-    
-    Per ADR-0015: bundle workspace is for code loading, target workspace for execution.
+
+    Per ADR-0015: bundle_workspace is for code loading, target workspace for execution.
     Trenni clones repos, Palimpsest just uses the paths.
     """
     # ADR-0015: Use bundle_source/target_source from config (Trenni prepared)
     bundle_workspace = ""
     target_workspace = ""
-    
+
     if config.bundle_source:
         bundle_workspace = config.bundle_source.workspace
     if config.target_source:
@@ -105,7 +104,7 @@ def run_job(config: JobConfig) -> None:
         )
 
     evo_path = Path(bundle_workspace)
-    
+
     resolver = RoleManager(evo_path)
     spec = resolver.resolve(config.role, **dict(config.role_params or {}))
 
@@ -117,9 +116,9 @@ def run_job(config: JobConfig) -> None:
     # Get role metadata for needs
     role_meta = resolver.get_definition(config.role)
     needs = role_meta.needs if role_meta else []
-    
+
     _run_job_from_spec(
-        config, spec, evo_path, 
+        config, spec, evo_path,
         bundle_workspace=bundle_workspace,
         target_workspace=target_workspace,
         needs=needs,
@@ -141,14 +140,11 @@ def _run_job_from_spec(
     needs: list[str] | None = None,
     role_meta: RoleMetadata | None = None,
 ) -> None:
-    """Execute the four-stage pipeline with capability model (ADR-0016).
-    
-    Per ADR-0016: capability provides setup/finalize lifecycle.
-    - setup() returns events, runtime emits
-    - finalize() returns FinalizeResult(events, success)
-    - success=False → job.failed
-    
-    Backward compat: if needs is empty, use old preparation/publication fn.
+    """Execute the four-stage pipeline (ADR-0016 capability model).
+
+    Per ADR-0016: ONE pipeline = cap.setup* → context → interaction → cap.finalize*.
+    - needs non-empty: run capabilities, use Trenni-prepared target_workspace
+    - needs == []: zero capabilities, create scratch tempdir, no git, no publication
     """
     needs = needs or []
     job_id = config.job_id
@@ -208,14 +204,15 @@ def _run_job_from_spec(
     )
 
     workspace: str | None = None
+    scratch_workspace: str | None = None  # Tracks scratch dirs for cleanup
     llm = _setup_llm(config, gateway)
     cost_tracking_degraded = llm.cost_tracking_degraded()
     all_success = True  # Track capability finalize success
-    
+
     try:
         role_params = dict(config.role_params or {})
-        
-        # ADR-0016: Stage 1 - Capability setup
+
+        # ADR-0016: Stage 1 - Capability setup (or scratch dir for needs=[])
         if needs:
             for cap_name in needs:
                 cap = get_capability(cap_name)
@@ -240,42 +237,22 @@ def _run_job_from_spec(
                         )
             workspace = target_workspace  # Use Trenni-prepared workspace
         else:
-            # Backward compat: use old preparation_fn
-            branch_prefix = str(
-                role_params.get("branch_prefix")
-                or getattr(spec.publication_fn, "__publication_branch_prefix__", config.publication.branch_prefix)
+            # needs == [] → scratch workspace, no capabilities, no git, no publication
+            scratch_workspace = tempfile.mkdtemp(prefix="palimpsest-scratch-")
+            workspace = scratch_workspace
+            logger.info(f"No capabilities needed; using scratch workspace: {workspace}")
+            gateway.emit(
+                JobStartedData(
+                    workspace_path=workspace,
+                    evo_sha="",
+                    base_sha="",
+                    cost_tracking_degraded=cost_tracking_degraded,
+                )
             )
-            prep_params = {
-                "goal": config.goal,
-                "repo": config.workspace.repo,
-                "init_branch": config.workspace.init_branch,
-                **role_params,
-            }
-            prep_sig = inspect.signature(spec.preparation_fn)
-            if "runtime_context" in prep_sig.parameters:
-                prep_params["runtime_context"] = runtime_context
-            if "evo_root" in prep_sig.parameters:
-                prep_params["evo_root"] = str(evo_path)
-            workspace_cfg = spec.preparation_fn(**prep_params)
-            workspace = setup_workspace(
-                job_id,
-                workspace_cfg,
-                branch_prefix,
-                task_id=config.task_id or job_id,
-                goal=config.goal,
-                gateway=gateway,
-                cost_tracking_degraded=cost_tracking_degraded,
-            )
-            cap_ctx.target_workspace = workspace
 
         # ADR-0011: set workspace_path after workspace setup
         runtime_context.workspace_path = workspace
-
-        # Capture base SHA before agent modifications
-        try:
-            base_sha = git.Repo(workspace).head.commit.hexsha
-        except Exception:
-            base_sha = ""
+        cap_ctx.target_workspace = workspace
 
         # Stage 2: Context (for LLM prompt, not a capability)
         context_spec = spec.context_fn(
@@ -293,7 +270,7 @@ def _run_job_from_spec(
         # Stage 3: Interaction
         bundle_sha = config.bundle_source.resolved_ref if config.bundle_source else ""
 
-        # GOAL A: collect tools contributed by each needed capability.
+        # Collect tools contributed by each needed capability.
         # setup() runs before this point, so each cap's setup() has already placed
         # any handles it needs into cap_ctx.resources.
         cap_tool_fns: list = []
@@ -305,24 +282,14 @@ def _run_job_from_spec(
 
         tools = _setup_tools(config, spec, Path(bundle_workspace), bundle_sha, gateway,
                              capability_tools=cap_tool_fns if cap_tool_fns else None)
-        
-        if needs:
-            # ADR-0016: capability path - no publication_fn, interaction only
-            result = run_interaction_loop(
-                job_id, context, workspace, llm, tools,
-                runtime_context=runtime_context,
-            )
-            git_ref = ""
-        else:
-            # Backward compat: use old _stage_interaction_and_publication
-            result, git_ref = _stage_interaction_and_publication(
-                job_id, context, workspace, config, spec, gateway, tools, llm,
-                base_sha=base_sha,
-                role_params=role_params,
-                runtime_context=runtime_context,
-            )
-        
-        # ADR-0016: Stage 4 - Capability finalize
+
+        result = run_interaction_loop(
+            job_id, context, workspace, llm, tools,
+            runtime_context=runtime_context,
+        )
+        git_ref = ""
+
+        # ADR-0016: Stage 4 - Capability finalize (skip for needs=[])
         if needs:
             for cap_name in needs:
                 cap = get_capability(cap_name)
@@ -345,12 +312,7 @@ def _run_job_from_spec(
                             )
                         )
                         all_success = False
-            # git_ref from capability finalize (e.g., GitWorkspaceCapability)
-        else:
-            # Backward compat: no needs, old behavior
-            # git_ref is data field, not success indicator
-            # _stage_interaction_and_publication handles guardrail retry
-            all_success = True  # Old path: always complete (exceptions handled above)
+        # else: needs == [] → no capabilities, no finalize, always success
 
         # Emit completion
         if all_success:
@@ -402,8 +364,8 @@ def _run_job_from_spec(
     finally:
         if 'runtime_context' in locals():
             runtime_context.cleanup()
-        if workspace and not needs:  # Old cleanup for backward compat path
-            finalize_workspace_after_job(workspace, gateway=gateway)
+        if scratch_workspace:  # Cleanup scratch dir (needs==[])
+            finalize_workspace_after_job(scratch_workspace, gateway=gateway)
         gateway.close()
 
 
@@ -434,103 +396,6 @@ def _setup_tools(
 def _setup_llm(config: JobConfig, gateway: EventGateway) -> UnifiedLLMGateway:
     """Create the LLM gateway with configuration."""
     return UnifiedLLMGateway(config.llm, gateway)
-
-
-def _stage_interaction_and_publication(
-    job_id: str,
-    context: dict,
-    workspace: str,
-    config: JobConfig,
-    spec: JobSpec,
-    gateway: EventGateway,
-    tools: UnifiedToolGateway,
-    llm: UnifiedLLMGateway,
-    *,
-    base_sha: str = "",
-    role_params: dict[str, object] | None = None,
-    runtime_context: RuntimeContext | None = None,
-) -> tuple[dict, str]:
-    """Stage 3+4: interaction loop with publication recovery. Returns (result, git_ref)."""
-    from palimpsest.events import StageTransitionData
-    gateway.emit(StageTransitionData(from_stage="context", to_stage="interaction"))
-
-    interaction_messages: list[dict] | None = None
-    publication_recovery_attempts = 0
-    pending_user_prompt: str | None = None
-    max_recovery_attempts = max(0, config.publication.max_recovery_attempts)
-
-    while True:
-        result = run_interaction_loop(
-            job_id,
-            context,
-            workspace,
-            llm,
-            tools,
-            messages=interaction_messages,
-            user_prompt=pending_user_prompt,
-            runtime_context=runtime_context,  # ADR-0011: pass to tools via injection
-        )
-        interaction_messages = result["messages"]
-        pending_user_prompt = None
-
-        publication_strategy = str(
-            (role_params or {}).get("publication_strategy")
-            or getattr(spec.publication_fn, "__publication_strategy__", "branch")
-        )
-        should_publish = publication_strategy != "skip"
-        if not should_publish:
-            # No publication: return result directly
-            # Tool repetition analysis will be done by Trenni post-job (ADR-0017)
-            return result, None
-
-        gateway.emit(StageTransitionData(from_stage="interaction", to_stage="publication"))
-        try:
-            publication_params = dict(role_params or {})
-            for reserved_key in ("result", "workspace_path", "job_id", "task_id", "goal", "git_token_env", "base_sha", "runtime_context"):
-                publication_params.pop(reserved_key, None)
-            # ADR-0011: pass runtime_context if publication_fn accepts it
-            pub_sig = inspect.signature(spec.publication_fn)
-            if "runtime_context" in pub_sig.parameters and runtime_context is not None:
-                publication_params["runtime_context"] = runtime_context
-            git_ref, artifact_bindings = spec.publication_fn(
-                result=result,
-                workspace_path=workspace,
-                job_id=job_id,
-                task_id=config.task_id or job_id,
-                goal=config.goal,
-                git_token_env=config.workspace.git_token_env,
-                base_sha=base_sha,
-                **publication_params,
-            )
-            result["artifact_bindings"] = artifact_bindings or []
-            
-            # Tool repetition analysis will be done by Trenni post-job (ADR-0017)
-            return result, git_ref
-        except PublicationGuardrailViolation as exc:
-            can_retry = publication_recovery_attempts < max_recovery_attempts
-            gateway.emit(
-                RuntimeIssueData(
-                    stage="publication",
-                    fatal=not can_retry,
-                    code="publication_guardrail",
-                    violations=exc.violations,
-                )
-            )
-            if not can_retry:
-                raise ControlledJobFailure(
-                    str(exc),
-                    code="publication_guardrail",
-                )
-
-            publication_recovery_attempts += 1
-            gateway.emit(StageTransitionData(from_stage="publication", to_stage="interaction"))
-            pending_user_prompt = (
-                "Publication was blocked by runtime guardrails.\n"
-                "Issues:\n- " + "\n- ".join(exc.violations) + "\n"
-                "Please fix the workspace state, continue using tools if needed, "
-                "and stop calling tools when the job is actually done."
-            )
-            continue
 
 
 # ---------------------------------------------------------------------------

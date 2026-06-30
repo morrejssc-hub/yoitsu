@@ -8,35 +8,22 @@ from pathlib import Path
 from typing import Any, Callable
 
 from loguru import logger
-from palimpsest.config import PublicationConfig, WorkspaceConfig
 from yoitsu_contracts.role_metadata import RoleMetadata, RoleMetadataReader
 
 
 @dataclass
 class JobSpec:
     """Job specification from role definition.
-    
-    Per ADR-0009: preparation_fn is the canonical name for workspace setup.
-    Per ADR-0016: needs lists capabilities; capability path replaces preparation_fn/publication_fn.
-    workspace_fn is accepted as an alternative for backward compatibility.
-    
-    Validation is deferred to RoleManager.resolve() to allow needs propagation.
+
+    Per ADR-0016: needs lists capabilities; the capability pipeline is the only path.
+    context_fn is always required. tools lists bundle tool names.
     """
-    preparation_fn: Callable[..., Any] | None = None  # ADR-0009: canonical name
     context_fn: Callable[..., dict] | None = None
-    publication_fn: Callable[..., str | None] | None = None
     tools: list[str] = field(default_factory=list)
     source_role: str = ""
-    workspace_fn: Callable[..., Any] | None = None  # Backward compatibility
     needs: list[str] = field(default_factory=list)  # ADR-0016: capabilities required
-    
+
     def __post_init__(self):
-        # Handle backward compatibility: if workspace_fn is provided but not preparation_fn,
-        # use workspace_fn as preparation_fn
-        if self.preparation_fn is None and self.workspace_fn is not None:
-            self.preparation_fn = self.workspace_fn
-        # Validation deferred to RoleManager.resolve() for needs propagation
-        # context_fn is always required
         if self.context_fn is None:
             raise ValueError("JobSpec requires context_fn")
 
@@ -47,15 +34,15 @@ def workspace_config(
     init_branch: str = "main",
     new_branch: bool = True,
     depth: int = 1,
-) -> Callable[..., WorkspaceConfig]:
-    """Build workspace configuration.
+) -> Callable[..., Any]:
+    """Build workspace configuration (retained for backward compatibility).
 
-    Per ADR-0007: accepts explicit 'goal' parameter (ignored, as goal is not
-    workspace config). 'repo' and 'init_branch' come from spawn payload or role defaults.
+    Not used by the capability pipeline (ADR-0016), but kept because
+    test_artifact_runtime_smoke.py and runtime/__init__.py reference it.
     """
+    from palimpsest.config import WorkspaceConfig
+
     def fn(*, goal: str = "", repo: str = "", init_branch: str = "", new_branch: bool = True, depth: int = depth, **params: Any) -> WorkspaceConfig:
-        # ADR-0007 D4: repo and init_branch come from spawn payload via explicit
-        # kwargs (set by runner from JobConfig.workspace). params fallback removed.
         return WorkspaceConfig(
             repo=str(repo),
             init_branch=str(init_branch or "main"),
@@ -71,6 +58,11 @@ def git_publication(
     strategy: str = "branch",
     branch_prefix: str = "palimpsest/job",
 ) -> Callable[..., tuple[str | None, list]]:
+    """Git commit/push and artifact binding creation (retained for backward compatibility).
+
+    Not used by the capability pipeline (ADR-0016), but kept because
+    test_artifact_runtime_smoke.py imports it from palimpsest.runtime.roles.
+    """
     def fn(
         *,
         result: dict[str, Any],
@@ -82,14 +74,8 @@ def git_publication(
         base_sha: str = "",
         **params: Any,
     ) -> tuple[str | None, list]:
-        """Git commit/push and artifact binding creation.
-
-        Returns:
-            (git_ref, artifact_bindings) tuple.
-        """
         import git
-        from pathlib import Path
-
+        from palimpsest.config import PublicationConfig
         from palimpsest.stages.finalization import find_publication_issues
         from palimpsest.stages.publication import (
             PublicationGuardrailViolation,
@@ -108,8 +94,6 @@ def git_publication(
         try:
             repo = git.Repo(workspace_path)
         except git.InvalidGitRepositoryError:
-            # Repoless workspace: create artifact bindings without Git
-            from pathlib import Path
             from palimpsest.stages.publication import create_artifact_bindings
             artifact_bindings = create_artifact_bindings(workspace_path)
             return None, artifact_bindings
@@ -172,10 +156,10 @@ def role(
 
     Per ADR-0007: all arguments must be literal expressions (string/numeric).
     This allows AST-based metadata extraction via RoleMetadataReader.
-    
+
     Per Bundle MVP: 'teams' parameter is deprecated and ignored. Role membership
     is determined by bundle directory location: evo/<bundle>/roles/<name>.py
-    
+
     Per ADR-0016: 'needs' lists capabilities required by this role.
     Per architecture.md: 'contexts' lists context providers for LLM prompt.
     """
@@ -224,11 +208,11 @@ class RoleManager(RoleMetadataReader):
         # ADR-0016: Extract needs from role metadata
         metadata = getattr(func, "__role_metadata__", None)
         metadata_needs = list(metadata.needs) if metadata and hasattr(metadata, "needs") else []
-        
+
         # Inject needs into params for roles that accept it
         if metadata_needs:
             params.setdefault("needs", metadata_needs)
-        
+
         try:
             spec = func(**params)
         except TypeError as exc:
@@ -236,20 +220,12 @@ class RoleManager(RoleMetadataReader):
         if not isinstance(spec, JobSpec):
             raise TypeError(f"Role '{role_name}' returned {type(spec).__name__}, expected JobSpec")
         spec.source_role = role_name
-        
+
         # ADR-0016: Ensure needs from metadata is set on JobSpec
         # (role functions may not pass needs parameter to JobSpec constructor)
         if metadata_needs and not spec.needs:
             spec.needs = metadata_needs
-        
-        # Re-validate after needs propagation
-        uses_capabilities = bool(spec.needs)
-        if not uses_capabilities:
-            if spec.preparation_fn is None and spec.workspace_fn is None:
-                raise ValueError(f"Role '{role_name}' needs preparation_fn when needs=[]")
-            if spec.publication_fn is None:
-                raise ValueError(f"Role '{role_name}' needs publication_fn when needs=[]")
-        
+
         return spec
 
     def get_definition(self, name: str) -> RoleMetadata | None:

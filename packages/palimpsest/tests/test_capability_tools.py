@@ -441,13 +441,9 @@ class TestKvCapabilityThroughGateway:
 
 def _spec_for_runner() -> JobSpec:
     return JobSpec(
-        workspace_fn=lambda **params: MagicMock(
-            repo="", init_branch="main", new_branch=True, depth=1, git_token_env=""
-        ),
         context_fn=lambda **params: {
             "system": "sys", "sections": [], "task": params.get("goal", "")
         },
-        publication_fn=MagicMock(return_value=("branch:sha", [])),
         tools=[],
     )
 
@@ -514,7 +510,6 @@ class TestRunnerKvCapabilityToolsWiring:
             ),
             "palimpsest.runner.UnifiedLLMGateway": MagicMock(),
             "palimpsest.runner.UnifiedToolGateway": capturing_utg,
-            "palimpsest.runner.git.Repo": MagicMock(),
             "palimpsest.runner.run_interaction_loop": MagicMock(
                 return_value={"status": "complete", "summary": "ok"}
             ),
