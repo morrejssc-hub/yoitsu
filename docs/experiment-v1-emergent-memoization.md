@@ -1,5 +1,8 @@
 # 实验 v1:超线性强制下的涌现记忆化与寻址约定
 
+> **[Gen-2 TARGET 设计 — 非当前代码的描述]**
+> 本文件是 **Gen-2 目标实验设计**,不是对当前实现状态的描述。当前代码处于迁移中途:palimpsest 单元(scriptio + job-control I/O)已迁移并可运行;但 trenni(编排器)尚未迁移,credit 守恒 / weighted-reference-count 终止 / 可重入父 / 共享 spawn-tree KV root / v1 任务 harness 均**尚未实现**。提交信息中出现"符合新 palimpsest 定义"或"全绿(分包)"等字样,**不等于**相应架构已实现或对齐。
+
 > 2026-06-30 设计对话定稿。本文是「自主委派涌现结构」的**第一版具体实验**。
 > 概念底座见 `palimpsest-architecture.md`(名词、credit、spawn/done、存储、workspace);本文是它的一次 instantiation。
 > **取代** `dag-convergence-experiment-design.md`(那版把靶子设成"spawn-DAG 收敛到固定 DAG",且混入大量已过时的 yoitsu-v2 基建坑;本版把靶子换成可被超线性成本**强制**、且有 ground truth 可测的涌现)。

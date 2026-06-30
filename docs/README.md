@@ -2,6 +2,8 @@
 
 > 研究底座:观察 LLM agent 在**自主委派**下**涌现的协作结构**。
 > 本目录是设计正典;实时进度/决策见 auto-memory(`~/.claude/projects/-root-yoitsu-lab/memory/`)。
+>
+> **[迁移状态]** palimpsest 单元已迁移可运行;trenni(编排器)、credit 守恒、weighted-reference-count 终止、可重入父、共享 spawn-tree KV root、v1 任务 harness **均尚未实现**。本目录各文档是 Gen-2 **目标设计**,不是当前代码的描述。
 
 ## 目的
 

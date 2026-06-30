@@ -1,5 +1,8 @@
 # Palimpsest 委派架构(Gen-2 设计共识)
 
+> **[Gen-2 TARGET 设计 — 非当前代码的描述]**
+> 本文件是 **Gen-2 目标架构设计**,不是对当前实现状态的描述。当前代码处于迁移中途:palimpsest 单元(scriptio + job-control I/O)已迁移并可运行;但 trenni(编排器)尚未迁移,credit 守恒 / weighted-reference-count 终止 / 可重入父 / 共享 spawn-tree KV root / v1 任务 harness 均**尚未实现**。提交信息中出现"符合新 palimpsest 定义"或"全绿(分包)"等字样,**不等于**相应架构已实现或对齐。
+
 > 2026-06-30 设计对话定稿。本文是「自主委派涌现结构」实验的概念层设计:名词、spawn/done 机制、存储划分、workspace 模型。
 > 它在 `agent-unit-architecture`(实现日志)之上一层,并**修订其中的名词**(见 §1)。WIP 闭环部分**暂缓**,见 §8。
 
