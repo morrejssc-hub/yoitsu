@@ -73,7 +73,6 @@ class TestSpawn:
             workspace=str(tmp_path),
             gateway=FakeGateway(),
             bundle_workspace=str(EVO_ROOT),
-            wait_for="all_complete",
         )
 
         assert result.success is True

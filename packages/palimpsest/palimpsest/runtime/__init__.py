@@ -18,8 +18,10 @@ from palimpsest.runtime.capability import (
     JobContext,
     GitWorkspaceCapability,
     CleanupCapability,
+    KvCapability,
     BUILTIN_CAPABILITIES,
     get_capability,
+    get_capability_tools,
 )
 
 __all__ = [
@@ -46,6 +48,8 @@ __all__ = [
     "JobContext",
     "GitWorkspaceCapability",
     "CleanupCapability",
+    "KvCapability",
     "BUILTIN_CAPABILITIES",
     "get_capability",
+    "get_capability_tools",
 ]

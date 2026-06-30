@@ -56,7 +56,7 @@ from palimpsest.runtime import (
     RoleManager,
     UnifiedToolGateway,
 )
-from palimpsest.runtime.capability import JobContext, get_capability, BUILTIN_CAPABILITIES
+from palimpsest.runtime.capability import JobContext, get_capability, BUILTIN_CAPABILITIES, get_capability_tools
 from yoitsu_contracts import AnalyzerVersion, RoleMetadata
 from palimpsest.runtime.roles import JobSpec
 from palimpsest.stages import (
@@ -138,7 +138,7 @@ def _run_job_from_spec(
     *,
     bundle_workspace: str = "",
     target_workspace: str = "",
-    needs: list[str] = [],
+    needs: list[str] | None = None,
     role_meta: RoleMetadata | None = None,
 ) -> None:
     """Execute the four-stage pipeline with capability model (ADR-0016).
@@ -148,8 +148,9 @@ def _run_job_from_spec(
     - finalize() returns FinalizeResult(events, success)
     - success=False → job.failed
     
-    Backward compat: if needs=[], use old preparation/publication fn.
+    Backward compat: if needs is empty, use old preparation/publication fn.
     """
+    needs = needs or []
     job_id = config.job_id
     if not job_id:
         raise ValueError("Job ID must be specified in the configuration.")
@@ -291,7 +292,19 @@ def _run_job_from_spec(
 
         # Stage 3: Interaction
         bundle_sha = config.bundle_source.resolved_ref if config.bundle_source else ""
-        tools = _setup_tools(config, spec, Path(bundle_workspace), bundle_sha, gateway)
+
+        # GOAL A: collect tools contributed by each needed capability.
+        # setup() runs before this point, so each cap's setup() has already placed
+        # any handles it needs into cap_ctx.resources.
+        cap_tool_fns: list = []
+        if needs:
+            for cap_name in needs:
+                cap = get_capability(cap_name)
+                if cap:
+                    cap_tool_fns.extend(get_capability_tools(cap, cap_ctx))
+
+        tools = _setup_tools(config, spec, Path(bundle_workspace), bundle_sha, gateway,
+                             capability_tools=cap_tool_fns if cap_tool_fns else None)
         
         if needs:
             # ADR-0016: capability path - no publication_fn, interaction only
@@ -404,8 +417,9 @@ def _setup_tools(
     bundle_workspace: Path,
     bundle_sha: str,
     gateway: EventGateway,
+    capability_tools: list | None = None,
 ) -> UnifiedToolGateway:
-    """Create the unified tool gateway from builtin + bundle providers."""
+    """Create the unified tool gateway from builtin + bundle + capability providers."""
     return UnifiedToolGateway(
         config.tools,
         bundle_workspace,
@@ -413,6 +427,7 @@ def _setup_tools(
         gateway,
         bundle_sha=bundle_sha,
         tool_timeout_seconds=config.llm.tool_timeout_seconds,
+        capability_tools=capability_tools,
     )
 
 
@@ -577,5 +592,10 @@ def _materialize_bundle_root(requested_sha: str | None):
             check=True,
         )
         with tarfile.open(fileobj=io.BytesIO(archive.stdout), mode="r:") as tar:
-            tar.extractall(materialized)
+            # filter="data" was added in Python 3.12 (backported to 3.11.4);
+            # this env runs 3.11.2 so fall back gracefully when the kwarg is absent.
+            try:
+                tar.extractall(materialized, filter="data")
+            except TypeError:
+                tar.extractall(materialized)
         yield materialized, resolved_commit

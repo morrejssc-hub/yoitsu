@@ -133,7 +133,7 @@ class MockLLMGateway:
             ToolCall(
                 id=_cid(),
                 name="spawn",
-                arguments={"tasks": tasks, "wait_for": "all_complete", "on_fail": "continue"},
+                arguments={"tasks": tasks},
             )
         ])
 

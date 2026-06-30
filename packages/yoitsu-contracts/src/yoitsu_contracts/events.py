@@ -293,8 +293,9 @@ class SpawnTaskData(BaseModel):
 class SpawnRequestData(BaseEvent):
     event_type: ClassVar[str] = "agent.job.spawn_request"
     tasks: list[SpawnTaskData]
+    # all_complete is the sole join barrier (mechanism-not-policy;
+    # any_success / quorum / on_fail removed — those are policy, not primitive)
     wait_for: str = "all_complete"
-    on_fail: str = "continue"
 
 
 class SupervisorJobLaunchedData(BaseEvent):

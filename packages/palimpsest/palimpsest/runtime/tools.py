@@ -64,7 +64,7 @@ def _function_to_schema(func: Callable) -> dict:
     required = []
 
     # Exclude injected runtime dependencies from schema
-    injected_args = {"workspace", "gateway", "evo_root", "evo_sha", "bundle_workspace", "bundle_sha", "runtime_context"}
+    injected_args = {"workspace", "gateway", "evo_root", "evo_sha", "bundle_workspace", "bundle_sha", "runtime_context", "config"}
 
     for name, param in sig.parameters.items():
         if name in injected_args:
@@ -314,14 +314,6 @@ _SPAWN_SCHEMA: dict = {
                         "required": ["goal", "role"],
                     },
                 },
-                "wait_for": {
-                    "type": "string",
-                    "description": "Join condition: 'all_complete' (default) or 'any_success'.",
-                },
-                "on_fail": {
-                    "type": "string",
-                    "description": "Failure policy: 'continue' (default) or 'cancel_siblings'.",
-                },
             },
             "required": ["tasks"],
         },
@@ -336,8 +328,6 @@ def spawn(
     gateway: EventGateway,
     bundle_workspace: str = "",
     bundle_sha: str = "",
-    wait_for: str = "all_complete",
-    on_fail: str = "continue",
 ) -> ToolResult:
     """Request the Supervisor to spawn child tasks. Each child runs in an isolated git clone; the runtime auto-commits and pushes on success."""
     if not tasks:
@@ -361,16 +351,14 @@ def spawn(
     gateway.emit(
         SpawnRequestData(
             tasks=normalized_tasks,
-            wait_for=wait_for,
-            on_fail=on_fail,
+            wait_for="all_complete",
         )
     )
 
     return ToolResult(
         success=True,
         output=(
-            f"Spawn request emitted for {len(tasks)} child task(s) "
-            f"(wait_for={wait_for}, on_fail={on_fail}). "
+            f"Spawn request emitted for {len(tasks)} child task(s). "
             "The Supervisor will handle orchestration."
         ),
     )
@@ -560,7 +548,19 @@ def find_duplicate_tool_names(*dicts: dict[str, Callable]) -> list[str]:
 # ---------------------------------------------------------------------------
 
 class UnifiedToolGateway:
-    """Wraps pure tool functions into a single gateway with event capture."""
+    """Wraps pure tool functions into a single gateway with event capture.
+
+    Three tool sources, merged in order:
+    1. Builtin tools (bash, spawn, create_pr)
+    2. Bundle tools (loaded from bundle_workspace/tools/)
+    3. Capability tools (callables returned by Capability.tools(), GOAL A)
+
+    Capability tools are passed as *capability_tools* — a flat list of
+    callables that already carry __tool_schema__ and __is_tool__ attributes
+    (built by the capability's tools() method via _make_kv_get / _make_kv_put
+    or analogous helpers).  They are merged AFTER builtin+bundle; a duplicate
+    name raises ValueError to catch misconfiguration early.
+    """
 
     def __init__(
         self,
@@ -570,6 +570,7 @@ class UnifiedToolGateway:
         gateway: EventGateway,
         bundle_sha: str = "",
         tool_timeout_seconds: float = 300.0,
+        capability_tools: list[Any] | None = None,
     ):
         self._gateway = gateway
         self._config = config
@@ -607,6 +608,25 @@ class UnifiedToolGateway:
             raise ValueError("Duplicate tool names configured: " + ", ".join(dups))
 
         self._functions.update(bundle_funcs)
+
+        # Merge capability tools (GOAL A — third source)
+        if capability_tools:
+            cap_funcs: dict[str, Callable] = {}
+            for func in capability_tools:
+                name = getattr(func, "__name__", None) or getattr(
+                    getattr(func, "__tool_schema__", {}).get("function", {}), "get", lambda k, d=None: d
+                )("name", None)
+                if not name:
+                    logger.warning(f"Capability tool {func!r} has no __name__; skipping")
+                    continue
+                cap_funcs[name] = func
+
+            cap_dups = find_duplicate_tool_names(self._functions, cap_funcs)
+            if cap_dups:
+                raise ValueError(
+                    "Capability tool names conflict with existing tools: " + ", ".join(cap_dups)
+                )
+            self._functions.update(cap_funcs)
 
         # Pre-build schemas
         self._schemas = [func.__tool_schema__ for func in self._functions.values()]

@@ -1,45 +1,73 @@
 """Capability model implementation per ADR-0016.
 
-Capability is a runtime service management unit with setup/finalize lifecycle.
+Capability is a runtime service management unit with setup/tools/finalize lifecycle.
 Each capability:
 - Has a name for role declaration
 - setup(ctx) returns events, runtime emits them
+- tools(ctx) returns ToolSpec-shaped callables contributed to the interaction loop (NEW)
 - finalize(ctx) returns FinalizeResult(events, success), runtime decides job state
+
+The tools() method is OPTIONAL: capabilities that do not contribute in-loop tools
+(e.g. GitWorkspaceCapability, CleanupCapability) need not implement it; the
+runtime calls get_capability_tools() which returns [] when tools() is absent.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol, runtime_checkable, Any
+from typing import Protocol, runtime_checkable, Any, Callable
 
 from loguru import logger
 
 from yoitsu_contracts import FinalizeResult, EventData, AnalyzerVersion, TargetSource
+from yoitsu_contracts.kv_backend import LocalFsKvBackend
 
 
 @runtime_checkable
 class Capability(Protocol):
-    """Capability protocol per ADR-0016.
-    
-    Each capability manages a runtime service with setup/finalize lifecycle.
+    """Capability protocol per ADR-0016 (extended with optional tools()).
+
+    Each capability manages a runtime service with setup/tools/finalize lifecycle.
+
+    - setup(ctx): acquire/provision — called before the interaction loop
+    - tools(ctx): return tool callables contributed to the interaction loop (OPTIONAL)
+    - finalize(ctx): release/commit — called after the interaction loop
     """
     name: str
-    
+
     def setup(self, ctx: JobContext) -> list[EventData]:
         """Setup the capability. Returns event data for runtime to emit.
-        
+
         Setup failure = job failure (preparation failure path).
         """
         ...
-    
+
     def finalize(self, ctx: JobContext) -> FinalizeResult:
         """Finalize the capability. Returns (events, success).
-        
+
         Must NOT raise exceptions. All retry logic is inside finalize.
         Runtime uses success flag to determine job terminal state.
         """
         ...
+
+
+def get_capability_tools(cap: Any, ctx: JobContext) -> list[Callable]:
+    """Return the list of tool callables contributed by *cap*, or [] if none.
+
+    tools() is optional: capabilities that only use setup/finalize (e.g.
+    GitWorkspaceCapability) need not define it.  This helper makes the
+    call site in runner.py a one-liner without try/except noise.
+    """
+    tools_fn = getattr(cap, "tools", None)
+    if tools_fn is None or not callable(tools_fn):
+        return []
+    try:
+        result = tools_fn(ctx)
+        return list(result) if result else []
+    except Exception as exc:
+        logger.error(f"Capability {getattr(cap, 'name', '?')}.tools() raised: {exc}")
+        return []
 
 
 @dataclass
@@ -275,11 +303,147 @@ class CleanupCapability:
         return FinalizeResult(events=events, success=True)
 
 
+# === KV tools (used by KvCapability) ===
+
+_KV_TOOL_SCHEMA_GET: dict = {
+    "type": "function",
+    "function": {
+        "name": "kv_get",
+        "description": (
+            "Retrieve a value from the job-scoped key-value store. "
+            "Returns the stored string value, or null if the key is not present."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string",
+                    "description": "The key to look up.",
+                },
+            },
+            "required": ["key"],
+        },
+    },
+}
+
+_KV_TOOL_SCHEMA_PUT: dict = {
+    "type": "function",
+    "function": {
+        "name": "kv_put",
+        "description": (
+            "Store a string value in the job-scoped key-value store under *key*. "
+            "Overwrites any prior value for that key."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "key": {
+                    "type": "string",
+                    "description": "The key to store under.",
+                },
+                "value": {
+                    "type": "string",
+                    "description": "The string value to store.",
+                },
+            },
+            "required": ["key", "value"],
+        },
+    },
+}
+
+
+def _make_kv_get(backend: LocalFsKvBackend) -> Callable:
+    """Return a kv_get tool callable bound to *backend*."""
+
+    def kv_get(key: str) -> str | None:
+        """Retrieve a value from the job-scoped key-value store.
+
+        Returns the stored string value, or None on a lookup miss.
+        """
+        raw = backend.get(key)
+        if raw is None:
+            return None
+        return raw.decode(errors="replace")
+
+    kv_get.__is_tool__ = True  # type: ignore[attr-defined]
+    kv_get.__tool_schema__ = _KV_TOOL_SCHEMA_GET  # type: ignore[attr-defined]
+    return kv_get
+
+
+def _make_kv_put(backend: LocalFsKvBackend) -> Callable:
+    """Return a kv_put tool callable bound to *backend*."""
+
+    def kv_put(key: str, value: str) -> str:
+        """Store a string value in the job-scoped key-value store under *key*.
+
+        Overwrites any prior value for that key.
+        """
+        backend.put(key, value.encode())
+        return "ok"
+
+    kv_put.__is_tool__ = True  # type: ignore[attr-defined]
+    kv_put.__tool_schema__ = _KV_TOOL_SCHEMA_PUT  # type: ignore[attr-defined]
+    return kv_put
+
+
+# Key used to stash the KvBackend handle in ctx.resources
+_KV_RESOURCE_KEY = "kv_backend"
+
+
+class KvCapability:
+    """Key-Value store capability (v1 memo substrate).
+
+    Lifecycle:
+    - setup: bind a LocalFsKvBackend rooted under <job_scratch>/kv/ (or a
+      configured path if ctx.resources already holds 'kv_root') and place it
+      in ctx.resources['kv_backend'].
+    - tools: return [kv_get, kv_put] bound to that handle.
+    - finalize: trivial flush/no-op; always returns success=True.
+
+    The kv root is determined in priority order:
+    1. ctx.resources['kv_root'] if present (allows test/harness override)
+    2. <job's bundle_workspace>/kv/<job_id>/  (persistent across agent restart)
+    3. A temp dir under /tmp/yoitsu-kv/<job_id>/ (fallback)
+    """
+
+    name = "kv"
+
+    def setup(self, ctx: JobContext) -> list[EventData]:
+        """Bind a KvBackend and register it in ctx.resources."""
+        # Determine KV root (priority order documented above)
+        kv_root: Path
+        if "kv_root" in ctx.resources:
+            kv_root = Path(ctx.resources["kv_root"])
+        elif ctx.bundle_workspace:
+            kv_root = Path(ctx.bundle_workspace) / "kv" / ctx.job_id
+        else:
+            kv_root = Path("/tmp") / "yoitsu-kv" / ctx.job_id
+
+        backend = LocalFsKvBackend(kv_root)
+        ctx.resources[_KV_RESOURCE_KEY] = backend
+
+        logger.info(f"KvCapability: bound KV store at {kv_root}")
+        return [EventData(type="kv.ready", data={"kv_root": str(kv_root)})]
+
+    def tools(self, ctx: JobContext) -> list[Callable]:
+        """Return [kv_get, kv_put] bound to the handle placed by setup()."""
+        backend: LocalFsKvBackend | None = ctx.resources.get(_KV_RESOURCE_KEY)
+        if backend is None:
+            logger.error("KvCapability.tools() called before setup() — no backend in ctx.resources")
+            return []
+        return [_make_kv_get(backend), _make_kv_put(backend)]
+
+    def finalize(self, ctx: JobContext) -> FinalizeResult:
+        """No-op finalize; KV data persists on disk."""
+        return FinalizeResult(events=[], success=True)
+
+
 # === Capability Registry ===
 
 BUILTIN_CAPABILITIES: dict[str, Capability] = {
     "git_workspace": GitWorkspaceCapability(),
     "cleanup": CleanupCapability(),
+    "kv": KvCapability(),
 }
 
 
