@@ -1,0 +1,11 @@
+# Python / uv / tooling
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.uv/
+.ruff_cache/
+
+# Generated experiment run artifacts
+runs/

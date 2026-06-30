@@ -1,0 +1,14 @@
+[tool.uv.workspace]
+members = ["packages/*"]
+
+# Workspace-wide source resolution: any member that depends on another member
+# resolves to the in-tree editable copy. Add new members here as they migrate up
+# the stack (trenni, palimpsest-evo, harness).
+[tool.uv.sources]
+yoitsu-contracts = { workspace = true }
+palimpsest = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.2",
+]
