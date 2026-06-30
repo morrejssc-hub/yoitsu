@@ -11,4 +11,10 @@ palimpsest = { workspace = true }
 [dependency-groups]
 dev = [
     "pytest>=9.0.2",
+    "pytest-asyncio>=1.3.0",
 ]
+
+[tool.pytest.ini_options]
+# The job-control layer (palimpsest/job) is async; auto mode runs bare async
+# defs without per-test markers, matching how trenni's suite was configured.
+asyncio_mode = "auto"
