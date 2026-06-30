@@ -45,6 +45,7 @@ def test_job_config_parses_extended_llm_budgets(tmp_path: Path):
         "llm:\n"
         "  max_iterations: 12\n"
         "  max_iterations_hard: 99\n"
+        "  max_iterations_budget: 8\n"
         "  iteration_penalty_cost: 0.05\n"
         "  tool_timeout_seconds: 45\n"
         "  max_total_input_tokens: 3456\n"
@@ -57,6 +58,7 @@ def test_job_config_parses_extended_llm_budgets(tmp_path: Path):
     assert parsed.evo_sha == "abc123"  # Deprecated field
     assert parsed.llm.max_iterations == 12
     assert parsed.llm.max_iterations_hard == 99
+    assert parsed.llm.max_iterations_budget == 8  # delegated credit (iteration-denominated)
     assert parsed.llm.iteration_penalty_cost == 0.05
     assert parsed.llm.tool_timeout_seconds == 45
     assert parsed.llm.max_total_input_tokens == 3456

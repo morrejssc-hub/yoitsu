@@ -106,6 +106,8 @@ async def test_unit_smoke_real_scriptio_completes(tmp_path, monkeypatch):
     log = JsonlEventLog(log_path)
     completed = log.read(type_="agent.job.completed")
     assert completed, "expected an agent.job.completed event from the real scriptio"
-    assert any(e.data.get("job_id") == "smoke-1" for e in completed), (
-        f"no completed event for smoke-1; events={[e.type for e in log.read()]}"
-    )
+    smoke = [e for e in completed if e.data.get("job_id") == "smoke-1"]
+    assert smoke, f"no completed event for smoke-1; events={[e.type for e in log.read()]}"
+    # The scripted mock's default-branch summary: confirms the real interaction loop
+    # ran and converged via the mock idle path -- not an error or empty exit.
+    assert smoke[-1].data.get("summary") == "Nothing to do for this role."

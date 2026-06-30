@@ -14,13 +14,18 @@ class FakeToolCall:
 
 
 class FakeLLM:
-    def __init__(self, turns, *, max_iterations=50, max_iterations_hard=0):
+    def __init__(self, turns, *, max_iterations=50, max_iterations_hard=0, max_iterations_budget=0):
         self._turns = turns
         self.call_count = 0
         self.max_iterations = max_iterations
         self.max_iterations_hard = max_iterations_hard
+        self.max_iterations_budget = max_iterations_budget
 
     def budget_exhausted(self):
+        # Mirror the real gateway order: the delegated credit (tighter, per-palimpsest
+        # share) is checked before the global hard backstop.
+        if self.max_iterations_budget > 0 and self.call_count >= self.max_iterations_budget:
+            return "credit_exhausted"
         if self.max_iterations_hard > 0 and self.call_count >= self.max_iterations_hard:
             return "max_iterations_hard"
         return None
@@ -147,3 +152,21 @@ def test_interaction_loop_budget_exhaustion_returns_partial_code():
     assert result["code"] == "budget_exhausted"
     assert result["budget_dim"] == "max_iterations_hard"
     assert result["summary"] == "Budget nearly exhausted but summary is available."
+
+
+def test_interaction_loop_credit_budget_exits_with_credit_exhausted():
+    # The delegated credit (max_iterations_budget) is the exhausted dimension; the
+    # loop must surface it as the budget_dim so the WIP reason is typed downstream.
+    llm = FakeLLM(
+        [
+            ("Partial progress before the delegated credit ran out.", []),
+        ],
+        max_iterations_budget=1,
+    )
+    tools = FakeTools()
+    context = {"system": "test agent", "task": "work within a tiny credit budget"}
+    result = run_interaction_loop("job-1", context, "/tmp", llm, tools)
+    assert result["status"] == "partial"
+    assert result["code"] == "budget_exhausted"
+    assert result["budget_dim"] == "credit_exhausted"
+    assert result["summary"] == "Partial progress before the delegated credit ran out."

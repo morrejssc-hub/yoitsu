@@ -683,3 +683,35 @@ def test_runner_marks_job_failed_when_publication_fails_after_budget_exhaustion(
     # git_ref remains unchanged (current behavior)
 
     assert event.git_ref == "palimpsest/job-adr0013:abc123"
+
+
+def test_runner_propagates_credit_exhausted_budget_dim(tmp_path):
+    """A scriptio that exits because its delegated credit ran out must carry the
+    typed budget_dim 'credit_exhausted' on JobCompletedData, so the WIP/partial
+    reason is identifiable downstream (vs the operational cost/hard backstops)."""
+    emitter = RecordingEmitter()
+    config = JobConfig(job_id="job-1", task="x")
+    publication_mock = MagicMock(return_value=("branch:sha", []))
+    publication_mock.__publication_strategy__ = "branch"
+    publication_mock.__publication_branch_prefix__ = "palimpsest/job"
+    spec = _spec(publication_fn=publication_mock)
+
+    patches = _base_patches(emitter, tmp_path)
+    patches["palimpsest.runner.run_interaction_loop"] = MagicMock(
+        return_value={
+            "status": "partial",
+            "code": "budget_exhausted",
+            "budget_dim": "credit_exhausted",
+            "summary": "wip",
+            "messages": [],
+        }
+    )
+    patches["palimpsest.runner.git.Repo"] = MagicMock()
+
+    with _apply_patches(patches)[0]:
+        _run_job_from_spec(config, spec, tmp_path, bundle_workspace="", target_workspace="")
+
+    completed = [event for event in emitter.events if isinstance(event, JobCompletedData)]
+    assert completed
+    assert completed[-1].code == "budget_exhausted"
+    assert completed[-1].budget_dim == "credit_exhausted"
