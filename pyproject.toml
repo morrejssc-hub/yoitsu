@@ -18,3 +18,6 @@ dev = [
 # The job-control layer (palimpsest/job) is async; auto mode runs bare async
 # defs without per-test markers, matching how trenni's suite was configured.
 asyncio_mode = "auto"
+# Prevent collision between packages/palimpsest/tests and packages/yoitsu-contracts/tests
+# when both are collected from the root (both dirs were named 'tests' packages).
+addopts = "--import-mode=importlib"
