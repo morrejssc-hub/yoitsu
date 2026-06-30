@@ -7,6 +7,7 @@ members = ["packages/*"]
 [tool.uv.sources]
 yoitsu-contracts = { workspace = true }
 palimpsest = { workspace = true }
+trenni = { workspace = true }
 
 [dependency-groups]
 dev = [
