@@ -38,15 +38,26 @@
 
 ## 2. spawn / done 机制
 
-### 2.1 credit:一个守恒量,管三件事
+### 2.1 credit = 两个 facet:守恒 handle + 可烧 amount
 
-父 palimpsest spawn 子时,**劈一块 credit 给它**。这一个量同时承担:
+父 palimpsest spawn 子时,**劈一块 credit 给它**。但 credit **不是一个数,是两个 facet**——spawn 时一起劈,终止时分开结算。早期把它们混成"一个守恒量"会让终止检测坏掉(见下):
 
-1. **递归控制** —— 给多少额度由父决定;给 0 = 叶子不准递归;不给同 role = 不能自我 spawn。
-2. **深度有界** —— 额度耗尽自然终止,**取代武断的 `max_spawn_depth`**(那是创可贴,非设计)。
-3. **终止检测** —— 加权引用计数:委派句柄全部归还 = 全树静默 = done。
+| facet | 语义 | spawn | 终止 | 承担 |
+|---|---|---|---|---|
+| **handle(权重)** | 守恒 WRC token | 劈分(给子一份、自留一份),和恒定 | **全额归还**,与烧了多少无关 | 终止检测 |
+| **amount(额度)** | 可烧资源(token/迭代曲线和,起步用 token) | 按分配判断劈给子(可给 0) | 剩多少是多少(可能=0) | 递归控制 + 深度有界 + 资源上限 |
 
-理论根:**Dijkstra 扩散计算(spawn)+ Dijkstra–Scholten 终止检测(join/done)**。加权版优于裸版,因为它**race-free**(守恒、只做加法、乱序安全),且**天然兼任资源预算**(每次 spawn 烧钱,本就需要"还能 spawn 多少"),还让**孤儿可侦测**(缺一块句柄=某子树卡死)。
+三件事按 facet 归位:
+
+1. **递归控制(amount)** —— 给多少额度由父决定;给 0 = 叶子不准递归;不给同 role = 不能自我 spawn。
+2. **深度有界(amount)** —— 额度耗尽自然终止,**取代武断的 `max_spawn_depth`**(那是创可贴,非设计)。
+3. **终止检测(handle)** —— 加权引用计数:委派 handle 全部归还 = 全树静默 = done。
+
+**为什么必须拆:** WRC 要 handle **守恒**(全额归还才回得满);资源要 amount **被烧**(一跑就减)。同一个数不能又守恒又被烧——子跑完只剩没花的,若只还没花的,烧掉的凭空消失、根永远回不满、终止检测坏掉。拆开后 **handle 归还骑程序性轴(§2.6)**:子**程序性**终止就全额还 handle,哪怕语义自爆、零产出 → **终止对语义质量鲁棒**。
+
+**allocation 只落在 amount 上:** WRC 对任意守恒劈分都正确(**终止检测对分配质量鲁棒**,§2.2),故 handle 劈分**不需聪明、agent 零负担**——**父自留非零份、余量在 k 子间均分**(切勿父留 0:子未还时父会假性 done;"均分"是示意非 spec,守恒才是 spec);需要聪明的是 **amount 的劈分**(难子问题给多预算),走 §2.2 的分层。注意 **0-amount 的强制叶子仍拿非零 handle**(否则还不了、WRC 坏)——这就是 handle 与 amount **必是两次独立劈分、不能同比例**的原因。
+
+理论根:**Dijkstra 扩散计算(spawn)+ Dijkstra–Scholten 终止检测(join/done)**。加权版 race-free(守恒、只加、乱序安全),**孤儿可侦测**(缺一块 handle = 某子树卡死)。
 
 ### 2.2 credit 的关键纪律:enforcement 永远系统硬来,allocation 才可 agent 介入
 
@@ -59,7 +70,14 @@
 
 ### 2.3 fork-join = 退化特例
 
-spawn 自动附加"等子 palimpsest 全部终止"条件;**父的延续不是挂起的进程,而是一个新 scriptio**——从背衬存储重建 repo 状态 + 注入子结果。父前后两个 scriptio、同一 palimpsest。现有 join rehydration(`run_round.py`)即此。
+spawn 自动附加"等子 palimpsest 全部终止"条件;**父的延续不是挂起的进程,而是一个新 scriptio**——从背衬存储重建 repo 状态 + 注入子结果。父前后两个 scriptio、同一 palimpsest。现有 join rehydration 即此:读半在 `palimpsest/job/event_log.py`,注入在 `trenni/local_orchestrator.py` 的 `_rehydrate_join`。
+
+**handle 账记在 palimpsest(连续体)上,不记在 scriptio 上。** 子还回的 handle 进父 **palimpsest** 的账(orchestrator 持有);父一次次重入只是同一 palimpsest 的多个 scriptio 去查 / 再劈这个账,**WRC 对重入完全无感**(只对连续体记账)——这是 §1"父 = 同一 palimpsest 的 scriptio_前+后"在 credit 上的兑现。于是一个 scriptio 程序性结束有两种,靠父 scriptio 的**控制输出**区分:
+
+- **yield**(palimpsest 继续:还等子 / 会再入)→ handle **留账不上还**;
+- **terminal**(palimpsest 完成:自评 done、无 outstanding 子 handle)→ handle **全额上还**祖父。
+
+两个 backstop 保证"会停"不押 LLM:① **amount 兜底**——每次重入烧一笔 amount,归零 = 强制 terminal,**重入次数被 amount 有界**(可重入父不发散的根保证);② **假 done 不泄漏**——父带烂结果宣 terminal 仍还 handle,judge 拒的是**结果(语义)** 不是**终止(程序性)**,拒绝作为语义失败上抛(§2.6 两轴解耦)。**fork-join(等子全部终止)是这套可重入机制的退化特例**(§2.5、v1 文档 §11.4)。
 
 ### 2.4 判官 = 外部 done 权威
 
@@ -76,6 +94,23 @@ LLM 不可靠自终止(AutoGPT 式无限繁殖即反例),故 done/收敛由**客
 > 三种"角色"是同一 role 的不同装配,不是三个 role——差异在 context fn 装配什么,不在 role 分类。§2.2 的"role 默认档"随之退化成单一默认预算,分配靠父的序数微调。**imposed 的是层与仪器,emergent 的是层内的角色分化(谁专做什么由约定漂出,不由系统预定义)。**
 
 **塌不掉、且本就不是 role 的只有系统基建**:done 权威 / scorer(§2.4,客观门控,防不终止)。它是基建,不是会被涌现出来的角色。
+
+### 2.6 终态两轴:程序性 vs 语义
+
+> 吸收自旧 `yoitsu-v2` 的 ADR-0020(Reconciled Job Terminal State)+ ADR-0019(Role Output Authority),**去掉已死的机制**:podman supervisor 层塌进"subprocess 干净退出",repo-authoring/live-runtime/analysis 角色三分在单一通用 role(§2.5)下作废。留下的是两条架构不变量。
+
+一个 scriptio 的"终态"**不是单条事件**,是两个正交轴的合取:
+
+| 轴 | 是什么 | 谁权威 | 驱动 |
+|---|---|---|---|
+| **程序性(procedural)** | finalize 成功 + subprocess 干净退出;orchestrator harvest 确认(§6) | 系统 —— **事件日志是因果权威** | job 终态 + **credit 终止**(§2.1) |
+| **语义(semantic)** | agent 声称完成 / 自爆无法完成 | **外部 done 权威**(判官 / scorer,§2.4) | 收敛判定 + 父的 重 spawn / 接受 / 上抛 |
+
+三条纪律:
+
+1. **agent summary / 文本 ≠ 终态证据。** 它是模型叙述;"是否 spawn 了 / 是否落盘了 / 是否真完成"一律回事件日志查。**"agent 完成 ≠ job 成功"。**
+2. **credit 只骑程序性轴。** 句柄归还发生在**程序性**终止,与语义成败无关 → "自爆"(程序性成功 + 语义失败)credit 照常回流、**不泄漏**、**终止对语义质量鲁棒**(呼应 §2.2:enforcement 永远系统硬来)。父**另外**读语义轴决定后续。两轴解耦,credit 守恒 与 协调决策 互不纠缠。
+3. **权威产物只在 harvest / flush 时由 orchestrator 确认**(§5 单写者、§6 harvest)。scriptio 在 workspace 本地的写(local KV、`artifacts/`、side 文件)**不是**权威结果,直到被收割 / flush。**"某处存在一个文件" ≠ "产出成立"**——这是 ADR-0019 在新架构下唯一存活的纪律(authoritative-vs-scratch),它把"哪里算数"收敛到单写者的 harvest 一处。
 
 ---
 
