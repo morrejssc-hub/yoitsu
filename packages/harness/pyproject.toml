@@ -1,0 +1,22 @@
+[project]
+name = "harness"
+version = "0.1.0"
+description = "Experiment harness (task generation, deterministic scoring, single-round driver) for the v1 emergent-memoization study"
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "trenni",
+    "palimpsest",
+    "yoitsu-contracts",
+]
+
+[tool.uv]
+package = true
+
+[tool.uv.sources]
+trenni = { workspace = true }
+palimpsest = { workspace = true }
+yoitsu-contracts = { workspace = true }
+
+[tool.setuptools.packages.find]
+include = ["harness*"]

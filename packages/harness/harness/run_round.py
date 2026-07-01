@@ -1,0 +1,288 @@
+"""Driver: run one real planner -> {actor x N} -> join round and score it.
+
+This is the agent unit's outermost shell. It wires the real pieces together --
+the in-process EventBus (JSONL sink), the LocalProcessBackend (each job is a real
+``palimpsest`` subprocess writing events back over a pipe), and the
+LocalOrchestrator (fork/join + spawn-DAG edge stamping + join rehydration) -- and
+drives a single deterministic task to completion.
+
+Data flow for one round:
+
+  1. The planner subprocess is launched with the task goal. Its (scripted) mock
+     LLM emits one ``spawn`` carrying N actor sub-tasks.
+  2. The orchestrator fans out N actor subprocesses + a join job. Each actor's
+     mock answers its sub-problem and completes; the answer rides the completion
+     summary.
+  3. record-then-act means each actor's ``agent.job.completed`` is on disk before
+     the orchestrator reacts, so when the join becomes ready the orchestrator
+     rehydrates the children's outcomes from the JSONL and injects them into the
+     join's context.
+  4. The join subprocess aggregates the children's answers and writes
+     ``answers.json``.
+  5. This shell scores ``answers.json`` against the task ground truth and
+     publishes one ``evaluation.score`` event onto the same lineage plane -- so
+     the DAG edges and the score land in one log.
+
+Mock phase: the answers are scripted correct, so the score is 1.0 by construction
+-- proving the plumbing. Swapping the mock for a real LLM (unset the script, set
+an API key) reuses every line below.
+
+Monorepo note: this package is a uv workspace member, so trenni / palimpsest /
+yoitsu_contracts resolve via the shared venv -- no sys.path juggling. The
+LocalProcessBackend moved to ``palimpsest.job`` (the unit I/O boundary), and the
+palimpsest binary is found via ``shutil.which`` under ``uv run`` (or the
+PALIMPSEST_BIN env override), so no hardcoded venv path.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import re
+import sys
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+from trenni.config import PodmanRuntimeConfig, RuntimeConfig, TrenniConfig
+from trenni.event_bus import EventBus, JsonlSink
+from trenni.event_log import JsonlEventLog
+from trenni.local_orchestrator import LocalOrchestrator
+from trenni.runtime_builder import build_runtime_defaults
+from palimpsest.job.local_process_backend import LocalProcessBackend
+
+from harness.scorer import publish_score, read_answers_file, score
+from harness.tasks import TaskInstance, gen_task
+
+# The experiment-evo bundle supplies roles/, prompts/, contexts/, tools/ to the
+# child. It is a sibling package directory (not importable as a module -- the
+# runner adds it to sys.path and loads roles by path).
+EVO_WORKSPACE = Path(__file__).resolve().parent.parent.parent / "experiment-evo"
+
+
+@dataclass
+class RoundResult:
+    task: TaskInstance
+    answers: dict
+    score_value: float
+    log_path: Path
+    answers_path: Path
+
+
+def _build_mock_script(task: TaskInstance, answers_path: Path) -> dict:
+    """The task-agnostic replay script the child mock LLM consumes.
+
+    - ``spawn_tasks``: one actor per sub-problem; the key rides role-internal
+      ``params`` (never task semantics), the interval rides the goal text.
+    - ``actor_answers``: the correct answer per key (mock phase => score 1.0).
+    - ``answers_path``: absolute path the join writes the aggregated JSON to.
+    """
+    return {
+        "spawn_tasks": [
+            {"goal": sp.actor_goal(), "role": "actor", "params": {"key": sp.key}}
+            for sp in task.subproblems
+        ],
+        "actor_answers": dict(task.ground_truth),
+        "answers_path": str(answers_path),
+    }
+
+
+_FENCED_JSON = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
+_BARE_JSON = re.compile(r"\{[^{}]*\}")
+
+
+def _extract_answer_object(text: str, keys: tuple[str, ...]) -> dict | None:
+    """Pull the first JSON object that carries every answer key out of free text.
+
+    Tries fenced ```json blocks first (what a model usually emits), then any bare
+    ``{...}``. Returns None if no candidate covers the keys."""
+    wanted = set(keys)
+    for candidate in (*_FENCED_JSON.findall(text), *_BARE_JSON.findall(text)):
+        try:
+            obj = json.loads(candidate)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if isinstance(obj, dict) and wanted <= set(obj):
+            return obj
+    return None
+
+
+def _recover_answers_from_log(log_path: Path, keys: tuple[str, ...]) -> dict:
+    """Recover the aggregated answers from a completion summary in the log.
+
+    The join states the final ``answers.json`` content in its summary; the root
+    planner usually echoes it too. Scan terminal events newest-first (the join
+    completes last) and return the first object that covers all keys."""
+    log = JsonlEventLog(log_path)
+    completed = log.read(type_="agent.job.completed")
+    for ev in reversed(completed):
+        obj = _extract_answer_object(str(ev.data.get("summary") or ""), keys)
+        if obj is not None:
+            return obj
+    return {}
+
+
+def _trenni_config(default_llm: dict | None = None) -> TrenniConfig:
+    # Local light path: no pasloe, subprocess runtime. With default_llm empty the
+    # contract defaults apply (model claude-* with no key in the child env => the
+    # runner selects the mock gateway); the real phase passes model/api_base here.
+    return TrenniConfig(
+        pasloe_url="",
+        runtime=RuntimeConfig(kind="local", podman=PodmanRuntimeConfig()),
+        default_llm=dict(default_llm or {}),
+    )
+
+
+# OpenAI-compatible env var the child reads for the key (LLMConfig.api_key_env).
+_REAL_KEY_ENV = "OPENAI_API_KEY"
+
+
+async def run_round(
+    seed: int,
+    n: int = 3,
+    run_dir: Path | None = None,
+    timeout: float = 180.0,
+    llm: dict | None = None,
+    api_key: str | None = None,
+) -> RoundResult:
+    """Drive one round. ``llm=None`` => scripted mock phase (answers are correct by
+    construction). Pass an ``llm`` config dict + ``api_key`` to run the real-LLM
+    phase against an OpenAI-compatible endpoint; the same wiring is reused, only the
+    child's gateway selection differs."""
+    task = gen_task(seed=seed, n=n)
+
+    run_dir = run_dir or (Path(tempfile.gettempdir()) / "yoitsu-runs" / f"seed{seed}-n{n}")
+    run_dir.mkdir(parents=True, exist_ok=True)
+    log_path = run_dir / "events.jsonl"
+    answers_path = run_dir / "answers.json"
+    script_path = run_dir / "mock_script.json"
+    work_root = run_dir / "work"
+    for stale in (log_path, answers_path):
+        stale.unlink(missing_ok=True)
+
+    real_mode = llm is not None
+    if real_mode:
+        # Real-LLM phase: no script (the runner must NOT select the mock gateway),
+        # and the key must be visible in the child env under LLMConfig.api_key_env.
+        os.environ.pop("PALIMPSEST_MOCK_SCRIPT", None)
+        os.environ.pop("ANTHROPIC_API_KEY", None)
+        if api_key:
+            os.environ[_REAL_KEY_ENV] = api_key
+        default_llm = {"api_key_env": _REAL_KEY_ENV, **llm}
+    else:
+        # Mock phase: point the child mock at the replay script and make sure no real
+        # API key is visible, or the runner would bypass the mock gateway.
+        script_path.write_text(
+            json.dumps(_build_mock_script(task, answers_path), indent=2), encoding="utf-8"
+        )
+        os.environ["PALIMPSEST_MOCK_SCRIPT"] = str(script_path)
+        for key_env in ("ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
+            os.environ.pop(key_env, None)
+        default_llm = None
+
+    config = _trenni_config(default_llm)
+    defaults = build_runtime_defaults(config)
+    bus = EventBus(JsonlSink(log_path))
+    backend = LocalProcessBackend(
+        defaults,
+        work_root=str(work_root),
+        bus=bus,
+    )
+    orch = LocalOrchestrator(
+        config=config,
+        backend=backend,
+        bus=bus,
+        event_log_path=log_path,
+        bundle_workspace=str(EVO_WORKSPACE),
+    )
+    bus.set_control(orch.control_types, orch.on_event)
+    bus.start()
+    try:
+        await orch.run_round(
+            task_id=task.task_id,
+            goal=task.planner_goal(),
+            role="planner",
+            bundle="",
+            repo="",
+            timeout=timeout,
+        )
+        # All jobs are terminal; score the deliverable and publish on the SAME bus
+        # (before stop, per the persistence contract) so the score is in the log.
+        # Primary channel: the answers.json file (the scripted mock writes it to a
+        # known path). Fallback: a real join LLM writes answers.json into its own
+        # ephemeral workspace (cleaned up on exit) but reliably restates the final
+        # JSON in its completion summary -- recover it from the log so the run is
+        # scoreable without depending on the model writing to an exact host path.
+        answers = read_answers_file(answers_path)
+        if not answers:
+            answers = _recover_answers_from_log(log_path, task.answer_keys)
+        result = score(answers, task.ground_truth)
+        publish_score(bus, result, task_id=task.task_id, seed=seed)
+    finally:
+        await bus.stop()
+        await backend.close()
+
+    return RoundResult(
+        task=task,
+        answers=answers,
+        score_value=result.scalar,
+        log_path=log_path,
+        answers_path=answers_path,
+    )
+
+
+def _summarise(res: RoundResult) -> str:
+    log = JsonlEventLog(res.log_path)
+    launched = log.read(type_="supervisor.job.launched")
+    edges = [(e.data.get("parent_job_id", ""), e.data.get("job_id", ""), e.data.get("role", "")) for e in launched]
+    scores = log.read(type_="evaluation.score")
+    lines = [
+        f"task={res.task.task_id}  score={res.score_value}",
+        f"answers={res.answers}",
+        f"ground_truth={res.task.ground_truth}",
+        "spawn-DAG (parent -> job [role]):",
+    ]
+    for parent, job, role in edges:
+        lines.append(f"  {parent or '(root)'} -> {job} [{role}]")
+    lines.append(f"evaluation.score events: {[s.data.get('score') for s in scores]}")
+    return "\n".join(lines)
+
+
+async def _main() -> int:
+    # usage: run_round [seed] [n]                         -> mock phase
+    #        run_round real [seed] [n]                     -> real-LLM phase, reads
+    #          LLM_API_BASE / LLM_MODEL / LLM_API_KEY from the env (keys stay out
+    #          of the codebase).
+    argv = sys.argv[1:]
+    real = bool(argv) and argv[0] == "real"
+    if real:
+        argv = argv[1:]
+    seed = int(argv[0]) if len(argv) > 0 else 11
+    n = int(argv[1]) if len(argv) > 1 else 3
+
+    if real:
+        llm = {
+            "model": os.environ.get("LLM_MODEL", ""),
+            "api_base": os.environ.get("LLM_API_BASE", ""),
+            # Bound each job's loop: a single leaf computes its count in a handful of
+            # calls, so a tight ceiling lets a runaway worker (one that over-decomposes
+            # or bash-loops every candidate) die fast instead of blowing the wall clock.
+            "max_iterations": 12,
+            "max_iterations_hard": 15,
+        }
+        # Real models are far slower than the mock (tens of seconds per call across
+        # 5 jobs), so the round needs a generous wall-clock ceiling.
+        res = await run_round(
+            seed=seed, n=n, llm=llm, api_key=os.environ.get("LLM_API_KEY", ""), timeout=1200.0
+        )
+    else:
+        res = await run_round(seed=seed, n=n)
+    print(_summarise(res))
+    ok = res.score_value == 1.0
+    print("RESULT:", "PASS" if ok else "FAIL")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(_main()))

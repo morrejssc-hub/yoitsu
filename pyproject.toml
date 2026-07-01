@@ -1,13 +1,18 @@
 [tool.uv.workspace]
 members = ["packages/*"]
+# experiment-evo is an evo *bundle* (roles/prompts/contexts/tools loaded by path
+# at runtime), not an installable package -- exclude it so uv does not demand a
+# pyproject.toml for it.
+exclude = ["packages/experiment-evo"]
 
 # Workspace-wide source resolution: any member that depends on another member
 # resolves to the in-tree editable copy. Add new members here as they migrate up
-# the stack (trenni, palimpsest-evo, harness).
+# the stack.
 [tool.uv.sources]
 yoitsu-contracts = { workspace = true }
 palimpsest = { workspace = true }
 trenni = { workspace = true }
+harness = { workspace = true }
 
 [dependency-groups]
 dev = [
