@@ -40,6 +40,9 @@ class SpawnedJob:
         parent_job_id: Job ID of the spawning parent.
         bundle: Bundle for this task (inherited, not overridable).
         input_artifacts: Artifacts to materialize in workspace (ADR-0013).
+        kv_root: Shared KV root path for this job's spawn-tree (A2). All jobs in
+            one spawn-tree carry the same value so they share one blackboard;
+            "" (default) => KvCapability falls back to per-job isolation.
     """
 
     job_id: str
@@ -59,6 +62,7 @@ class SpawnedJob:
     bundle: str = ""
     input_artifacts: list[ArtifactBinding] = field(default_factory=list)
     analyzer_version: AnalyzerVersion | None = None  # ADR-0017: three-party SHA
+    kv_root: str = ""  # A2: per-spawn-tree shared KV root ("" => per-job isolation)
 
     def to_enqueued_data(self, queue_state: str, condition_data: dict | None) -> dict[str, Any]:
         """Generate SupervisorJobEnqueuedData dict from this job."""
@@ -80,6 +84,7 @@ class SpawnedJob:
             "queue_state": queue_state,
             "input_artifacts": [b.model_dump(mode="json") for b in self.input_artifacts],
             "analyzer_version": self.analyzer_version.model_dump(mode="json") if self.analyzer_version else None,
+            "kv_root": self.kv_root,
         }
 
     def to_launched_data(self, runtime_kind: str, container_id: str, container_name: str, condition_data: dict | None) -> dict[str, Any]:
@@ -103,6 +108,7 @@ class SpawnedJob:
             "condition": condition_data,
             "input_artifacts": [b.model_dump(mode="json") for b in self.input_artifacts],
             "analyzer_version": self.analyzer_version.model_dump(mode="json") if self.analyzer_version else None,
+            "kv_root": self.kv_root,
         }
 
     @classmethod
@@ -128,6 +134,7 @@ class SpawnedJob:
             job_context=JobContextConfig.model_validate(data.get("job_context", {})),
             input_artifacts=input_artifacts,
             analyzer_version=AnalyzerVersion.model_validate(data.get("analyzer_version")) if data.get("analyzer_version") else None,
+            kv_root=data.get("kv_root", ""),
         )
 
 
@@ -150,6 +157,7 @@ class SpawnDefaults:
     task_id: str = ""
     bundle: str = ""
     budget: float = 0.0  # ADR-0010: for budget_variance observation
+    kv_root: str = ""  # A2: shared KV root fallback when parent_job is None (M5)
 
 
 @dataclass

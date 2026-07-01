@@ -174,6 +174,52 @@ def test_spawn_defaults_no_execution_overrides():
     assert not hasattr(defaults, "publication_overrides")
 
 
+def test_spawned_job_kv_root_default_and_roundtrip():
+    """A2/M4: kv_root defaults to '' and survives enqueue serialization round-trip.
+
+    Default '' means existing SpawnedJob constructions are unaffected and
+    KvCapability falls back to per-job isolation; a set value is the
+    per-spawn-tree shared blackboard coordinate carried to the subprocess.
+    """
+    from trenni.state import SpawnedJob, SpawnDefaults
+
+    # Default is empty (backward-compatible; no shared root).
+    plain = SpawnedJob(
+        job_id="test-123",
+        source_event_id="evt-1",
+        goal="Do something",
+        role="planner",
+        repo="",
+        init_branch="main",
+        bundle_sha=None,
+    )
+    assert plain.kv_root == ""
+    assert plain.to_enqueued_data("ready", None)["kv_root"] == ""
+
+    # A set value round-trips through enqueued-data serialization.
+    shared = SpawnedJob(
+        job_id="child-1",
+        source_event_id="evt-2",
+        goal="subgoal",
+        role="planner",
+        repo="",
+        init_branch="main",
+        bundle_sha=None,
+        kv_root="/shared/kv/tree-42",
+    )
+    data = shared.to_enqueued_data("ready", None)
+    assert data["kv_root"] == "/shared/kv/tree-42"
+    assert SpawnedJob.from_enqueued_data(data).kv_root == "/shared/kv/tree-42"
+
+    # Missing key in legacy payloads decodes to '' rather than raising.
+    legacy = dict(data)
+    del legacy["kv_root"]
+    assert SpawnedJob.from_enqueued_data(legacy).kv_root == ""
+
+    # SpawnDefaults also carries the field (M5 fallback when parent_job is None).
+    assert SpawnDefaults(repo="", init_branch="main", role="planner", bundle_sha=None).kv_root == ""
+
+
 def test_spawned_job_role_params_only_for_internal_flags():
     """role_params exists but should only contain role-internal flags."""
     from trenni.state import SpawnedJob
