@@ -1,14 +1,15 @@
 """End-to-end integration test for one mock-phase round.
 
-Spawns real ``palimpsest`` subprocesses (planner, N actors, reentrant parent)
-through the LocalProcessBackend and asserts the full pipeline: the spawn DAG is
-stamped, the reentrant parent rehydrates and aggregates the children's answers,
-and the deterministic scorer emits a perfect ``evaluation.score`` for the scripted
-mock answers.
+Spawns real ``palimpsest`` subprocesses (root agent, N leaf agents, reentrant
+agent) through the LocalProcessBackend and asserts the full pipeline: the spawn
+DAG is stamped, the reentrant agent rehydrates and aggregates the children's
+answers, and the deterministic scorer emits a perfect ``evaluation.score`` for
+the scripted mock answers.
 
-§11.4: There is no separate join job type.  The reentrant parent IS the join:
-root planner spawns N actors -> all actors complete -> orchestrator launches the
-parent's next scriptio (reentrant) -> it writes answers.json and completes.
+§11.4: There is no separate join job type. The reentrant agent IS the join:
+root agent spawns N leaf agents -> all leaf agents complete -> orchestrator
+launches the root agent's next scriptio (reentrant) -> it writes answers.json
+and completes. C1 single-role (§2.5): all jobs use role="agent".
 
 Skipped automatically when the palimpsest console script is absent from PATH
 (the child interpreter), so a bare ``pytest`` outside ``uv run`` stays green
@@ -41,16 +42,16 @@ def test_round_scores_perfect(tmp_path):
     # The reentrant parent actually wrote the aggregated deliverable to disk.
     assert res.answers_path.is_file()
 
-    # Spawn DAG: root planner + 3 actors + 1 reentrant parent = 5 total.
-    # §11.4: no separate join job; the reentrant parent is role='planner' with
-    # parent_job_id pointing to the root.
+    # Spawn DAG: root agent + 3 leaf agents + 1 reentrant agent = 5 total.
+    # §11.4: no separate join job; the reentrant agent is role='agent' with
+    # parent_job_id pointing to the root. C1 single-role (§2.5): all are 'agent'.
     from trenni.event_log import JsonlEventLog
 
     log = JsonlEventLog(res.log_path)
     launched = log.read(type_="supervisor.job.launched")
     roles = sorted(e.data.get("role", "") for e in launched)
-    # root planner + reentrant planner + 3 actors = ["actor","actor","actor","planner","planner"]
-    assert roles == ["actor", "actor", "actor", "planner", "planner"], roles
+    # root agent + reentrant agent + 3 leaf agents = ["agent","agent","agent","agent","agent"]
+    assert roles == ["agent", "agent", "agent", "agent", "agent"], roles
 
     root_id = f"{res.task.task_id}-root"
     children = [e for e in launched if e.data.get("parent_job_id") == root_id]

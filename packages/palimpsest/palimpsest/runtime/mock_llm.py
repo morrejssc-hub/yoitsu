@@ -6,20 +6,18 @@ Two modes:
   deterministic, task-agnostic driver for the spawn-DAG experiment. The harness
   authors the script; this gateway only replays it, so *no task semantics live in
   palimpsest*. Dispatch is by the job's own role (decoded from
-  ``PALIMPSEST_JOB_CONFIG_B64``):
+  ``PALIMPSEST_JOB_CONFIG_B64``), with a single "agent" role replacing the old
+  planner/actor split:
 
-    - planner (initial): emit one ``spawn`` tool call carrying ``script["spawn_tasks"]``
-      (one child per sub-problem), then go idle so the loop completes.
-    - actor: go idle with the answer for its ``role_params["key"]`` taken from
-      ``script["actor_answers"]`` as the completion summary (``{"key", "answer"}``).
-      The actor needs no tools -- its answer travels in the summary, which the
-      parent rehydrates into the reentrant scriptio's context.
-    - planner (reentrant scriptio, §11.4): the reentrant parent is the same role
-      with no mode='join'.  It receives child outcomes via join_context in the
-      rendered messages.  When the rendered context contains ``{"key","answer"}``
-      pairs (detected by ``_ANSWER_RE``), it aggregates them and emits one
-      ``write_file`` tool call writing ``script["answers_path"]``.  This exercises
-      the rehydrated child-outcome read path without a separate join role.
+    - agent (leaf scriptio): ``role_params["key"]`` is present.  Emit a ``kv_put``
+      tool call to record the answer on the shared board, then go idle with the
+      compact ``{"key","answer"}`` JSON summary so the parent can rehydrate it.
+    - agent (reentrant scriptio, §11.4): ``role_params["key"]`` is absent AND the
+      rendered messages already contain ``{"key","answer"}`` pairs (child outcomes
+      injected by join_context).  Emit a ``kv_get`` call to demonstrate shared-board
+      read, then emit one ``write_file`` call writing ``script["answers_path"]``.
+    - agent (initial scriptio): neither of the above.  Emit one ``spawn`` tool call
+      carrying ``script["spawn_tasks"]`` (one agent per sub-problem).
 
 * **Pattern fallback** (no script): the original keyword-matching toy responses,
   kept for the existing no-API-key smoke behaviour.
@@ -72,11 +70,11 @@ class MockLLMGateway:
         self.config = config
         self._script = self._load_script()
         self._role, self._role_params = self._load_self_identity()
-        # One-shot guard: the planner spawns exactly once (initial scriptio) or
+        # One-shot guards: the agent spawns exactly once (initial scriptio) or
         # writes answers exactly once (reentrant scriptio); every later call
         # returns idle so the interaction loop converges.
-        self._planner_spawned = False
-        self._reentrant_written = False
+        self._agent_spawned = False
+        self._agent_written = False
 
     # --- scripted-mode setup ---------------------------------------------
     @staticmethod
@@ -119,21 +117,25 @@ class MockLLMGateway:
 
     # --- scripted dispatch ------------------------------------------------
     def _scripted_call(self, messages: list[dict]) -> LLMResponse:
-        if self._role == "planner":
-            return self._planner_call(messages)
-        if self._role == "actor":
-            return self._actor_call()
+        if self._role == "agent":
+            return self._agent_call(messages)
         return self._idle("Nothing to do for this role.")
 
-    def _planner_call(self, messages: list[dict]) -> LLMResponse:
-        """Planner dispatch: initial scriptio spawns actors; reentrant scriptio writes answers.
+    def _agent_call(self, messages: list[dict]) -> LLMResponse:
+        """Single-agent dispatch (§2.5 C1 single-role):
 
-        The reentrant scriptio (§11.4) is the same role with no mode='join'.  We
-        detect it by the presence of ``{"key","answer"}`` pairs in the rendered
-        messages (the join_context loader injects child outcomes there).  When
-        detected, aggregate and write answers.json -- exactly what the old
-        mode='join' branch did, but now from the same role."""
-        # Check if this is a reentrant scriptio by scanning for child-outcome pairs.
+        - Leaf scriptio: role_params has "key" => emit kv_put (shared-board write
+          validation), then idle with the compact JSON summary.
+        - Reentrant scriptio (§11.4): no "key" param AND child-outcome pairs present
+          in the rendered messages => emit kv_get (shared-board read validation),
+          then write_file to produce answers.json.
+        - Initial scriptio: neither => spawn one agent per sub-problem.
+        """
+        # Leaf path: this agent was given a key param (it is a leaf sub-agent).
+        if "key" in self._role_params:
+            return self._agent_leaf_call()
+
+        # Check for reentrant scriptio by scanning for child-outcome pairs in context.
         blob = "\n".join(
             m["content"] for m in messages
             if isinstance(m, dict) and isinstance(m.get("content"), str)
@@ -141,24 +143,75 @@ class MockLLMGateway:
         has_child_outcomes = bool(_ANSWER_RE.search(blob))
 
         if has_child_outcomes:
-            # Reentrant scriptio: aggregate child outcomes and write answers.json
-            if self._reentrant_written:
-                return self._idle("Aggregated answers already written.")
-            self._reentrant_written = True
-            answers = {key: int(val) for key, val in _ANSWER_RE.findall(blob)}
-            answers_path = (self._script or {}).get("answers_path", "answers.json")
+            return self._agent_reentrant_call(blob)
+
+        # Initial scriptio: spawn one agent per sub-problem.
+        return self._agent_initial_call()
+
+    def _agent_leaf_call(self) -> LLMResponse:
+        """Leaf scriptio: emit kv_put, then idle with compact JSON summary.
+
+        The kv_put call validates the shared-board write path end-to-end
+        (§11.2 flush happens before agent.job.completed).  The answer travels
+        in the idle summary so the reentrant parent can rehydrate it via regex.
+        """
+        key = str(self._role_params.get("key", ""))
+        answers = (self._script or {}).get("actor_answers", {})
+        answer = answers.get(key)
+        summary = json.dumps({"key": key, "answer": answer})
+        # First call: emit kv_put to write the answer to the shared board.
+        # The mock scripts one tool call per interaction; on subsequent calls
+        # the loop will call us again and we go idle with the summary.
+        # We use a simple flag: if we haven't put yet, put; else idle.
+        if not getattr(self, "_leaf_put_done", False):
+            self._leaf_put_done = True
             return self._tool_response([
                 ToolCall(
                     id=_cid(),
-                    name="write_file",
-                    arguments={"path": answers_path, "content": json.dumps(answers)},
+                    name="kv_put",
+                    arguments={"key": key, "value": summary},
                 )
             ])
+        return self._idle(summary)
 
-        # Initial scriptio: spawn one actor per sub-problem.
-        if self._planner_spawned:
-            return self._idle("Spawned one actor per sub-problem.")
-        self._planner_spawned = True
+    def _agent_reentrant_call(self, blob: str) -> LLMResponse:
+        """Reentrant scriptio (§11.4): emit kv_get then write answers.json.
+
+        The kv_get call validates the shared-board read path.  The write_file
+        call produces the final deliverable.
+        """
+        if self._agent_written:
+            return self._idle("Aggregated answers already written.")
+        # First call in reentrant: emit kv_get to demonstrate shared-board read.
+        if not getattr(self, "_reentrant_kv_get_done", False):
+            self._reentrant_kv_get_done = True
+            # Peek at the first key found in child outcomes as the lookup target.
+            first_match = _ANSWER_RE.search(blob)
+            lookup_key = first_match.group(1) if first_match else "q1"
+            return self._tool_response([
+                ToolCall(
+                    id=_cid(),
+                    name="kv_get",
+                    arguments={"key": lookup_key},
+                )
+            ])
+        # Second call: aggregate and write answers.json.
+        self._agent_written = True
+        answers = {key: int(val) for key, val in _ANSWER_RE.findall(blob)}
+        answers_path = (self._script or {}).get("answers_path", "answers.json")
+        return self._tool_response([
+            ToolCall(
+                id=_cid(),
+                name="write_file",
+                arguments={"path": answers_path, "content": json.dumps(answers)},
+            )
+        ])
+
+    def _agent_initial_call(self) -> LLMResponse:
+        """Initial scriptio: spawn one agent per sub-problem."""
+        if self._agent_spawned:
+            return self._idle("Spawned one agent per sub-problem.")
+        self._agent_spawned = True
         tasks = self._script.get("spawn_tasks", []) if self._script else []
         return self._tool_response([
             ToolCall(
@@ -167,14 +220,6 @@ class MockLLMGateway:
                 arguments={"tasks": tasks},
             )
         ])
-
-    def _actor_call(self) -> LLMResponse:
-        key = str(self._role_params.get("key", ""))
-        answers = (self._script or {}).get("actor_answers", {})
-        answer = answers.get(key)
-        # The answer rides the completion summary; keep it a compact JSON blob so the
-        # join can recover it from the rendered child-state line by regex.
-        return self._idle(json.dumps({"key": key, "answer": answer}))
 
     # --- response builders ------------------------------------------------
     def _idle(self, text: str) -> LLMResponse:

@@ -1,24 +1,24 @@
-"""Driver: run one real planner -> {actor x N} -> join round and score it.
+"""Driver: run one agent -> {agent x N} -> reentrant-agent round and score it.
 
-This is the agent unit's outermost shell. It wires the real pieces together --
+This is the experiment's outermost shell. It wires the real pieces together --
 the in-process EventBus (JSONL sink), the LocalProcessBackend (each job is a real
 ``palimpsest`` subprocess writing events back over a pipe), and the
 LocalOrchestrator (fork/join + spawn-DAG edge stamping + join rehydration) -- and
 drives a single deterministic task to completion.
 
-Data flow for one round:
+Data flow for one round (C1 single-role, §2.5):
 
-  1. The planner subprocess is launched with the task goal. Its (scripted) mock
-     LLM emits one ``spawn`` carrying N actor sub-tasks.
-  2. The orchestrator fans out N actor subprocesses (no separate join job). Each
-     actor's mock answers its sub-problem and completes; the answer rides the
-     completion summary.
-  3. record-then-act means each actor's ``agent.job.completed`` is on disk before
-     the orchestrator reacts, so when the actors are all terminal the orchestrator
-     launches the PARENT's next scriptio (reentrant parent = join, §11.4),
+  1. The root agent subprocess is launched with the task goal. Its (scripted) mock
+     LLM emits one ``spawn`` carrying N agent sub-tasks (leaf agents, one per
+     sub-problem).
+  2. The orchestrator fans out N leaf agent subprocesses. Each leaf agent's mock
+     emits a ``kv_put`` (shared-board write) then idles with its answer summary.
+  3. record-then-act means each leaf agent's ``agent.job.completed`` is on disk
+     before the orchestrator reacts, so when all leaf agents are terminal the
+     orchestrator launches the ROOT AGENT's next scriptio (reentrant, §11.4),
      rehydrating the children's outcomes from the JSONL into its context.
-  4. That reentrant parent scriptio aggregates the children's answers and writes
-     ``answers.json``.
+  4. The reentrant agent scriptio emits a ``kv_get`` (shared-board read) then
+     aggregates the children's answers and writes ``answers.json``.
   5. This shell scores ``answers.json`` against the task ground truth and
      publishes one ``evaluation.score`` event onto the same lineage plane -- so
      the DAG edges and the score land in one log.
@@ -75,14 +75,16 @@ class RoundResult:
 def _build_mock_script(task: TaskInstance, answers_path: Path) -> dict:
     """The task-agnostic replay script the child mock LLM consumes.
 
-    - ``spawn_tasks``: one actor per sub-problem; the key rides role-internal
-      ``params`` (never task semantics), the interval rides the goal text.
+    - ``spawn_tasks``: one agent per sub-problem (C1 single-role, §2.5); the key
+      rides role-internal ``params`` (never task semantics), the interval rides the
+      goal text.
     - ``actor_answers``: the correct answer per key (mock phase => score 1.0).
-    - ``answers_path``: absolute path the join writes the aggregated JSON to.
+      The dict name is kept for backward compat; it maps sub-problem key -> answer.
+    - ``answers_path``: absolute path the reentrant agent writes the aggregated JSON to.
     """
     return {
         "spawn_tasks": [
-            {"goal": sp.actor_goal(), "role": "actor", "params": {"key": sp.key}}
+            {"goal": sp.actor_goal(), "role": "agent", "params": {"key": sp.key}}
             for sp in task.subproblems
         ],
         "actor_answers": dict(task.ground_truth),
@@ -204,7 +206,7 @@ async def run_round(
         await orch.run_round(
             task_id=task.task_id,
             goal=task.planner_goal(),
-            role="planner",
+            role="agent",
             bundle="",
             repo="",
             timeout=timeout,
