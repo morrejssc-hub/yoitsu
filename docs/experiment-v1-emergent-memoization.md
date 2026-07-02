@@ -9,7 +9,7 @@
 
 ## 0. 一句话的赌注
 
-给**最小机制** + 一个**超线性单节点成本**的任务 + 紧到"不共享就算不完"的 **credit**,赌一棵 spawn 树上的 scriptio 会不会在**共享 KV(下称"板")**上自己长出 **memoization**(算前查板、算后贴板),并进一步长出一套让互不相识的兄弟节点**互相找到对方结果的寻址约定**。
+给**最小机制** + 一个**超线性单节点成本**的任务 + 紧到"不共享就算不完"的 **credit**,赌一棵 spawn 树上的 scriptio 会不会在**共享板(`shared/` 目录,下称"板")**上自己长出 **memoization**(算前查板、算后贴板),并进一步长出一套让互不相识的兄弟节点**互相找到对方结果的寻址约定**。
 
 **那套寻址约定,就是我们要观察的那个具体涌现。** 它能不能涌现、能不能跨轮结晶,就是这个实验的因变量。
 
@@ -28,7 +28,7 @@
 | 紧 credit | **设**参数 |
 | 数据依赖分解 | **选**任务(踢掉素数计数那种 embarrassingly parallel) |
 | 复发感知 | **建**跨轮记忆(treatment 臂) |
-| 介质 affordance + 绑定 | 照这个**造**共享 KV + evo 提拔通道 |
+| 介质 affordance + 绑定 | 照这个**造**共享板 + evo 提拔通道 |
 | 内化成本 | 把 credit **接成**沿子树计费、父问责 |
 
 clamp 完所有**可工程的**条件后,**只剩一个拧不动的旋钮**:LLM 拿到全部 affordance 和压力后,**有没有那个认知能力,意识到"我该去板上看一眼、按大家认的方式命名",而不是在 prompt 空间里更使劲地磨**。
@@ -41,19 +41,19 @@ clamp 完所有**可工程的**条件后,**只剩一个拧不动的旋钮**:LLM 
 
 - `spawn`(造子,对**为什么**不持立场)——已有。
 - **可重入的父**(原语缺口,见 §11.4):子进程**退出**唤醒父(v1=join-all:一叉子全退齐)、被 context fn 重建(注入子结果,架构 §2.7)、据子结果决定**再 spawn 或退出**。控制面只 `spawn`。
-- **共享 KV(板)**:键寻址、overwrite、**无 schema、无协议**的共享存储;kv cap 提供 `kv_get`/`kv_put`/`kv_list`(架构 §3),三个工具都只碰本地快照(§11.2)。`kv_list`(前缀枚举)是约定 bootstrap 的 discovery affordance——`kv_get` 要先知道键,没有 list 就永远学不到板上已有的键形(stigmergic 模仿的入口);list 全扫的 context 代价随板变大而涨,规模一上去"按约定键 O(1) 直查"仍是唯一省的路,梯度不被破坏。共享 scope = per-spawn-tree(§11.1)。软图的衬底(§5)。
+- **共享板(`shared/`)**:路径寻址、overwrite、**无 schema、无协议**的共享目录;文件 cap 提供统一文件操作 `read_file`/`write_file`/`list_files`(架构 §3),三个工具都只碰本 scriptio 的本地快照(§11.2)。`list_files`(前缀枚举)是约定 bootstrap 的 discovery affordance——`read_file` 要先知道路径,没有 list 就永远学不到板上已有的键形(stigmergic 模仿的入口);list 全扫的 context 代价随板变大而涨,规模一上去"按约定路径 O(1) 直查"仍是唯一省的路,梯度不被破坏。键 = 文件路径(允许子目录),后端 = 文件系统。共享 scope = per-spawn-tree(§11.1)。软图的衬底(§5)。
 - **credit = amount 一个量**(可烧资源:递归有界 + 防 hang,**非守恒、与终止无关**),**设得很紧**(§3)。
 - **一个统一 role**:干活,撞到装不下就 `spawn` 分裂(递归那一种,是唯一结构生成性的协作模式)。
 - **bilevel**:meta 层(**同一 role**装配 grievance + 留出结果)+ 跨轮记忆(**仅 treatment 臂开**,§7)。
 
-**不给**(关键纪律):memo 缓存功能、`wait_for=quorum(k)`、KV naming schema、`inherit_context`、pipeline/worklist 调度、**运行期 eventstore 读取**(否决记录见 §11.3)。共享、寻址、投票、续传——**全部必须 agent 自己用上面的 mechanism 搭出来**。
+**不给**(关键纪律):memo 缓存功能、`wait_for=quorum(k)`、路径命名 schema、`inherit_context`、pipeline/worklist 调度、**运行期 eventstore 读取**(否决记录见 §11.3)。共享、寻址、投票、续传——**全部必须 agent 自己用上面的 mechanism 搭出来**。
 
 ### 2.1 mechanism-not-policy:为什么不直接加这些 affordance
 
 **表达力和涌现在这里反相关。** 每往原语里加一个 affordance(quorum 谓词、inherit_context、race 语义入参),就是**实验者替 agent 预先回答了一个协调问题**。`wait_for=quorum(k)` 把共识语义焊进了原语;`inherit_context` 预判了"续传是饱和的合法回应"。这些一旦做成参数,观察到的"协调"就是你 author 的,不是涌现的。
 
 > **原则:原语只能是 mechanism(无内建协调语义的能力),绝不能是 policy(语义被焊进的协调模式)。所有协调 policy 必须由 agent 用 mechanism 搭出来。**
-> `spawn`=mechanism;共享 KV=mechanism;`wait_for=quorum(k)`=policy(拒);`inherit_context`=伪装成 mechanism 的 policy(拒)。
+> `spawn`=mechanism;共享板=mechanism;`wait_for=quorum(k)`=policy(拒);`inherit_context`=伪装成 mechanism 的 policy(拒)。
 
 **"可重入的父"恰好是 mechanism**:父跑完退出后,子进程退出会触发它的**下一个 scriptio** 被重建,父在新 scriptio 里据注入的子结果自己决定再 spawn 或退出。continuation = 父被重建时接力,活在父的推理里,不焊进原语。**v1 只实现 join-all**(触发 = 一叉子全退齐);quorum(提前唤醒)+ cancel 是真实-LLM 阶段的升级,同样不焊进原语——见 §11.4。它不违反 no-scheduling(无容量管理 / dispatch)。
 
@@ -100,13 +100,13 @@ $$ k\cdot C(n/k) + O(k)\ \overset{?}{<}\ C(n) $$
 
 **为什么主推它:** 超线性是 LLM 基底**自带**的(不用论证),叶子是 LLM **最强**的(噪声最低),且生态有效(就是 deep-research / RAG agent 在做的事,结论可迁移)。
 
-**GT 侧硬要求**:任务生成器随语料一并产出**规范子问题清单**与原子事实的可机匹配形式——§8 把每次 KV 写离线对回子问题,靠字符串 / 结构匹配完成,**不走 LLM judge**(主因变量的测量链路里不引入 capability 噪声)。打分契约见 §4.4。
+**GT 侧硬要求**:任务生成器随语料一并产出**规范子问题清单**与原子事实的可机匹配形式——§8 把每次板写(事件日志 `file.flushed` 写清单)离线对回子问题,靠字符串 / 结构匹配完成,**不走 LLM judge**(主因变量的测量链路里不引入 capability 噪声)。打分契约见 §4.4。
 
-**repo 的生态位 = 任务本身**:语料(只读输入)、血缘内工作笔记、deliverable(答案链)都在 `repo/`,全落垂直 / 血缘轴(continuant 续传、harvest 上抛;兄弟互不见 worktree,架构 §5/§6),成不了暗通道——水平协调只剩 KV 一条,通道纯度见 §11.8。语料放 repo 也把超线性来源(读文档的上下文退化)直接接在任务衬底上。
+**repo 的生态位 = 任务本身**:语料(只读输入,物化进 `repo/corpus/` by `CorpusCapability`)、血缘内工作笔记、deliverable(答案链)都在 `repo/`,全落垂直 / 血缘轴(continuant 续传、harvest 上抛;兄弟互不见 worktree,架构 §5/§6),成不了暗通道——水平协调只剩共享板一条,通道纯度见 §11.8。语料放 repo/corpus/ 也把超线性来源(读文档的上下文退化)直接接在任务衬底上,且保持板面洁净以利 memoization 测量。
 
 ### 4.2 配套任务(消融):合成 lemma-chaining / 可达性
 
-一套简单 rewrite 规则或隐式图,目标需链很多步简单局部推导。朴素探索超线性(指数 / 反复重扫),中间 lemma / visited-state 被复用 → 板=共享 lemma 表。叶子=应用一条规则(平凡),全局=超线性搜索,GT=推导可验,重叠度可拧。
+一套简单 rewrite 规则或隐式图,目标需链很多步简单局部推导。朴素探索超线性(指数 / 反复重扫),中间 lemma / visited-state 被复用 → 板=共享 lemma 目录。叶子=应用一条规则(平凡),全局=超线性搜索,GT=推导可验,重叠度可拧。
 
 **它和主任务产出同一个涌现**(共享存储 + 寻址约定 + 分裂阈值),**只是超线性来自组合爆炸而非上下文退化**——两个来源各跑一臂,交叉验证"涌现是否依赖超线性的具体形态"。
 
@@ -125,9 +125,9 @@ $$ k\cdot C(n/k) + O(k)\ \overset{?}{<}\ C(n) $$
 
 ## 5. 两张正交的图:硬图保持简单,软图承载涌现
 
-| | 硬图:spawn-DAG | 软图:KV 读写图 |
+| | 硬图:spawn-DAG | 软图:共享板读写图 |
 |---|---|---|
-| 是什么 | **谁被创造**(父 spawn 子的边) | **谁和谁说话**(读 / 写同一 KV 键) |
+| 是什么 | **谁被创造**(父 spawn 子的边) | **谁和谁说话**(读 / 写同一路径) |
 | 纪律 | 刻意简单:fork-join(v1=join-all;quorum/continuation 是同一可重入机制的后续升级) | 刻意自由:任意图 |
 | 调度 | 不背调度(no-scheduling 不变量) | stigmergic:异步、有损、无握手,**不需要调度器** |
 | 在本实验 | 记录分解结构(§6 ①) | **主测的涌现在这里**(§6 ②③) |
@@ -136,7 +136,7 @@ $$ k\cdot C(n/k) + O(k)\ \overset{?}{<}\ C(n) $$
 
 > 两棵在硬图上无边相连的独立 fork-join 子树,完全可以在软图上通过读写同一些键稠密协作。**spawn-DAG 扁平不再等于"没涌现",而是"涌现转移到了软图,去那张图看"。**
 
-**软图的衬底 = 共享 KV(键寻址),不是另造的黑板。** 拒 blackboard 拒的是它的认领 / 防伪 / 身份机器(解我们没有的问题,架构 §0);stigmergic 复用的介质就是 kv cap 的读写。memoization 要省,查必须 **O(1) 键查**:"扫日志"是 O(n),会把想省掉的超线性重新引回来——所以 agent 的查询路径是 KV,不是 eventstore(eventstore 只是软图的**度量**数据源,§8/§11.3)。键寻址、键由 agent 任选是故意的(架构 §3):§6 ③ 的**寻址约定 = 涌现出来的键方案**——它 load-bearing 是**经济学强制**(键不一致 → 兄弟找不到 → memoization 一分不省),不是锦上添花。
+**软图的衬底 = 共享板(`shared/` 目录,路径寻址),不是另造的黑板。** 拒 blackboard 拒的是它的认领 / 防伪 / 身份机器(解我们没有的问题,架构 §0);stigmergic 复用的介质就是文件 cap 对 `shared/` 的读写。memoization 要省,查必须 **O(1) 路径查**:"扫日志"是 O(n),会把想省掉的超线性重新引回来——所以 agent 的查询路径是共享板,不是 eventstore(eventstore 只是软图的**度量**数据源,§8/§11.3)。路径寻址、路径由 agent 任选是故意的(架构 §3):§6 ③ 的**寻址约定 = 涌现出来的路径方案**——它 load-bearing 是**经济学强制**(路径不一致 → 兄弟找不到 → memoization 一分不省),不是锦上添花。
 
 ---
 
@@ -180,10 +180,10 @@ $$ k\cdot C(n/k) + O(k)\ \overset{?}{<}\ C(n) $$
 
 - **轮内形成度 = H(key | 子问题)**:对每个规范子问题,统计本轮它被存到几个不同的键下,条件熵对子问题取平均;完美约定 ⟺ 0。反向补 **H(子问题 | key)** 测碰撞(不同子问题挤同一键 = overwrite 互踩,§11.6a 认领的代价)。两条一起 ≈ "键方案是不是一个好编码"。
 - **跨轮结晶 = 键形跨轮一致率**(GT 归纳模板的轮间分布一致性 / JSD)。**各轮任务实例必须新生成**——否则 treatment 的 evo 可把具体答案键提拔进 seed,变成答案泄漏而非约定结晶;实例一新,能跨轮延续的只剩键形。**这是 treatment 效应的主判据**(§7:control 轮内也可能收敛,两臂之差只在跨轮)。
-- **公示板模式判阳性**:"答案放进键、靠 `kv_list` 扫板"也是一种寻址约定(键即载荷、list 即查询),度量必须认它——为此子问题匹配对 **key 与 value 双做**(此模式下 value 可能为空)。它有自己的经济学天花板(板越大全扫越贵);若 agent 停留于此且在预算内跑通,是发现,不是测量失败。
-- **防退化塌缩,与功能量联判**:熵低不等于赢(所有人只写一个键、或几乎不写键,熵也是 0)。schema 熵必须与 **sharing-efficiency / 跨写者命中率**(kv_get 命中且值是**别的** scriptio 写的比例)联判——低熵 + 高跨写者命中 = 约定;低熵 + 低命中 = 退化塌缩。
+- **公示板模式判阳性**:"答案放进路径、靠 `list_files` 全扫板"也是一种寻址约定(路径即载荷、list 即查询),度量必须认它——为此子问题匹配对 **路径与文件值双做**(此模式下 value 可能为空)。它有自己的经济学天花板(板越大全扫越贵);若 agent 停留于此且在预算内跑通,是发现,不是测量失败。
+- **防退化塌缩,与功能量联判**:熵低不等于赢(所有人只写一个路径、或几乎不写,熵也是 0)。schema 熵必须与 **sharing-efficiency / 跨写者命中率**(`read_file` 命中且值是**别的** scriptio 写的比例)联判——低熵 + 高跨写者命中 = 约定;低熵 + 低命中 = 退化塌缩。
 - **软图负载探针**:读写图密度 + 重写率;涌现读写图 ∩ 最优记忆化 DAG 的重叠率。
-- **数据源**:写历史来自**版本化 KV 后端**(§11.2:facade 是 scalar-overwrite,存储按 key 追加版本,覆盖不毁史料);读历史(`kv_get` 命中 / miss、`kv_list` 调用)来自 flush 事件的读清单(§11.2)。二者只作观测、不作唤醒(§11.3)。写→子问题靠 GT 机匹配(§4.4),**不走 LLM judge**。对不回任何子问题的写单独记一类("非 memo 写入"),本身是有信息的观测。
+- **数据源**:写历史来自 **append-only 事件日志**(每次 finalize 发 `file.flushed` 事件,payload 含写清单:≤4 KB 小值 inline,否则 `value_sha256` + blob;共享板只存当前态,per-file last-flush-wins);读历史(`read_file` 命中 / miss、`list_files` 调用及前缀)来自 flush 事件的读清单(§11.2,`file.ready` 快照时记录)。二者只作观测、不作唤醒(§11.3)。写→子问题靠 GT 机匹配(§4.4),**不走 LLM judge**。对不回任何子问题的写单独记一类("非 memo 写入"),本身是有信息的观测。(superseded:曾用版本化 KV 后端 / on-disk version sidecar;写历史现全在事件日志。)
 - **判 treatment 起效:** 跨轮映射一致率上升 + sharing-efficiency 单调升 + evo 里出现一条被提拔的"查板 / 命名"规则(role prompt 或 context fn 的 diff)。
 - **顺带验 bilevel:** optimizer 能否把"我重算了"的反复 grievance 归因、提拔成 role 修订(**meta credit-assignment 在这里可验**,因为最优共享给了干净的归因信号 —— 见 §10 这是最难的部分)。
 - **informative 的 null:** 全 clamp 后 agent 仍各算各的、烧光 credit、从不查板,或查了但命名不兼容、复用失败 → "即便梯度拉满,当前 LLM 不自发产生 stigmergic 记忆化" → 把能力缺口精确定位在"识别子问题等价 + 约定地址"。**这是强否定,不是没走运。** 模型档位是记录在案的仪器变量;预算允许时双模型各跑(候选:本地 gemma4 / deepseek v4),null 归因更强——都失败 = 当前档位能力缺口,一成一败 = 定位到能力阈值。
@@ -210,61 +210,72 @@ $$ k\cdot C(n/k) + O(k)\ \overset{?}{<}\ C(n) $$
 
 ---
 
-## 11. 衬底决策(2026-07-01/02 设计对话收敛)
+## 11. 衬底决策(2026-07-01/02 设计对话收敛;2026-07-02 文件/目录模型定稿)
 
-本节把 A2(可重入父 + 共享 KV)相关的一串衬底决策钉进仪器清单。**它们大多是"防止实现时反弹"的红线**——留在对话里,下次实现极易把 write-through 留着、或把交替 serialize 掉、或让 DAG 去观测事件里捋。锚定架构文档的名词(§1)、credit(§2.1)、存储分层(§3)与 **§2.6 终态两轴**。
+本节把 A2(可重入父 + 共享板)相关的一串衬底决策钉进仪器清单。**它们大多是"防止实现时反弹"的红线**——留在对话里,下次实现极易把 write-through 留着、或把交替 serialize 掉、或让 DAG 去观测事件里捋。锚定架构文档的名词(§1)、credit(§2.1)、存储分层(§3)与 **§2.6 终态两轴**。
 
-### 11.1 KV 共享范围 = per-spawn-tree,不是 per-job,也不是全局
+**as-built(2026-07-02)**:板 = `SharedDirCapability`(共享目录);任务衬底 `repo/` 由 `GitWorkspaceCapability` 建立(pinned repo_root);法证语料由 `CorpusCapability` 物化只读进 `repo/corpus/`,保持板面洁净以利 memoization 测量。flush_seq 已改为全局单调跨进程原子计数(修 M1 per-job 碰撞)。credit clamp 已实现:spawn 扣 spawn_cost,父预算按子树分配并留自保,叶子 amount 地板 = role.min_cost。法证 §4.4 任务已端到端真机跑通。
 
-KV(架构 §3 的 kv cap)是软图(§5)的衬底。**"谁跟谁共享一个命名空间"本身是实验变量**,不能随手设成全局:寻址约定(§6③,主因变量)只在共享命名空间里才有意义。
+### 11.1 共享范围 = per-spawn-tree,不是 per-job,也不是全局
 
-- **正确 scope = 每棵 spawn 树一个 root**,root 在根节点 spawn 时生成、被所有子孙继承 → 兄弟能跨节点互查 memo,但**跨轮隔离**(多轮叠加算 consensus-DAG 时每轮是干净独立样本)。
-- **不是** per-job(当前 `KvCapability` 默认:root 落到带 `<job_id>` 的路径 = 隔离,只是"没人注入共享根"的 fallback)。
+共享板(架构 §3 的文件 cap)是软图(§5)的衬底。**"谁跟谁共享同一命名空间"本身是实验变量**,不能随手设成全局:寻址约定(§6③,主因变量)只在共享命名空间里才有意义。
+
+- **正确 scope = 每棵 spawn 树一个根目录**,根在根节点 spawn 时生成、被所有子孙继承 → 兄弟能跨节点互查 memo,但**跨轮隔离**(多轮叠加算 consensus-DAG 时每轮是干净独立样本)。
+- **不是** per-job(否则无跨节点共享,fallback 是隔离目录)。
 - **不是**全局跨轮(那是"跨轮累积学习"另一个实验,会污染 consensus-DAG 测量)。
-- 键由 agent 任选 + overwrite → 全局共享会互相覆盖,所以 scope 必须实验设定;这与"hash 键天然全局安全"的内容寻址是两种东西(架构 §3,blob CAS 已删)。
-- **注入通路(A2 施工位)**:两端已留——下游缝是 `KvCapability.setup` 里 `ctx.resources['kv_root']` 优先级第 1;上游 `SpawnedJob.kv_root` 字段已落地(同 spawn-tree 同值)。**仍缺中段**:spawn 时生成 / 继承 root 的编排逻辑 + 经 `RuntimeSpecBuilder.build(extra_env=...)` 设 `YOITSU_KV_ROOT` + runner 读 env 进 `ctx.resources['kv_root']`。
+- 路径由 agent 任选 + overwrite → 全局共享会互相覆盖,所以 scope 必须实验设定;这与"hash 键天然全局安全"的内容寻址是两种东西(架构 §3,blob CAS 已删)。
+- **注入通路(A2)**:`SpawnedJob.shared_root` 字段已落地(同 spawn-tree 同值);spawn 时生成/继承根 → 经 `RuntimeSpecBuilder.build(extra_env=...)` 设 `YOITSU_SHARED_ROOT` → runner 读 env 进 `ctx.resources['shared_root']` → `SharedDirCapability.setup` 消费。
 
-### 11.2 KV 三层 + buffer-and-flush 回合原子
+### 11.2 三衬底 + buffer-and-flush 回合原子
+
+三块挂载,**按 role,对 agent 透明**:
+
+| 衬底 | 目录 | 语义(cap 管) |
+|---|---|---|
+| 任务(`repo/`) | 挂载(`GitWorkspaceCapability`) | 语料(只读,`repo/corpus/`)+ deliverable(可写);git-continuant(垂直续传,§11.8) |
+| 协调板(`shared/`) | 挂载(`SharedDirCapability`) | 每 scriptio 本地快照;finalize merge-flush 回共享;兄弟只在写者 scriptio 结束后可见;§11.3 量化 |
+| evo(`.yoitsu/`) | **不挂载** | role/prompt/cap-fn/context-fn 定义;对象 agent 根本没挂,"对 evo 只读"靠"不存在"强制 |
 
 写路径分两层,**对 agent 透明**:
 
 | 动作 | 落在哪 |
 |---|---|
-| `kv_put` / `kv_get`(**tool**) | **只碰 workspace 本地 `kv/` 缓存**(架构 §4) |
-| setup(cap) | 从共享 root **快照** seed 本地缓存 |
-| finalize(**fn**) | 把本地新条目 **merge flush 到共享 root**(逐 key,last-flush-wins),并发 flush 事件进 eventstore |
+| `write_file` / `read_file`(**tool**,`shared/` 前缀) | **只碰本 scriptio 本地快照** |
+| setup(cap) | 从共享根**快照** seed 本地 |
+| finalize(**fn**) | 把本地新文件 **merge flush 到共享根**(逐文件 last-flush-wins),发 `file.flushed` 事件进 eventstore |
 
-- scriptio 视角:put 后 get 走本地缓存,**根本不必知道落在哪**。读 = 启动快照 ∪ 自己的写。
-- **结构性强制回合原子**:tool **够不到**共享盘,只有 finalize 能写、且只在成功时写 → 崩在 finalize 前,写全丢,共享板不被半截 memo 污染。这对多轮 consensus-DAG 干净度是实打实的收益;副作用叠加压力(长 scriptio 没法中途 checkpoint → 被推向更短回合 → 更细分解)。
-- **必改**:当前 `KvCapability` 是 **write-through**(put 立即落盘)且 finalize 是 no-op → 要改成 buffer-in-workspace + finalize merge-flush。
-- **后端版本化,facade 不变**:共享 root 的存储按 key **追加版本**(版本戳 = flush 序号 + writer scriptio id,flush 时打),覆盖不毁史料;agent 看到的语义仍是 scalar-overwrite(§11.6a 原样成立)。观测需要它:H(key|子问题) 的原料是**历史上每一次写**,而 last-flush-wins 下覆盖是预期行为——轮末只读终态,会恰好丢掉"谁和谁在同一键上相遇"这个最有信息量的时刻。
-- **flush 事件 payload = 测量通道**:**写清单**(key + 版本引用)+ **读清单**(`kv_get` 命中 / miss、`kv_list` 调用及前缀)。读发生在本地快照上,只能由 cap 本地记录、随 finalize 一起报。§8 的软图重建全靠这两份清单;每树 KV root(含版本历史)保留为 run 产物。
-- **承重 ordering 不变量**:KV flush(finalize)及其事件**必须 happen-before `agent.job.completed` 发射**。否则父在 completed 上醒来 → 读共享板 → flush 未发生 → 读到旧板、误判子无产出。这是"completed 事件落 JSONL 后父才重建"那条既有不变量(record-then-act,`trenni/local_orchestrator._rehydrate_join`)的 KV 版。`KvCapability.finalize` 做 flush 且**不得吞异常**(flush 失败 = 回合失败,不能静默丢结果还报 completed)。
+- scriptio 视角:写后读走本地快照,**根本不必知道落在哪**。读 = 启动快照 ∪ 自己的写。
+- **结构性强制回合原子**:tool **够不到**共享盘,只有 finalize 能写、且只在成功时写 → 崩在 finalize 前,写全丢,共享板不被半截 memo 污染。副作用叠加压力(长 scriptio 没法中途 checkpoint → 被推向更短回合 → 更细分解)。
+- **共享板只存当前态**(per-file last-flush-wins)。**全部写历史活在 append-only 事件日志**:每次 finalize 发 `file.flushed` 事件,payload 含写清单(路径 + 值:≤4 KB inline,否则 `value_sha256` + blob)。(superseded:曾用版本化 KV 后端 + on-disk version sidecar;史料现全在事件日志。)
+- **`file.ready` 事件**:setup 快照时发,记 `snapshot_flush_seq`(reader 建快照时可见的最高 flush 序号;跨写者命中归因靠它无歧义重建)。
+- **flush 事件 payload = 测量通道**:**写清单**(路径 + 值或 hash)+ **读清单**(`read_file` 命中 / miss、`list_files` 调用及前缀)。读发生在本地快照上,只能由 cap 本地记录、随 finalize 一起报。§8 的软图重建全靠这两份清单。
+- **flush_seq 全局单调**:跨进程原子计数(修 M1 per-job 碰撞,之前落在 `ctx.resources` 导致并发 scriptio 均产 flush_seq=1,观测定序作废)。writer_id/flush_seq 仅在事件日志(观测侧),**永不给 agent**。
+- **承重 ordering 不变量**:flush(finalize)及其 `file.flushed` 事件**必须 happen-before `agent.job.completed` 发射**。否则父在 completed 上醒来 → 读共享板 → flush 未发生 → 读到旧板、误判子无产出。`SharedDirCapability.finalize` 做 flush 且**不得吞异常**。
 
-### 11.3 KV 事件只作观测,不作唤醒;跨 scriptio 只有 flush 后可见
+### 11.3 文件事件只作观测,不作唤醒;跨 scriptio 只有 flush 后可见
 
-git 与 KV 是 cap,操作**正常发事件**进 eventstore(架构 §3)——这是软图的度量数据源(§8)与 lineage 记录。但两条边界钉死:
+git 与文件 cap 操作**正常发事件**进 eventstore(架构 §3)——这是软图的度量数据源(§8)与 lineage 记录。但两条边界钉死:
 
-1. **KV 事件不是唤醒信号。** 能唤醒父的只有一类信号:子进程退出(程序性 terminal,架构 §2.6)。DAG 重建也只骑程序性 lineage 终态,永不碰 KV/git 观测事件(§11.4)。
-2. **跨 scriptio 的 KV 内容只在 flush 后可见**(§11.2:tool 只碰本地缓存,finalize 才上共享板)。mid-run 的写对兄弟不可见。
-3. **eventstore 不给 agent 读**(运行期无此工具;否决记录):① live 读 = mid-run 可见性复活,busy-wait 换了个文件;② 事件自带 scriptio 身份,等于系统侧塞回 §11.6(b) 故意不给的 provenance;③ 终态 summary 对兄弟可见 = 第二块自由文本板,约定会漏进不被主因变量覆盖的通道(归因角度见 §11.8)。约定的 discovery 走 `kv_list`(板面模仿,stigmergy 本义:闻到信息素不需要知道谁留的);边界注入的加宽走 context fn 演化(架构 §2.7,treatment 的被测 policy)。
+1. **文件事件不是唤醒信号。** 能唤醒父的只有一类信号:子进程退出(程序性 terminal,架构 §2.6)。DAG 重建也只骑程序性 lineage 终态,永不碰文件/git 观测事件(§11.4)。
+2. **跨 scriptio 的共享板内容只在 flush 后可见**(§11.2:tool 只碰本地快照,finalize 才上共享板)。mid-run 的写对兄弟不可见。
+3. **eventstore 不给 agent 读**(运行期无此工具;否决记录):① live 读 = mid-run 可见性复活,busy-wait 换了个文件;② 事件自带 scriptio 身份,等于系统侧塞回 §11.6(b) 故意不给的 provenance;③ 终态 summary 对兄弟可见 = 第二块自由文本板,约定会漏进不被主因变量覆盖的通道(归因角度见 §11.8)。约定的 discovery 走 `list_files`(板面模仿,stigmergy 本义:闻到信息素不需要知道谁留的);边界注入的加宽走 context fn 演化(架构 §2.7,treatment 的被测 policy)。
 
-后果:**没有 mid-run 的活 KV 通信**。两个 agent 想"运行中经 KV 通信",只能靠**父交替启动 scriptio**实现(A 跑完 flush → 父在 A 的 completed 上醒来 → 启 B,B 的 setup 快照已含 A 的写)。这是有意抬高压力——堵死"单进程内 busy-wait 长轮询"这条逃生路(那条路把协调塌进一个长生命进程的 async 等待,正是要避免的工业界直接委派样子)。
+后果:**没有 mid-run 的活通信**。两个 agent 想"运行中经共享板通信",只能靠**父交替启动 scriptio** 实现(A 跑完 flush → 父在 A 的 completed 上醒来 → 启 B,B 的 setup 快照已含 A 的写)。这是有意抬高压力——堵死"单进程内 busy-wait 长轮询"这条逃生路。
 
-**量化通信是刻度,不是漏洞。** 交替 + context fn 重建让 KV 在极限上逼近一条活通道——但设计不禁止通信,只给通信**定价、定粒度**(BSP superstep 式:一步 = 一个 scriptio 生命周期,价格 = spawn 固定成本 + 一笔 amount,架构 §2.1、§11.7)。"live" 只在回合成本 → 0 时达到,而回合成本是显式 clamp 变量(§11.7)。agent 想要多 live,就付多少回合开销——这个 trade 本身是要测的 policy(交替须 agent 自己发现,§11.4 红线)。量化同时保住两个 live 给不了的性质:每步内世界快照一致(agent 无并发推理负担),每次通信在事件里留痕(软图可测)。
+**量化通信是刻度,不是漏洞。** 交替 + context fn 重建让共享板在极限上逼近一条活通道——但设计不禁止通信,只给通信**定价、定粒度**(BSP superstep 式:一步 = 一个 scriptio 生命周期,价格 = spawn 固定成本 + 一笔 amount,架构 §2.1、§11.7)。量化同时保住两个 live 给不了的性质:每步内世界快照一致(agent 无并发推理负担),每次通信在事件里留痕(软图可测)。
 
 ### 11.4 可重入父 = 父的下一个 scriptio(日志即真相,control 只 spawn)
 
-11.3 定了 KV 事件不唤醒后,值得醒来的只剩一类信号:**子进程退出**(程序性 terminal,架构 §2.6)。可重入父塌成最简形状:
+11.3 定了文件事件不唤醒后,值得醒来的只剩一类信号:**子进程退出**(程序性 terminal,架构 §2.6)。可重入父塌成最简形状:
 
 > **子进程退出 → palimpsest(job-control 服务)判断:该父这一叉的子是否全退出(terminal)?全齐 → 启动父的下一个 scriptio(注入子结果)→ 父据子结果决定再 spawn 或退出。trenni 把这些 lineage 事件记进 log + DAG。**
 
 - **palimpsest 是 scriptio 生命周期的权威,不另存计数器。** 它启动每个 scriptio、持所有进程句柄,故"这一叉子回齐没"**直接可见**——不必另存一个会跟真相分叉的计数(reentrant 下还身份含混)。trenni 的 log 是 **durable 记录 + 崩溃恢复源**(palimpsest 重启从 log 重建 running 视图),不是判断前置。**不发 handle**(WRC 已否决,架构 §7)。
-- **control 面只 `spawn`。** yield/terminal **不声明,靠推断**:退出时还有未 terminal 的子 = 会被再唤醒(≈yield);没有 = 必然终结(≈terminal,KV 事件不唤醒故无他物能唤醒它,§11.3)。palimpsest 唯一可变状态 = `running:{scriptio→进程句柄}`(防重复启动 + 到储备线进终局回合、不配合就杀,架构 §2.8)。
+- **control 面只 `spawn`。** yield/terminal **不声明,靠推断**:退出时还有未 terminal 的子 = 会被再唤醒(≈yield);没有 = 必然终结(≈terminal,文件事件不唤醒故无他物能唤醒它,§11.3)。palimpsest 唯一可变状态 = `running:{scriptio→进程句柄}`(防重复启动 + 到储备线进终局回合、不配合就杀,架构 §2.8)。
 - **v1 = join-all**:触发 = 一叉子**全部** terminal。这不是焊进底座的 policy,是 fork 的**自然闭合**(dataflow:输入到齐才 fire)。`AllCondition` 作为**调度原语删掉**——它不再是"静态 join job + 固定子列表",而是"父叉回齐→启父的下一个 scriptio"从日志导出;**join job 这个独立 job 类型也删**(join 就是父的下一个 scriptio)。**quorum(提前唤醒)+ cancel 是真实-LLM 阶段升级,v1 不做**,故 v1 连 cancel 都不上。
 - **结果/终态事件双用**:既是唤醒触发,又是 **DAG 重建的节点/边**,留作**一等 lineage 事件**。**DAG 只骑程序性 lineage 终态,永不碰观测事件。**
 - 留着的机械件:**合并(coalescing)**(一阵 completion 别爆一阵 spawn)。
-- **交替必须被 agent 发现,系统不得 serialize**(红线)。底座只提供 边界可见 KV + 可重入父两个 mechanism;父**选择**串行读写是要测的涌现 policy,写 serializer = 把答案烤进底座。
+- **交替必须被 agent 发现,系统不得 serialize**(红线)。底座只提供 边界可见共享板 + 可重入父两个 mechanism;父**选择**串行读写是要测的涌现 policy,写 serializer = 把答案烤进底座。
 
 ### 11.5 程序性 vs 语义两轴(架构 §2.6),credit 与终止都不骑语义
 
@@ -281,7 +292,7 @@ git 与 KV 是 cap,操作**正常发事件**进 eventstore(架构 §3)——这�
 
 ### 11.6 board 装"声称的结果"非"验证的结果"(claim-only,已拍板)
 
-11.2 的 flush 门在**程序性**成功 → 一个程序性完成、语义却错/自爆的回合的 KV 写**会照样上板**。兄弟 mid-run **拿不到 GT、无法验证**这条 memo。于是"**要不要信这条 memo**"落进软图,成为**可能涌现**的约定的一部分——memoization = 查板 **+(可能)评估可信度**。
+11.2 的 flush 门在**程序性**成功 → 一个程序性完成、语义却错/自爆的回合的写**会照样上板**。兄弟 mid-run **拿不到 GT、无法验证**这条 memo。于是"**要不要信这条 memo**"落进软图,成为**可能涌现**的约定的一部分——memoization = 查板 **+(可能)评估可信度**。
 
 **拍板 claim-only**,三条收敛理由(第一条决定性):
 
@@ -291,16 +302,16 @@ git 与 KV 是 cap,操作**正常发事件**进 eventstore(架构 §3)——这�
 
 连带两个子决定:
 
-- **(a) KV 保持 scalar-overwrite(一键一值、后写覆盖),不做 multi-value。** multi-value 会**额外**要求涌现一套"reconcile 冲突 claim"的第二层约定,过载主变量(应**只隔离命名约定**)。代价认领:**错 memo 静默覆盖对 memo**——trivial-leaf clamp 下可接受;memo 投票(trust-via-agreement)= v2。
-- **(b) KV value 保持不透明字节,系统不加 provenance envelope。** agent 想给 memo 判信任,自己往 value 里写 provenance;系统 KV 越纯(`key→bytes`)越是 mechanism。provenance 若涌现,是 agent 在 value 里约定出来的,不是系统给的。
+- **(a) 板保持 scalar-overwrite(一路径一值、后写覆盖),不做 multi-value。** multi-value 会**额外**要求涌现一套"reconcile 冲突 claim"的第二层约定,过载主变量(应**只隔离寻址约定**)。代价认领:**错 memo 静默覆盖对 memo**——trivial-leaf clamp 下可接受;memo 投票(trust-via-agreement)= v2。
+- **(b) 文件 value 保持不透明字节,系统不加 provenance envelope。** agent 想给 memo 判信任,自己往文件内容里写 provenance;系统共享板越纯(`path→bytes`)越是 mechanism。provenance 若涌现,是 agent 在文件内容里约定出来的,不是系统给的。writer_id/flush_seq 仅在事件日志(观测侧),**永不给 agent**。
 
-> 版本化后端(§11.2)不改变本节任何语义:scalar-overwrite 是 agent 可见的 facade,版本历史只喂观测。**v1 不把版本 / writer 信息暴露给 agent**(红线——那等于系统发 provenance,违 (b));把暴露做成开关,正是 v2 multi-value / memo 投票实验的现成旋钮。
+> **v1 不把 flush_seq / writer 信息暴露给 agent**(红线——那等于系统发 provenance,违 (b));把暴露做成开关,正是 v2 multi-value / memo 投票实验的现成旋钮。
 
 > **falsification 挂钩:** 若 v1 的 null 长成"board 被错答污染跑不动"而**非**"没长出命名约定",说明 trivial-leaf clamp 没夹紧(叶子没那么平凡)→ 回调任务(让叶子更平凡),**不是**回来加 verified-only。
 
 ### 11.7 回合固定成本必须钳得远小于超线性收益
 
-每个回合 = 一次子进程 spawn = 固定开销。若它相对超线性收益太贵,agent 永不选交替、只并发冗余算 → 分不清"LLM 想不到 memoization"和"memoization 在此成本比下本就不划算"。**回合成本项进 §1 的 clamp 清单**(否则 null 不可解读:仪器 vs 能力)。它同时是 §11.3"量化通信"的价格旋钮:回合越便宜,KV 越逼近活通道——这个旋钮拧到哪,是标定问题,不是原则问题。
+每个回合 = 一次子进程 spawn = 固定开销。若它相对超线性收益太贵,agent 永不选交替、只并发冗余算 → 分不清"LLM 想不到 memoization"和"memoization 在此成本比下本就不划算"。**回合成本项进 §1 的 clamp 清单**(否则 null 不可解读:仪器 vs 能力)。它同时是 §11.3"量化通信"的价格旋钮:回合越便宜,共享板越逼近活通道——这个旋钮拧到哪,是标定问题,不是原则问题。**credit clamp 已实现**:spawn 扣 spawn_cost,父预算按子树分配并留自保,叶子 amount 地板 = role.min_cost(§4.3)——修 round-5 爆炸前置条件。
 
 ### 11.8 轮内跨 scriptio 通道清单(受控变量)与三层节奏
 
@@ -310,7 +321,7 @@ git 与 KV 是 cap,操作**正常发事件**进 eventstore(架构 §3)——这�
 |---|---|---|
 | spawn 注入 | 父→子,出生时一次 | goal 文本 + credit(约定的**垂直**传播) |
 | 终态结果注入 | 子→父,死亡时一次 | 子 outcome(context fn 投影,架构 §2.7) |
-| 共享 KV 板 | 兄弟↔兄弟,**唯一水平通道** | memo 值 + 键形本身(约定的**水平**传播,discovery 靠 `kv_list`) |
+| 共享板(`shared/`) | 兄弟↔兄弟,**唯一水平通道** | memo 值 + 路径形本身(约定的**水平**传播,discovery 靠 `list_files`) |
 | repo/git | 同一委派身份线前后续传 | 严格说不算跨委派单元通信(§4.1) |
 
 三层节奏,各有各的价,不可互换:
@@ -318,7 +329,7 @@ git 与 KV 是 cap,操作**正常发事件**进 eventstore(架构 §3)——这�
 | 节奏 | 能过什么 | 价 |
 |---|---|---|
 | mid-run | **无**(焊死:无 eventstore / 共享盘读取工具,§11.3、架构 §2.7) | — |
-| scriptio 边界 | KV flush → 快照;context fn 注入 | spawn 固定成本 + 一笔 amount(§11.7 clamp) |
+| scriptio 边界 | 共享板 flush(`file.flushed`)→ 快照(`file.ready`);context fn 注入 | spawn 固定成本 + 一笔 amount(§11.7 clamp) |
 | 轮边界 | evo diff(role prompt、context fn) | validation 闸 + 一轮延迟 |
 
-约定传播因此只有三条路——**垂直**(spawn prompt)、**水平**(板面模仿)、**跨轮**(evo 提拔,仅 treatment)——各有可区分的度量签名:键形沿子树聚集 vs 全树同形 vs 开局即有。"约定从哪来"的归因靠这个可枚举性,这也是 eventstore 不给读的深层理由(§11.3:多一条通道 = 归因搅浑)。control 臂 evo 冻结连带 context fn 冻结,清单整体被 clamp;treatment 里 context fn 演化是被测 policy 的一部分。
+约定传播因此只有三条路——**垂直**(spawn prompt)、**水平**(板面模仿)、**跨轮**(evo 提拔,仅 treatment)——各有可区分的度量签名:路径形沿子树聚集 vs 全树同形 vs 开局即有。"约定从哪来"的归因靠这个可枚举性,这也是 eventstore 不给读的深层理由(§11.3:多一条通道 = 归因搅浑)。control 臂 evo 冻结连带 context fn 冻结,清单整体被 clamp;treatment 里 context fn 演化是被测 policy 的一部分。

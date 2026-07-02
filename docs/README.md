@@ -7,10 +7,10 @@
 
 更新于 2026-07-02:
 
-- **已迁移可运行**:palimpsest 单元(单一 capability 流水线:git_workspace / cleanup / kv)、瘦 trenni(8 模块,含 join rehydration)、harness + experiment-evo(mock 一轮端到端)。
-- **已落地的 A2 碎片**:key-addressed KV 后端 + KvCapability(`kv_get`/`kv_put`);`SpawnedJob.kv_root` 字段。
-- **尚未实现**:kv_root 注入链(spawn 时生成/继承 root → env → `ctx.resources`,v1 §11.1)、KV buffer-and-flush(当前 write-through、finalize no-op,v1 §11.2)、`kv_list` 工具、KV 版本化后端与 flush 事件读写清单(v1 §11.2/§11.3)、context fn 边界纪律(sandbox + 树内隔离域,架构 §2.7)、credit=amount 与终局回合(架构 §2.8)、可重入父的目标形态(palimpsest 判回齐、join job 类型删除,v1 §11.4;现状是 trenni 侧静态 join rehydration)、v1 任务 harness(生成器 + scorer,v1 §4.4)。
-- **已废弃**:weighted-reference-count 终止(2026-07-01,改为中心持句柄 + 日志恢复);独立 blob CAS(ADR-0015:code-like 归 git,共享中间结果归 KV,大块以 URI 引用入事件)。
+- **已迁移可运行**:palimpsest 单元(单一 capability 流水线:git_workspace / cleanup / shared_dir / corpus)、瘦 trenni(8 模块,含 join rehydration)、harness + experiment-evo(mock 一轮端到端)。
+- **已落地的 A2 衬底**:`SpawnedJob.shared_root` 字段 + 注入链(spawn 时生成/继承根 → `YOITSU_SHARED_ROOT` env → `ctx.resources['shared_root']` → cap 消费,v1 §11.1);`SharedDirCapability`(共享板 = 目录,buffer-and-flush,`file.flushed`/`file.ready` 事件,全局单调 flush_seq);统一文件操作 `read_file`/`write_file`/`list_files`(前缀路由 `shared/` → 协调板);`GitWorkspaceCapability`(pins repo_root);`CorpusCapability`(语料只读物化进 `repo/corpus/`);credit clamp(spawn 扣 spawn_cost、父预算按子树分配并留自保、叶子 amount 地板 = role.min_cost);可重入父(palimpsest 判回齐、join job 类型已删,v1 §11.4);终局回合(架构 §2.8);法证 §4.4 任务端到端真机跑通(真 LLM)。(superseded:kv_get/kv_put/kv_list 专用工具、VersionedLocalFsKvBackend、on-disk version sidecar、sha256 键名、kv/ 缓存目录。)
+- **尚未实现**:local 路 role_reader(叶子地板在 local 恒 0,§11.7 标定项);context fn 边界纪律(sandbox + 树内隔离域,架构 §2.7);evo meta 层 / grievance 通道 / validation 闸(M3 treatment,机制未设计)。
+- **已废弃**:weighted-reference-count 终止(2026-07-01,改为中心持句柄 + 日志恢复);独立 blob CAS(ADR-0015:code-like 归 git,共享中间结果归共享板,大块以 URI 引用入事件)。
 - 提交信息中出现"符合新 palimpsest 定义"或"全绿"等字样,**不等于**相应架构已实现或对齐。
 
 ## 目的
@@ -21,7 +21,7 @@
 
 ## 这一版的目标任务(v1)
 
-给**最小机制**(单一通用 role + spawn + 可重入父 + 共享 KV 软图 + 紧 credit)+ 一个**超线性单节点成本**的任务,赌 agent 在共享 KV 上自长出 **memoization**(算前查、算后贴)以及让互不相识的兄弟节点**互相找到结果的寻址约定**。**寻址约定 = 主因变量。**
+给**最小机制**(单一通用 role + spawn + 可重入父 + 共享板 `shared/` 软图 + 紧 credit)+ 一个**超线性单节点成本**的任务,赌 agent 在共享板上自长出 **memoization**(算前查、算后贴)以及让互不相识的兄弟节点**互相找到结果的寻址约定**。**寻址约定 = 主因变量。**
 
 - **主任务**:植入式"调查 / 取证"合成(~200 doc,答案=植入事实链,GT 可机判;超线性来自上下文退化,叶子是 LLM 最强项)。
 - **control**(冻 evo)**vs treatment**(开 evo meta 层)= schema 熵是否收敛。

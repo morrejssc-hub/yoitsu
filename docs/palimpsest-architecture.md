@@ -6,11 +6,11 @@
 
 ---
 
-## 0. 路线选择:涌现活在 spawn 拓扑 + 共享 KV
+## 0. 路线选择:涌现活在 spawn 拓扑 + 共享板
 
 自组织文献收敛到 stigmergy/blackboard(不直连、读写共享环境 + 单写者 + 命名空间隔离),其根因是**成员匿名/联邦**——没有对方引用,只能间接寻址。本系统**不具备**这个约束:父亲手 spawn 子,持有引用;且**没有空闲单元、没有认领**——所有 scriptio 由 palimpsest 显式启动,"认领"无主语。
 
-因此**不引入认领市场**,也不搬 blackboard 的身份/防伪机器(那解的是我们没有的问题)。涌现活在两处:**spawn 拓扑**(硬图:agent 自决 spawn 什么、连成什么图)与**共享 KV 读写**(软图:stigmergic 内容复用,只取共享介质、不取认领,见 v1 §5)。只保留两条会真正迁移的纪律:**客观裁决(判官)** 防退化,**有界执行单元(credit/超时)** 防发散。
+因此**不引入认领市场**,也不搬 blackboard 的身份/防伪机器(那解的是我们没有的问题)。涌现活在两处:**spawn 拓扑**(硬图:agent 自决 spawn 什么、连成什么图)与**共享板读写**(软图:stigmergic 内容复用,只取共享介质、不取认领,见 v1 §5)。只保留两条会真正迁移的纪律:**客观裁决(判官)** 防退化,**有界执行单元(credit/超时)** 防发散。
 
 > 反面教材:直接委派(orchestrator-worker)是工业界主流(LangGraph/CrewAI/AutoGen/Swarm/Claude subagent),不是没人做、也不难。自组织语料"没有直接委派"只是因为那批项目刻意不要 leader。**我们要的稀薄之物是「涌现的委派结构」,不是「直接委派」本身。**
 
@@ -27,8 +27,8 @@
 | **subprocess** | 一个 scriptio 的 OS 级实现(worker 模式,由 palimpsest 服务启动) | 纯机械底座 |
 | **trenni** | **轮次控制 + lineage 记录(JSONL log)+ DAG** | round-aware;坐在 palimpsest 之上;实验 harness 层,非底座机制 |
 | **continuant(委派身份线)** | "同一委派单元跨多个 scriptio" 这条身份线 | **不是模块、不是活对象**;= DAG 里一个 node-id,历次 scriptio 共享它;行为由 evo 的 rehydrate context-fn 实现 |
-| **workspace(组合目录)** | 交给一个 scriptio 的**完整自洽视图** = `.yoitsu/` + `repo/`(git cap 的 worktree)+ `kv/`(kv cap 的本地缓存) | 每 scriptio 现装现弃;**组合根本身不版本化** |
-| **backing store(背衬存储)** | workspace 背后的持久真相:eventstore(JSONL,衬底)+ git(evo bundle / repo)+ 共享 KV root | 跨 scriptio 存活;层次见 §3 |
+| **workspace(组合目录)** | 交给一个 scriptio 的**完整自洽视图** = `.yoitsu/`(不挂载对象 agent)+ `repo/`(GitWorkspaceCapability worktree,含 `corpus/`)+ `shared/`(SharedDirCapability 本地快照) | 每 scriptio 现装现弃;**组合根本身不版本化** |
+| **backing store(背衬存储)** | workspace 背后的持久真相:eventstore(JSONL,衬底)+ git(evo bundle / repo)+ 共享板根目录 | 跨 scriptio 存活;层次见 §3 |
 | **credit** | 可委派的**工作强度额度** = amount(token/迭代曲线和,起步用 token) | spawn 时劈分;归零=资源上限触发强杀;**与终止无关**(终止=进程退出,§2.6) |
 | **assemble / harvest** | palimpsest 物化 / 收割一个 workspace 的两个动作 | 见 §6 |
 
@@ -128,27 +128,27 @@ amount 不烧到 0 才动手:降到**结账储备线**即进入**终局回合**�
 三条纪律,防 enforcement 被磨软:
 
 1. **预算来自预留地板**:结账储备就是这一次调用的钱,总额度不因此变大;储备线大小 = 标定参数。
-2. **工具面归零**:终局回合只许文本输出,不许 spawn / kv 写(已 buffer 的写照常随 finalize flush)。硬要调工具 → 拒绝并强杀。
+2. **工具面归零**:终局回合只许文本输出,不许 spawn / `shared/` 写(已 buffer 的写照常随 finalize flush)。硬要调工具 → 拒绝并强杀。
 3. **硬杀仍是兜底的兜底**:终局调用挂起 / 崩溃 → 超时强杀。§2.6"程序性 terminal = 进程退出,没有洞"一字不改——终局回合是退出前的礼貌,不是新的终止语义。
 
 发散边界不破:终局态不可能产生新工作(不可 spawn),每次重入烧一笔的兜底(§2.3)仍成立。
 
 ---
 
-## 3. 存储分层:衬底只有 eventstore,git 与 KV 是 capability
+## 3. 存储分层:衬底只有 eventstore,git 与共享板是 capability
 
 **基础存储后端只有一个:eventstore**(append-only JSONL 事件日志)。它是系统记账的因果权威(spawn / 终态 / lineage,record-then-act 落于此)与崩溃恢复源;高频追加的访问模式也只有日志是对的。
 
-git 与 KV **不是衬底,是 capability**——交给 scriptio 的存储 affordance,由 cap 装配(setup)、经工具/工作区使用、finalize 结算;**两者的操作正常发事件进 eventstore**(观测 / lineage 面,v1 §8 软图度量的数据源)。
+git 与共享板 **不是衬底,是 capability**——交给 scriptio 的存储 affordance,由 cap 装配(setup)、经工具/工作区使用、finalize 结算;**两者的操作正常发事件进 eventstore**(观测 / lineage 面,v1 §8 软图度量的数据源)。
 
 | 面 | 层 | 东西 | 为什么 |
 |---|---|---|---|
 | **eventstore** | 衬底(唯一基础后端) | 事件日志(JSONL) | append-only;因果权威 + 恢复源;cap 事件也落这里 |
 | **git** | capability(git_workspace) | evo bundle、deliverable、repo worktree | 要 diff/history/branch 的文本树,git 甜区 |
-| **KV** | capability(kv) | 共享键值存储(key→bytes,overwrite,键由 agent 任选;工具 = get / put / list) | 软图衬底 / memo 板(v1 §5);O(1) 键查 |
+| **共享板** | capability(file/shared) | 共享目录(`shared/`,路径→bytes,overwrite,路径由 agent 任选;工具 = `read_file`/`write_file`/`list_files`,前缀路由 `shared/` 到协调板,其余到 `repo/`);`SharedDirCapability` 实现;写历史在事件日志(`file.flushed`)而非存储层(superseded:versioned KV 后端 + sha256 键名) | 软图衬底 / memo 板(v1 §5);O(1) 路径查 |
 
-- **KV 是键寻址,不是内容寻址——故意的**:寻址约定(v1 主因变量)只在"键由 agent 自己选"时才存在;内容寻址的键被 hash 焊死,无约定可涌现,且查表前必须先有内容,撑不起 memoization("查了才不用算")。代价是键会冲突/覆盖,所以共享 scope 必须实验设定(v1 §11.1),不像 hash 天然全局安全。
-- **独立 blob CAS 已删**(ADR-0015):code-like 产物归 git,共享中间结果归 KV,大块不透明产物以 URI 引用入事件。不再有第三个存储后端。
+- **共享板是路径寻址,不是内容寻址——故意的**:寻址约定(v1 主因变量)只在"路径由 agent 自己选"时才存在;内容寻址的键被 hash 焊死,无约定可涌现,且查表前必须先有内容,撑不起 memoization("查了才不用算")。代价是路径会冲突/覆盖,所以共享 scope 必须实验设定(v1 §11.1),不像 hash 天然全局安全。键 = 文件路径(允许子目录),后端 = 文件系统;寻址约定(§6③)= agents 收敛出的路径/命名方案。
+- **独立 blob CAS 已删**(ADR-0015):code-like 产物归 git,共享中间结果归共享板,大块不透明产物以 URI 引用入事件。不再有第三个存储后端。
 
 ---
 
@@ -158,16 +158,18 @@ git 与 KV **不是衬底,是 capability**——交给 scriptio 的存储 afford
 
 ```
 <组合根/scriptio cwd>     ← 非 git repo,一次性脚手架
-├─ .yoitsu/               ← 控制面:规范/要求/关联 evo(repo 外,可见,零污染)
-├─ repo/                  ← 目标 repo 的一个 git worktree(git cap;唯一版本化子树)
-└─ kv/                    ← kv cap 的本地缓存:setup 从共享 root 快照,finalize flush 回去(v1 §11.2)
+├─ .yoitsu/               ← 控制面:规范/要求/关联 evo(repo 外,可见,零污染;对象 agent 不挂载)
+├─ repo/                  ← 目标 repo 的一个 git worktree(GitWorkspaceCapability;唯一版本化子树)
+│   └─ corpus/            ← CorpusCapability 物化的只读语料(保持 shared/ 洁净)
+└─ shared/                ← SharedDirCapability 的本地快照:setup 从共享根快照,finalize flush 回去(v1 §11.2)
+                             (superseded:曾为 kv/ + VersionedLocalFsKvBackend + sha256 键名)
 ```
 
 设计要点:
 
-- **组合根本身不版本化**,是一次性脚手架;唯一 git repo 是 `repo/`。`.yoitsu`/`kv` 是非版本化根里的普通文件,各有自己的背衬存储。**别**把组合根做成含 submodule 的 git repo(把两条血缘缝回一起,重且无收益)。
-- **两层**:持久的是**背衬存储**(eventstore、git、共享 KV root,§3),易逝的是**组合视图**。这与"fork-join 父是重建的"同构——重建的父会从背衬存储**重新装配**一个新组合目录。
-- **污染问题自解**:`kv/` 缓存与 `.yoitsu/` 都在 `repo/` 之外,污染不了那个唯一的 repo。
+- **组合根本身不版本化**,是一次性脚手架;唯一 git repo 是 `repo/`。`.yoitsu`/`shared/` 是非版本化根里的普通文件,各有自己的背衬存储。**别**把组合根做成含 submodule 的 git repo(把两条血缘缝回一起,重且无收益)。
+- **两层**:持久的是**背衬存储**(eventstore、git、共享板根目录,§3),易逝的是**组合视图**。这与"fork-join 父是重建的"同构——重建的父会从背衬存储**重新装配**一个新组合目录。
+- **污染问题自解**:`shared/` 快照与 `.yoitsu/` 都在 `repo/` 之外,污染不了那个唯一的 repo。
 - **"系统缺个 .claude"的别扭自解**:组合根**就是**工具想要的 project root,而它**自带**控制面,repo 子目录保持干净。
 
 > 工具摩擦(唯一代价):git/Claude-Code 类工具默认 `cwd==repo 根`。让 agent 的 git 操作在 `repo/` 里发生(cwd 设 `repo/`,或 `-C repo`,或组合根当 project root 让工具向上找到 `.yoitsu`)。这是 assemble 时写一次的确定性逻辑,非运行期负担。
@@ -178,7 +180,7 @@ git 与 KV **不是衬底,是 capability**——交给 scriptio 的存储 afford
 
 跨 eventstore 与 git 复用同一条纪律:**系统侧是单元唯一对外写入者**。agent 产内容,**palimpsest 落 commit**(避免 git 并发 index lock,也避免靠 agent 自觉提交带来的不确定性);事件由 record-then-act 自带边盖章。
 
-**KV 不需要单写者**:flush 是逐 key 原子写、last-flush-wins(v1 §11.2/§11.6),键级原子即可,并发兄弟 finalize 不会撕坏彼此——冲突覆盖是被认领的语义,不是竞态 bug。
+**共享板不需要单写者**:flush 是逐文件原子写、last-flush-wins(v1 §11.2/§11.6),文件级原子即可,并发兄弟 finalize 不会撕坏彼此——冲突覆盖是被认领的语义,不是竞态 bug。flush_seq 为全局单调原子计数(v1 §11.2)。
 
 ---
 
@@ -189,15 +191,15 @@ git 与 KV **不是衬底,是 capability**——交给 scriptio 的存储 afford
 1. 开一个临时组合根(scratch,**非 git repo**)。
 2. 挂 `repo/` worktree:新委派单元从 base ref;join 延续从**上次收割存的 commit**(父 repo 状态由此续上)。
 3. 从 evo bundle 投影 `.yoitsu/`(本 role 的 role/prompt/tool/context),只读为主。
-4. kv cap setup:从共享 KV root(per-spawn-tree,v1 §11.1)快照本地 `kv/` 缓存。
+4. 共享板 cap setup(`SharedDirCapability`):从共享根(per-spawn-tree,v1 §11.1)快照本地 `shared/`;发 `file.ready` 事件(含 `snapshot_flush_seq`)。
 5. 注入 context:新委派 = goal + 所授 credit;join 延续 = 额外把子 outcome(从事件日志重建)注入 `.yoitsu/`。
-6. cwd = 组合根(工具 project root),git 操作指向 `repo/`,credit 预算与 kv_root 入进程 env。
+6. cwd = 组合根(工具 project root),git 操作指向 `repo/`,credit 预算与 shared_root 入进程 env。
 
 **harvest**(scriptio 退出时):
 
 1. 读该 scriptio 的终止事件(record-then-act,已落盘)。
 2. git 面:**palimpsest** 把 `repo/` worktree 提交(单写者),commit ref 事件入 eventstore。
-3. KV 面**不在 harvest 里**:flush 已由 kv cap finalize 在 scriptio 收尾时完成(逐 key merge 到共享 root,**happen-before `completed` 事件**,v1 §11.2);palimpsest 只消费其事件。
+3. 共享板面**不在 harvest 里**:flush 已由 `SharedDirCapability.finalize` 在 scriptio 收尾时完成(逐文件 merge 到共享根,发 `file.flushed` 事件,**happen-before `completed` 事件**,v1 §11.2);palimpsest 只消费其事件。
 4. 若 `.yoitsu` 被演化(少见)→ 写回 evo 存储。
 5. 未用 amount 归还父的余量;若该父这一叉的子已**全部 terminal** → 启动父的下一个 scriptio(§2.3)。
 6. 丢弃组合根。
