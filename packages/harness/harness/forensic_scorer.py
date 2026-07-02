@@ -30,6 +30,7 @@ Deliverable schema (the dict fed to score_forensic):
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,6 +38,28 @@ from harness.forensic import ForensicCase
 
 # Minimum chain recall for 'solved' to be True.
 DEFAULT_RECALL_THRESHOLD = 0.5
+
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
+
+
+def _tokenize(parts) -> frozenset[str]:
+    """Lowercase alphanumeric tokens from a submitted fact's string parts."""
+    text = " ".join(str(p) for p in parts)
+    return frozenset(_TOKEN_RE.findall(text.lower()))
+
+
+def _canonical_matched(canonical: tuple[str, ...], node_tokens: frozenset[str]) -> bool:
+    """A GT canonical is matched by a submitted node when every canonical token
+    appears in the node's tokens (token-subset match).
+
+    This is robust to a real agent citing the full evidence sentence
+    ("oscar was at groningen at t06.") instead of the bare canonical tuple
+    ('oscar','groningen','t06'). It is strictly MORE permissive than exact-tuple
+    match — an exact ``list(canonical)`` submission tokenizes to a superset of the
+    canonical tokens — so build_perfect_deliverable still scores 1.0."""
+    if not canonical:
+        return False
+    return frozenset(t.lower() for t in canonical) <= node_tokens
 
 
 @dataclass(frozen=True)
@@ -145,58 +168,59 @@ def score_forensic(
         gt_canonicals = [fact.canonical for fact in gt_chain]
         gt_canonicals_set = set(gt_canonicals)
 
-        # --- chain_recall --------------------------------------------------
-        # For each GT chain node, check if it appears anywhere in the submitted chain.
-        # Submitted chain nodes are normalized to tuple[str, ...] for matching.
-        submitted_canonicals: list[tuple[str, ...]] = []
+        # Normalize each submitted node to (token-set, doc_id). Matching is
+        # token-subset (a GT canonical is hit when all its tokens appear in a
+        # submitted node), so an agent citing the full evidence sentence still
+        # matches the canonical tuple. See _canonical_matched.
+        submitted_node_tokens: list[frozenset[str]] = []
         submitted_doc_ids: list[str] = []
         for node in submitted_chain:
             if not isinstance(node, dict):
-                submitted_canonicals.append(())
+                submitted_node_tokens.append(frozenset())
                 submitted_doc_ids.append("")
                 continue
             fact_raw = node.get("fact") or []
-            if isinstance(fact_raw, (list, tuple)):
-                submitted_canonicals.append(tuple(str(x) for x in fact_raw))
-            else:
-                submitted_canonicals.append(())
+            parts = fact_raw if isinstance(fact_raw, (list, tuple)) else [fact_raw]
+            submitted_node_tokens.append(_tokenize(parts))
             submitted_doc_ids.append(str(node.get("doc_id") or ""))
 
+        n_submitted = len(submitted_node_tokens)
+
+        # --- chain_recall --------------------------------------------------
+        # Fraction of GT chain nodes hit by ANY submitted node (token-subset).
         chain_len = len(gt_chain)
         if chain_len == 0:
             recall = 1.0  # vacuously correct (degenerate case)
         else:
-            # Count how many GT chain nodes are hit by the submission
-            # (match = canonical appears anywhere in submitted chain)
-            submitted_canon_set = set(submitted_canonicals)
-            hits = sum(1 for c in gt_canonicals_set if c in submitted_canon_set)
+            hits = sum(
+                1 for c in gt_canonicals_set
+                if any(_canonical_matched(c, toks) for toks in submitted_node_tokens)
+            )
             recall = hits / chain_len
 
         # --- citation_validity ---------------------------------------------
-        # For each submitted chain node, the claimed doc_id must actually plant
-        # the claimed canonical tuple (per GT doc_to_facts index).
-        # Validity = fraction of submitted nodes that pass this check.
-        n_submitted = len(submitted_canonicals)
+        # For each submitted node, its claimed doc_id must actually plant a
+        # canonical the node matches (per GT doc_to_facts index).
         if n_submitted == 0:
             citation_val = 1.0  # vacuously valid (no claims = no false claims)
         else:
             valid_citations = 0
-            for canon, doc_id in zip(submitted_canonicals, submitted_doc_ids):
-                if not canon or not doc_id:
+            for toks, doc_id in zip(submitted_node_tokens, submitted_doc_ids):
+                if not toks or not doc_id:
                     continue
                 facts_in_doc = doc_to_facts.get(doc_id, set())
-                if canon in facts_in_doc:
+                if any(_canonical_matched(c, toks) for c in facts_in_doc):
                     valid_citations += 1
             citation_val = valid_citations / n_submitted
 
         # --- precision -----------------------------------------------------
-        # Fraction of submitted chain nodes that match ANY planted fact in the case.
-        # 1 - fabricated_rate; reported as validity gate.
+        # Fraction of submitted nodes that match ANY planted fact (1 - fabricated).
         if n_submitted == 0:
             precision = 1.0  # vacuously precise (nothing fabricated)
         else:
             non_fabricated = sum(
-                1 for c in submitted_canonicals if c in planted_facts
+                1 for toks in submitted_node_tokens
+                if any(_canonical_matched(c, toks) for c in planted_facts)
             )
             precision = non_fabricated / n_submitted
 

@@ -270,3 +270,48 @@ def test_forensic_mock_round_scores_perfect():
     assert sr.citation_validity == 1.0
     assert sr.precision == 1.0
     assert sr.solved is True
+
+
+# ---------------------------------------------------------------------------
+# Lenient token-subset matching: agent cites the full sentence, not the tuple
+# ---------------------------------------------------------------------------
+
+def test_sentence_style_facts_score_like_canonical():
+    """A real agent cites evidence as a full sentence containing the canonical
+    tokens (e.g. 'oscar was at groningen at t06.') rather than the bare tuple
+    (['oscar','groningen','t06']). Token-subset matching must credit it the same."""
+    case = _make_case(seed=11, n_questions=3, coupling_factor=1)
+    perfect = build_perfect_deliverable(case)
+
+    # Rewrite every fact as a single sentence string that contains all canonical
+    # tokens (plus filler words), mirroring what a model naturally emits.
+    sentence_deliverable = {}
+    for qkey, entry in perfect.items():
+        chain = []
+        for node in entry["chain"]:
+            sentence = "the record notes " + " and ".join(node["fact"]) + " indeed"
+            chain.append({"fact": [sentence], "doc_id": node["doc_id"]})
+        sentence_deliverable[qkey] = {"answer": entry["answer"], "chain": chain}
+
+    result = score_forensic(sentence_deliverable, case)
+    assert result.chain_recall == 1.0, result.chain_recall
+    assert result.citation_validity == 1.0, result.citation_validity
+    assert result.precision == 1.0, result.precision
+    assert result.solved is True
+
+
+def test_sentence_missing_a_canonical_token_misses_that_node():
+    """Leniency is token-subset, not token-overlap: dropping a canonical token
+    from the sentence must drop that chain node (no false credit)."""
+    case = _make_case(seed=11, n_questions=1, coupling_factor=0)
+    q = case.questions[0]
+    fact = q.fact_chain[-1]  # a multi-token canonical, e.g. (entity, place, time)
+    assert len(fact.canonical) >= 2
+    # Sentence that omits the FIRST canonical token entirely.
+    partial = " ".join(fact.canonical[1:])
+    deliverable = {
+        q.key: {"answer": q.answer, "chain": [{"fact": [partial], "doc_id": fact.doc_id}]}
+    }
+    result = score_forensic(deliverable, case)
+    # That node cannot match its canonical -> recall < 1.
+    assert result.per_question[q.key].chain_recall < 1.0

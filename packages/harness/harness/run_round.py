@@ -317,6 +317,28 @@ def _extract_deliverable(text: str, keys: tuple[str, ...]) -> dict:
     return {}
 
 
+def _read_deliverable_from_workspace(work_root: Path, keys: tuple[str, ...]) -> dict:
+    """Harvest the deliverable from the root agent's repo/ workspace (D3 channel).
+
+    The root writes its final answers.json into repo/ (its workspace); the harness
+    owns run_dir/work/ but not the exact ephemeral container dir, so glob for
+    answers.json, prefer the root job's workspace, and accept the first valid JSON
+    object covering all answer keys. This is the primary channel; the completion
+    summary (which a real model may render as prose/markdown, not JSON) is fallback."""
+    wanted = set(keys)
+    candidates = sorted(work_root.rglob("answers.json"))
+    # Prefer the root job's workspace (container name contains '-root').
+    candidates.sort(key=lambda p: (0 if "-root" in str(p) else 1, len(str(p))))
+    for path in candidates:
+        try:
+            obj = json.loads(path.read_text())
+        except (json.JSONDecodeError, ValueError, OSError):
+            continue
+        if isinstance(obj, dict) and wanted <= set(obj):
+            return obj
+    return {}
+
+
 def _recover_forensic_deliverable(log_path: Path, keys: tuple[str, ...]) -> dict:
     """Recover the forensic deliverable from the root's completion summary (D8).
 
@@ -409,7 +431,12 @@ async def run_forensic_agent_round(
             corpus_root=corpus_root,
             timeout=timeout,
         )
-        deliverable = _recover_forensic_deliverable(log_path, case.answer_keys)
+        # Primary: the deliverable the root wrote into its repo/ workspace (D3).
+        # Fallback: recover from the completion summary (D8) if the workspace copy
+        # is absent (e.g. cleaned up, or the model only restated it in prose).
+        deliverable = _read_deliverable_from_workspace(work_root, case.answer_keys)
+        if not deliverable:
+            deliverable = _recover_forensic_deliverable(log_path, case.answer_keys)
     finally:
         await bus.stop()
         await backend.close()
