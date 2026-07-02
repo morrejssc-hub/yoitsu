@@ -441,7 +441,35 @@ async def _main() -> int:
     #          LLM_API_BASE / LLM_MODEL / LLM_API_KEY from the env (keys stay out
     #          of the codebase).
     #        run_round forensic [seed] [n_questions]       -> forensic mock phase
+    #        run_round forensic-agent [seed] [n_q] [n_docs] -> forensic REAL-agent round,
+    #          reads LLM_API_BASE / LLM_MODEL / LLM_API_KEY from the env.
     argv = sys.argv[1:]
+
+    # Forensic REAL-agent round (§4.4): spawns real subprocess agents against the
+    # forensic task with the corpus materialized into repo/ (CorpusCapability).
+    if bool(argv) and argv[0] == "forensic-agent":
+        argv = argv[1:]
+        seed = int(argv[0]) if len(argv) > 0 else 11
+        n_questions = int(argv[1]) if len(argv) > 1 else 2
+        n_docs = int(argv[2]) if len(argv) > 2 else 20
+        llm = {
+            "model": os.environ.get("LLM_MODEL", ""),
+            "api_base": os.environ.get("LLM_API_BASE", ""),
+            "max_iterations": 12,
+            "max_iterations_hard": 15,
+        }
+        res_fa = await run_forensic_agent_round(
+            seed=seed, n_questions=n_questions, n_docs=n_docs,
+            llm=llm, api_key=os.environ.get("LLM_API_KEY", ""), timeout=1200.0,
+        )
+        sr = res_fa.score_result
+        print(
+            f"task={res_fa.case.task_id}  deliverable_keys={sorted(res_fa.deliverable)}  "
+            f"chain_recall={sr.chain_recall:.3f}  citation_validity={sr.citation_validity:.3f}  "
+            f"precision={sr.precision:.3f}  solved={sr.solved}"
+        )
+        print("RESULT:", "PASS" if sr.solved else "FAIL")
+        return 0
 
     # Check for 'forensic' task flag first (additive; primecount path unchanged).
     forensic_mode = bool(argv) and argv[0] == "forensic"
