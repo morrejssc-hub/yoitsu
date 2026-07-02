@@ -54,6 +54,8 @@ from palimpsest.job.local_process_backend import LocalProcessBackend
 
 from harness.scorer import publish_score, read_answers_file, score
 from harness.tasks import TaskInstance, gen_task
+from harness.forensic import gen_forensic_case, build_perfect_deliverable, ForensicCase
+from harness.forensic_scorer import score_forensic, ForensicScoreResult
 
 # The experiment-evo bundle supplies roles/, prompts/, contexts/, tools/ to the
 # child. It is a sibling package directory (not importable as a module -- the
@@ -232,6 +234,45 @@ async def run_round(
     )
 
 
+@dataclass
+class ForensicRoundResult:
+    case: ForensicCase
+    deliverable: dict
+    score_result: ForensicScoreResult
+
+
+def run_forensic_round(
+    seed: int,
+    *,
+    coupling_factor: int = 0,
+    n_questions: int = 4,
+    n_docs: int = 200,
+) -> ForensicRoundResult:
+    """Drive one offline forensic round (mock path only — no real LLM calls).
+
+    Generates a ForensicCase, builds a perfect mock deliverable (all planted
+    chain nodes with correct doc citations and correct final answers), scores
+    it, and returns the result.
+
+    This function is synchronous because the mock forensic path is fully
+    in-process (no subprocess orchestration needed for the mock).  The caller
+    can use it directly to prove the forensic pipeline end-to-end.
+    """
+    case = gen_forensic_case(
+        seed=seed,
+        n_questions=n_questions,
+        n_docs=n_docs,
+        coupling_factor=coupling_factor,
+    )
+    deliverable = build_perfect_deliverable(case)
+    score_result = score_forensic(deliverable, case)
+    return ForensicRoundResult(
+        case=case,
+        deliverable=deliverable,
+        score_result=score_result,
+    )
+
+
 def _summarise(res: RoundResult) -> str:
     log = JsonlEventLog(res.log_path)
     launched = log.read(type_="supervisor.job.launched")
@@ -250,11 +291,32 @@ def _summarise(res: RoundResult) -> str:
 
 
 async def _main() -> int:
-    # usage: run_round [seed] [n]                         -> mock phase
+    # usage: run_round [seed] [n]                         -> primecount mock phase
     #        run_round real [seed] [n]                     -> real-LLM phase, reads
     #          LLM_API_BASE / LLM_MODEL / LLM_API_KEY from the env (keys stay out
     #          of the codebase).
+    #        run_round forensic [seed] [n_questions]       -> forensic mock phase
     argv = sys.argv[1:]
+
+    # Check for 'forensic' task flag first (additive; primecount path unchanged).
+    forensic_mode = bool(argv) and argv[0] == "forensic"
+    if forensic_mode:
+        argv = argv[1:]
+        seed = int(argv[0]) if len(argv) > 0 else 11
+        n_questions = int(argv[1]) if len(argv) > 1 else 3
+        res_f = run_forensic_round(seed=seed, n_questions=n_questions)
+        sr = res_f.score_result
+        print(
+            f"task={res_f.case.task_id}  "
+            f"chain_recall={sr.chain_recall:.3f}  "
+            f"citation_validity={sr.citation_validity:.3f}  "
+            f"precision={sr.precision:.3f}  "
+            f"solved={sr.solved}"
+        )
+        ok = sr.chain_recall == 1.0 and sr.citation_validity == 1.0 and sr.solved
+        print("RESULT:", "PASS" if ok else "FAIL")
+        return 0 if ok else 1
+
     real = bool(argv) and argv[0] == "real"
     if real:
         argv = argv[1:]

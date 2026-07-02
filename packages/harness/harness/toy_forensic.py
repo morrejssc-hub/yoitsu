@@ -1,8 +1,13 @@
-"""SPIKE (not yet the real instrument): stage-0 "mini-forensic" task family.
+"""RETIRED-SPIKE: stage-0 "mini-forensic" shared-fact task family.
 
-Goal of this spike: empirically check the claim that a *shared-fact multi-hop*
+This module is a retired stage-0 spike.  The canonical §4.4 instrument is now
+``harness.forensic`` (``forensic.py``).  This file is kept importable so that
+``test_toy_forensic.py`` stays green, but it is NOT the instrument and MUST NOT
+be used for new experiment runs.
+
+Original spike goal: empirically check the claim that a *shared-fact multi-hop*
 task is cheap to generate with clean machine-checkable ground truth -- the thing
-we need for milestone-1 (prove KV-sharing plumbing can be *exercised*, i.e. a
+we needed for milestone-1 (prove KV-sharing plumbing can be *exercised*, i.e. a
 sibling can reuse another sibling's derived fact instead of re-deriving it).
 
 Shape (per instance, all derived from ``seed``):
