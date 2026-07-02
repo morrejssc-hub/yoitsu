@@ -22,7 +22,7 @@ def _agent_context():
     recommended_cost=0.40,
     max_cost=0.50,
     min_capability="reasoning_medium",
-    needs=["shared_dir"],
+    needs=["shared_dir", "corpus"],
 )
 def agent_role(**params) -> JobSpec:
     # ADR-0016: needs=["shared_dir"] wires the unified file tools (read_file/write_file/

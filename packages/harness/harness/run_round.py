@@ -56,7 +56,7 @@ from palimpsest.job.local_process_backend import LocalProcessBackend
 
 from harness.scorer import publish_score, read_answers_file, score
 from harness.tasks import TaskInstance, gen_task
-from harness.forensic import gen_forensic_case, build_perfect_deliverable, ForensicCase
+from harness.forensic import gen_forensic_case, build_perfect_deliverable, ForensicCase, write_corpus_files
 from harness.forensic_scorer import score_forensic, ForensicScoreResult
 
 # The experiment-evo bundle supplies roles/, prompts/, contexts/, tools/ to the
@@ -282,6 +282,140 @@ def run_forensic_round(
         deliverable=deliverable,
         score_result=score_result,
     )
+
+
+def _iter_balanced_json(text: str):
+    """Yield each top-level balanced ``{...}`` substring in *text*.
+
+    Unlike the flat ``_BARE_JSON`` regex, this handles NESTED objects — the
+    forensic deliverable is ``{q1: {answer, chain:[...]}, ...}`` (nested), which a
+    non-nesting regex cannot capture."""
+    depth = 0
+    start = -1
+    for i, ch in enumerate(text):
+        if ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}" and depth > 0:
+            depth -= 1
+            if depth == 0 and start >= 0:
+                yield text[start:i + 1]
+                start = -1
+
+
+def _extract_deliverable(text: str, keys: tuple[str, ...]) -> dict:
+    """First balanced JSON object in *text* whose keys cover every answer key."""
+    wanted = set(keys)
+    for candidate in _iter_balanced_json(text or ""):
+        try:
+            obj = json.loads(candidate)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if isinstance(obj, dict) and wanted <= set(obj):
+            return obj
+    return {}
+
+
+def _recover_forensic_deliverable(log_path: Path, keys: tuple[str, ...]) -> dict:
+    """Recover the forensic deliverable from the root's completion summary (D8).
+
+    The forensic deliverable rides the terminal completion summary (the agent's
+    repo/ workspace is ephemeral). Scan completions newest-first (the reentrant
+    root completes last) and return the first object covering all answer keys."""
+    log = JsonlEventLog(log_path)
+    completed = log.read(type_="agent.job.completed")
+    for ev in reversed(completed):
+        obj = _extract_deliverable(str(ev.data.get("summary") or ""), keys)
+        if obj:
+            return obj
+    return {}
+
+
+async def run_forensic_agent_round(
+    seed: int,
+    *,
+    coupling_factor: int = 0,
+    n_questions: int = 4,
+    n_docs: int = 200,
+    run_dir: Path | None = None,
+    timeout: float = 300.0,
+    llm: dict | None = None,
+    api_key: str | None = None,
+) -> ForensicRoundResult:
+    """Drive one forensic round with REAL spawned agents (§4.4).
+
+    Unlike ``run_forensic_round`` (offline: perfect deliverable, no agents), this
+    runs the mechanism-clean ``agent_goal`` through the orchestrator with real
+    subprocess agents. The corpus is materialized as files in a host dir and seeded
+    into every agent's ``repo/corpus/`` by CorpusCapability (D3: corpus lives in
+    repo/). The deliverable is recovered from the root's completion summary (D8) and
+    scored with ``score_forensic``.
+
+    ``llm`` selects the real-LLM phase (OpenAI-compatible ``llm`` config + ``api_key``).
+    The mock phase for the forensic agent-round is not wired yet — use the offline
+    ``run_forensic_round`` for a no-agent deterministic pass.
+    """
+    if llm is None:
+        raise NotImplementedError(
+            "run_forensic_agent_round currently requires a real llm config; the "
+            "forensic mock LLM is not wired yet. Use run_forensic_round for the "
+            "offline (no-agent) deterministic path."
+        )
+
+    case = gen_forensic_case(
+        seed=seed, n_questions=n_questions, n_docs=n_docs, coupling_factor=coupling_factor
+    )
+
+    run_dir = run_dir or (Path(tempfile.gettempdir()) / "yoitsu-forensic" / f"seed{seed}")
+    run_dir.mkdir(parents=True, exist_ok=True)
+    log_path = run_dir / "events.jsonl"
+    log_path.unlink(missing_ok=True)
+    work_root = run_dir / "work"
+
+    # Materialize the corpus to a host dir; CorpusCapability copies it into each
+    # agent's repo/corpus/ (inherited across the spawn-tree via YOITSU_CORPUS_ROOT).
+    corpus_src = run_dir / "corpus_src"
+    write_corpus_files(case, corpus_src)                 # -> corpus_src/corpus/<doc_id>.txt
+    corpus_root = str(corpus_src / "corpus")
+
+    # Real-LLM phase: no mock script; key visible under LLMConfig.api_key_env.
+    os.environ.pop("PALIMPSEST_MOCK_SCRIPT", None)
+    os.environ.pop("ANTHROPIC_API_KEY", None)
+    if api_key:
+        os.environ[_REAL_KEY_ENV] = api_key
+    default_llm = {"api_key_env": _REAL_KEY_ENV, **llm}
+
+    config = _trenni_config(default_llm)
+    defaults = build_runtime_defaults(config)
+    bus = EventBus(JsonlSink(log_path))
+    backend = LocalProcessBackend(defaults, work_root=str(work_root), bus=bus)
+    orch = LocalOrchestrator(
+        config=config,
+        backend=backend,
+        bus=bus,
+        event_log_path=log_path,
+        bundle_workspace=str(EVO_WORKSPACE),
+    )
+    bus.set_control(orch.control_types, orch.on_event)
+    bus.start()
+    try:
+        await orch.run_round(
+            task_id=case.task_id,
+            goal=case.agent_goal(),
+            role="agent",
+            bundle="",
+            repo="",
+            corpus_root=corpus_root,
+            timeout=timeout,
+        )
+        deliverable = _recover_forensic_deliverable(log_path, case.answer_keys)
+    finally:
+        await bus.stop()
+        await backend.close()
+
+    score_result = score_forensic(deliverable, case)
+    return ForensicRoundResult(case=case, deliverable=deliverable, score_result=score_result)
 
 
 def _summarise(res: RoundResult) -> str:

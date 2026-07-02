@@ -196,6 +196,9 @@ def _run_job_from_spec(
     _shared_root_env = os.environ.get("YOITSU_SHARED_ROOT", "")
     if _shared_root_env:
         _initial_resources["shared_root"] = _shared_root_env
+    _corpus_root_env = os.environ.get("YOITSU_CORPUS_ROOT", "")
+    if _corpus_root_env:
+        _initial_resources["corpus_root"] = _corpus_root_env
 
     # Create JobContext for capabilities (ADR-0016)
     cap_ctx = JobContext(

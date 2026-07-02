@@ -1348,3 +1348,46 @@ class TestPathConfinement:
         (tmp_path / "outside" / "f.txt").write_text("x")
         list_files = _make_list_files(snap, staging, repo)
         assert list_files("shared/../../outside") == []
+
+
+# ---------------------------------------------------------------------------
+# Phase 2c: CorpusCapability materializes the task corpus into repo/corpus/
+# ---------------------------------------------------------------------------
+
+class TestCorpusCapability:
+    """CorpusCapability copies corpus_root files into the agent's repo/corpus/ (D3)."""
+
+    def _ctx(self, corpus_root, repo_root):
+        ctx = JobContext(
+            job_id="j", task_id="t", bundle="b", role="agent", goal="g",
+            resources={"corpus_root": str(corpus_root)},
+        )
+        ctx.target_workspace = str(repo_root)
+        return ctx
+
+    def test_materializes_corpus_into_repo(self, tmp_path):
+        from palimpsest.runtime.capability import CorpusCapability
+        src = tmp_path / "src"; src.mkdir()
+        (src / "d001.txt").write_text("alice at oslo")
+        (src / "d002.txt").write_text("bob at paris")
+        repo = tmp_path / "repo"; repo.mkdir()
+
+        events = CorpusCapability().setup(self._ctx(src, repo))
+        assert events[0].type == "corpus.ready"
+        assert events[0].data["doc_count"] == 2
+        assert (repo / "corpus" / "d001.txt").read_text() == "alice at oslo"
+        assert (repo / "corpus" / "d002.txt").read_text() == "bob at paris"
+
+    def test_no_corpus_root_is_noop(self, tmp_path):
+        from palimpsest.runtime.capability import CorpusCapability
+        ctx = JobContext(job_id="j", task_id="t", bundle="b", role="agent", goal="g", resources={})
+        ctx.target_workspace = str(tmp_path)
+        events = CorpusCapability().setup(ctx)
+        assert events[0].data == {"corpus_root": "", "doc_count": 0}
+        assert not (tmp_path / "corpus").exists()
+
+    def test_finalize_is_noop(self, tmp_path):
+        from palimpsest.runtime.capability import CorpusCapability
+        res = CorpusCapability().finalize(self._ctx(tmp_path, tmp_path))
+        assert res.success is True
+        assert res.events == []

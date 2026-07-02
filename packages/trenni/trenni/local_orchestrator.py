@@ -108,6 +108,7 @@ class LocalOrchestrator:
         self._lock = asyncio.Lock()                 # serialize event handling
         self._done = asyncio.Event()
         self._tree_shared_root: str = ""            # per-spawn-tree shared directory root (§11.1)
+        self._tree_corpus_root: str = ""            # per-spawn-tree forensic corpus root (§11.1)
         # §11.4: parent_job_id -> list of child task_ids for that fork.
         # Populated in _handle_spawn; used to check all-terminal on child exit.
         self._children_by_parent: dict[str, list[str]] = {}
@@ -123,7 +124,7 @@ class LocalOrchestrator:
     async def run_round(
         self, *, task_id: str, goal: str, role: str, bundle: str = "", repo: str = "",
         budget: float = 1.0, timeout: float | None = None,
-        work_root: str = "",
+        work_root: str = "", corpus_root: str = "",
     ) -> None:
         """Launch the root job and drive the round to completion."""
         # §11.1: mint a fresh per-spawn-tree shared root at the root spawn.
@@ -135,6 +136,8 @@ class LocalOrchestrator:
             self._tree_shared_root = str(Path(work_root) / "shared" / task_id / shared_tree_id)
         else:
             self._tree_shared_root = str(Path("/tmp") / "yoitsu-shared" / task_id / shared_tree_id)
+
+        self._tree_corpus_root = corpus_root
 
         root = SpawnedJob(
             job_id=f"{task_id}-root",
@@ -149,6 +152,7 @@ class LocalOrchestrator:
             bundle=bundle,
             parent_job_id="",
             shared_root=self._tree_shared_root,
+            corpus_root=self._tree_corpus_root,
         )
         self.state.jobs_by_id[root.job_id] = root
         async with self._lock:
@@ -185,9 +189,15 @@ class LocalOrchestrator:
             parent_job.shared_root if parent_job and parent_job.shared_root
             else self._tree_shared_root
         )
+        inherited_corpus_root = (
+            parent_job.corpus_root if parent_job and parent_job.corpus_root
+            else self._tree_corpus_root
+        )
         for job in plan.jobs:
             if not job.shared_root:
                 job.shared_root = inherited_shared_root
+            if not job.corpus_root:
+                job.corpus_root = inherited_corpus_root
 
         # §11.4: record the parent -> child task_id mapping so that when a child
         # exits we can check whether all siblings are terminal.
@@ -340,6 +350,7 @@ class LocalOrchestrator:
             parent_job_id=parent_job_id,
             bundle=parent_job.bundle,
             shared_root=parent_job.shared_root,
+            corpus_root=parent_job.corpus_root,
         )
         self.state.jobs_by_id[continuation.job_id] = continuation
         self._emit_lineage("supervisor.job.enqueued", continuation)
@@ -370,8 +381,12 @@ class LocalOrchestrator:
         # §11.1: inject the per-spawn-tree shared root as an env var so the child
         # runner can populate cap_ctx.resources['shared_root'] before capability setup.
         extra_env: dict[str, str] | None = None
-        if job.shared_root:
-            extra_env = {"YOITSU_SHARED_ROOT": job.shared_root}
+        if job.shared_root or job.corpus_root:
+            extra_env = {}
+            if job.shared_root:
+                extra_env["YOITSU_SHARED_ROOT"] = job.shared_root
+            if job.corpus_root:
+                extra_env["YOITSU_CORPUS_ROOT"] = job.corpus_root
         spec = self.builder.build(
             job_id=job.job_id,
             task_id=job.task_id or job.job_id,

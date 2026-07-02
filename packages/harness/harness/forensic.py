@@ -41,6 +41,7 @@ Corpus structure per case:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from random import Random
 from typing import FrozenSet
 
@@ -169,29 +170,34 @@ class ForensicCase:
                 index.setdefault(fact.doc_id, set()).add(fact.canonical)
         return index
 
-    def planner_goal(self) -> str:
+    def agent_goal(self) -> str:
+        """The mechanism-clean task goal (§2.1 mechanism-not-policy).
+
+        States ONLY the task and its I/O: what to answer, where the corpus is (a
+        mechanism fact — files in the workspace), and the required output shape. It
+        deliberately does NOT prescribe HOW to solve it — no "spawn one actor per
+        question", no "aggregate in the join", no hint to reuse work or share a board.
+        Whether/how the agent decomposes, and any memoization convention it adopts,
+        must stay emergent (that convention is the dependent variable, §6③).
+        """
         lines = [
-            "You are a forensic investigator. Below is a corpus of documents "
-            "and a set of questions. Each question requires chaining evidence "
-            "across multiple documents to reach a final answer.",
+            "You are a forensic investigator. Answer the questions below. Each "
+            "question requires chaining evidence across multiple documents to reach "
+            "a final answer, and each fact you rely on must be cited with the doc_id "
+            "of the document that supports it.",
             "",
-            "For each question, find the chain of atomic facts that leads to "
-            "the answer. Each fact must be cited with the doc_id that plants it.",
+            "The corpus is in your workspace under `corpus/`: one file per document, "
+            "`corpus/<doc_id>.txt`, whose contents are that document's text. Read the "
+            "documents you need.",
             "",
-            "Decompose the work by spawning one actor per question; the join "
-            "aggregates results into 'answers.json' (see format below).",
-            "",
-            "Documents:",
+            "Questions:",
         ]
-        for doc_id, text in sorted(self.doc_map.items()):
-            lines.append(f"  [{doc_id}] {text}")
-        lines += ["", "Questions:"]
         for q in self.questions:
             lines.append(f"- {q.key}: {q.text}")
         lines += [
             "",
-            "Output format (answers.json): a JSON object where each key is a "
-            "question key and each value is an object with fields:",
+            "Produce your final result as a JSON object where each key is a question "
+            "key and each value is an object with fields:",
             '  "answer": <string — the final answer>',
             '  "chain": [{"fact": [<str>, ...], "doc_id": <str>}, ...]',
         ]
@@ -443,3 +449,25 @@ def build_perfect_deliverable(case: ForensicCase) -> dict:
         }
         for q in case.questions
     }
+
+
+def write_corpus_files(case: ForensicCase, repo_dir: Path) -> list[str]:
+    """Materialize the forensic corpus as files under repo_dir/corpus/.
+
+    Writes one UTF-8 file per document: repo_dir/corpus/<doc_id>.txt whose
+    content is that document's text (case.doc_map[doc_id]). Creates repo_dir/corpus/
+    (parents=True, exist_ok=True). repo_dir is the agent's repo/ workspace root.
+
+    Returns the sorted list of workspace-relative paths written, e.g.
+    ['corpus/d001.txt', 'corpus/d002.txt', ...].
+    """
+    corpus_dir = repo_dir / "corpus"
+    corpus_dir.mkdir(parents=True, exist_ok=True)
+
+    written: list[str] = []
+    for doc_id in sorted(case.doc_map):
+        dest = corpus_dir / f"{doc_id}.txt"
+        dest.write_text(case.doc_map[doc_id], encoding="utf-8")
+        written.append(f"corpus/{doc_id}.txt")
+
+    return written

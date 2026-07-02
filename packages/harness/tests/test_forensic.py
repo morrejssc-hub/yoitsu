@@ -12,7 +12,7 @@ Covers:
 
 from __future__ import annotations
 
-from harness.forensic import gen_forensic_case, AtomicFact
+from harness.forensic import gen_forensic_case, write_corpus_files, AtomicFact
 
 
 def test_output_shape_n_questions_and_docs():
@@ -171,3 +171,29 @@ def test_small_case_smoke():
     case = gen_forensic_case(seed=0, n_questions=2, n_docs=10, coupling_factor=0)
     assert len(case.questions) == 2
     assert len(case.docs) == 10
+
+
+def test_write_corpus_files(tmp_path):
+    """write_corpus_files materializes one file per doc under corpus/."""
+    case = gen_forensic_case(seed=0, n_questions=2, n_docs=10, coupling_factor=0)
+
+    written = write_corpus_files(case, tmp_path)
+
+    # corpus/ directory must have been created
+    assert (tmp_path / "corpus").is_dir()
+
+    # One file per doc_id
+    assert len(written) == len(case.doc_map)
+
+    # Every returned path starts with 'corpus/' and exists on disk
+    for rel_path in written:
+        assert rel_path.startswith("corpus/")
+        assert (tmp_path / rel_path).is_file()
+
+    # Content of a spot-checked file matches the doc_map entry
+    first_doc_id = sorted(case.doc_map)[0]
+    first_file = tmp_path / "corpus" / f"{first_doc_id}.txt"
+    assert first_file.read_text(encoding="utf-8") == case.doc_map[first_doc_id]
+
+    # Returned list is sorted
+    assert written == sorted(written)

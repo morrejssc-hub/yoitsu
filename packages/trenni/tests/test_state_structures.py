@@ -231,6 +231,51 @@ def test_spawned_job_shared_root_default_and_roundtrip():
     assert SpawnDefaults(repo="", init_branch="main", role="planner", bundle_sha=None).shared_root == ""
 
 
+def test_spawned_job_corpus_root_default_and_roundtrip():
+    """A2: corpus_root defaults to '' and survives enqueue serialization round-trip.
+
+    Default '' means no corpus injected; a set value is the per-spawn-tree
+    forensic corpus directory coordinate carried to the subprocess.
+    """
+    from trenni.state import SpawnedJob, SpawnDefaults
+
+    # Default is empty (backward-compatible; no corpus root).
+    plain = SpawnedJob(
+        job_id="test-456",
+        source_event_id="evt-3",
+        goal="Do something",
+        role="planner",
+        repo="",
+        init_branch="main",
+        bundle_sha=None,
+    )
+    assert plain.corpus_root == ""
+    assert plain.to_enqueued_data("ready")["corpus_root"] == ""
+
+    # A set value round-trips through enqueued-data serialization.
+    with_corpus = SpawnedJob(
+        job_id="child-2",
+        source_event_id="evt-4",
+        goal="subgoal",
+        role="planner",
+        repo="",
+        init_branch="main",
+        bundle_sha=None,
+        corpus_root="/corpus/run-99",
+    )
+    data = with_corpus.to_enqueued_data("ready")
+    assert data["corpus_root"] == "/corpus/run-99"
+    assert SpawnedJob.from_enqueued_data(data).corpus_root == "/corpus/run-99"
+
+    # Missing key in payloads decodes to '' rather than raising.
+    legacy = dict(data)
+    del legacy["corpus_root"]
+    assert SpawnedJob.from_enqueued_data(legacy).corpus_root == ""
+
+    # SpawnDefaults also carries the field (fallback when parent_job is None).
+    assert SpawnDefaults(repo="", init_branch="main", role="planner", bundle_sha=None).corpus_root == ""
+
+
 def test_spawned_job_role_params_only_for_internal_flags():
     """role_params exists but should only contain role-internal flags."""
     from trenni.state import SpawnedJob

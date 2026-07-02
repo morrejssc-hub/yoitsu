@@ -887,12 +887,57 @@ class SharedDirCapability:
         return FinalizeResult(events=[flush_event], success=True)
 
 
+_CORPUS_ROOT_KEY = "corpus_root"  # host dir of corpus docs, seeded via YOITSU_CORPUS_ROOT
+
+
+class CorpusCapability:
+    """Materialize the task corpus into the agent's repo/ workspace (D3: task/corpus
+    lives in repo/, read-only input; the board `shared/` stays clean for the memo
+    convention we measure).
+
+    setup(): copy every file under resources['corpus_root'] (a host directory of
+    corpus documents) into repo_root/corpus/, so every agent in the spawn-tree can
+    read the corpus via read_file('corpus/<doc_id>.txt'). The corpus_root env
+    (YOITSU_CORPUS_ROOT) is inherited by all jobs in the tree, so each agent
+    materializes its own copy. No in-loop tools (reads go through the unified file
+    tools from SharedDirCapability); no finalize side effects.
+    """
+
+    name = "corpus"
+
+    def setup(self, ctx: JobContext) -> list[EventData]:
+        corpus_root = ctx.resources.get(_CORPUS_ROOT_KEY, "")
+        repo_root = Path(ctx.target_workspace) if ctx.target_workspace else Path(".")
+        if not corpus_root:
+            return [EventData(type="corpus.ready", data={"corpus_root": "", "doc_count": 0})]
+
+        src = Path(corpus_root)
+        dest = repo_root / "corpus"
+        dest.mkdir(parents=True, exist_ok=True)
+        count = 0
+        if src.is_dir():
+            for entry in sorted(src.rglob("*")):
+                if entry.is_file():
+                    rel = entry.relative_to(src)
+                    target = dest / rel
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(entry, target)
+                    count += 1
+        logger.info(f"CorpusCapability: materialized {count} corpus files into {dest}")
+        return [EventData(type="corpus.ready", data={"corpus_root": str(src), "doc_count": count})]
+
+    def finalize(self, ctx: JobContext) -> FinalizeResult:
+        # Corpus is read-only input; nothing to flush.
+        return FinalizeResult(events=[], success=True)
+
+
 # === Capability Registry ===
 
 BUILTIN_CAPABILITIES: dict[str, Capability] = {
     "git_workspace": GitWorkspaceCapability(),
     "cleanup": CleanupCapability(),
     "shared_dir": SharedDirCapability(),
+    "corpus": CorpusCapability(),
 }
 
 
