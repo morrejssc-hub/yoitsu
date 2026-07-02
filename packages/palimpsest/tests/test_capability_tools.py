@@ -1391,3 +1391,40 @@ class TestCorpusCapability:
         res = CorpusCapability().finalize(self._ctx(tmp_path, tmp_path))
         assert res.success is True
         assert res.events == []
+
+
+# ---------------------------------------------------------------------------
+# Phase 2c: repo/ root is established by GitWorkspaceCapability (cap-owned, explicit)
+# ---------------------------------------------------------------------------
+
+class TestGitWorkspaceEstablishesRepoRoot:
+    """repo/ goes through a cap fn: git_workspace.setup pins an explicit repo_root
+    into ctx.resources; file tools + corpus resolve through it, not Path('.')."""
+
+    def test_setup_pins_explicit_repo_root_repoless(self, tmp_path, monkeypatch):
+        from palimpsest.runtime.capability import (
+            GitWorkspaceCapability, _repo_root, _REPO_ROOT_KEY,
+        )
+        monkeypatch.chdir(tmp_path)
+        ctx = JobContext(job_id="j", task_id="t", bundle="b", role="agent", goal="g", resources={})
+        events = GitWorkspaceCapability().setup(ctx)
+        assert events[0].type == "git_workspace.ready"
+        assert ctx.resources[_REPO_ROOT_KEY] == str(tmp_path.resolve())
+        assert _repo_root(ctx) == tmp_path.resolve()
+
+    def test_setup_uses_target_workspace_when_present(self, tmp_path):
+        from palimpsest.runtime.capability import GitWorkspaceCapability, _REPO_ROOT_KEY
+        ctx = JobContext(job_id="j", task_id="t", bundle="b", role="agent", goal="g", resources={})
+        ctx.target_workspace = str(tmp_path)
+        GitWorkspaceCapability().setup(ctx)
+        assert ctx.resources[_REPO_ROOT_KEY] == str(tmp_path.resolve())
+
+    def test_corpus_materializes_into_cap_provided_repo_root(self, tmp_path, monkeypatch):
+        from palimpsest.runtime.capability import GitWorkspaceCapability, CorpusCapability
+        src = tmp_path / "src"; src.mkdir(); (src / "d001.txt").write_text("evidence")
+        work = tmp_path / "work"; work.mkdir(); monkeypatch.chdir(work)
+        ctx = JobContext(job_id="j", task_id="t", bundle="b", role="agent", goal="g",
+                         resources={"corpus_root": str(src)})
+        GitWorkspaceCapability().setup(ctx)          # pins repo_root = work
+        CorpusCapability().setup(ctx)                # materializes via that repo_root
+        assert (work / "corpus" / "d001.txt").read_text() == "evidence"

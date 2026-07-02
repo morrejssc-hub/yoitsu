@@ -273,12 +273,33 @@ class JobContext:
 
 # === Built-in Capabilities ===
 
+_REPO_ROOT_KEY = "repo_root"  # explicit repo/ root, established by GitWorkspaceCapability.setup
+
+
+def _repo_root(ctx: JobContext) -> Path:
+    """The agent's repo/ root — the substrate for corpus (read) + deliverable (write).
+
+    Prefers the explicit path established by GitWorkspaceCapability.setup and stashed
+    in ctx.resources['repo_root']; falls back to ctx.target_workspace, then to the
+    process cwd. Every consumer (file tools, CorpusCapability) resolves the repo root
+    through here so repo/ is capability-owned rather than an implicit Path('.')."""
+    rr = ctx.resources.get(_REPO_ROOT_KEY)
+    if rr:
+        return Path(rr)
+    return Path(ctx.target_workspace) if ctx.target_workspace else Path(".")
+
+
 class GitWorkspaceCapability:
-    """Git workspace management capability.
+    """Git workspace management capability — owns the repo/ substrate (D3).
 
     Handles:
-    - Clone target repo (setup)
-    - Commit + push (finalize)
+    - Establish the repo/ root (setup): resolve the workspace path and stash it in
+      ctx.resources['repo_root'] so downstream capabilities (file tools, corpus)
+      address repo/ through an explicit capability-provided path, not Path('.').
+      For a real git task this is the cloned target workspace; for the repoless
+      local path it is the process cwd (the scratch dir the backend prepared).
+    - Commit + push (finalize) — only for a real git target (skipped when
+      target_workspace is empty, i.e. the repoless experiment).
     - Hallucination gate (no changes = success=False for worker)
     """
     name = "git_workspace"
@@ -286,14 +307,12 @@ class GitWorkspaceCapability:
     MAX_RETRIES = 3
 
     def setup(self, ctx: JobContext) -> list[EventData]:
-        """Setup is handled by Trenni (workspace materialization).
-
-        This capability's setup is a no-op for now.
-        Future: could handle input artifact materialization.
-        """
-        return [EventData(type="git_workspace.ready", data={
-            "workspace": ctx.target_workspace
-        })]
+        """Establish the repo/ root explicitly (workspace materialization proper is
+        handled by Trenni for real git tasks; here we pin the resolved path)."""
+        repo_root = ctx.target_workspace or os.getcwd()
+        resolved = str(Path(repo_root).resolve())
+        ctx.resources[_REPO_ROOT_KEY] = resolved
+        return [EventData(type="git_workspace.ready", data={"workspace": resolved})]
 
     def finalize(self, ctx: JobContext) -> FinalizeResult:
         """Commit and push changes to target repo.
@@ -796,7 +815,7 @@ class SharedDirCapability:
             )
             return []
 
-        repo_root = Path(ctx.target_workspace) if ctx.target_workspace else Path(".")
+        repo_root = _repo_root(ctx)
         read_log: list[dict] = ctx.resources.get(_SHARED_DIR_READ_LOG_KEY, [])
 
         return [
@@ -907,7 +926,7 @@ class CorpusCapability:
 
     def setup(self, ctx: JobContext) -> list[EventData]:
         corpus_root = ctx.resources.get(_CORPUS_ROOT_KEY, "")
-        repo_root = Path(ctx.target_workspace) if ctx.target_workspace else Path(".")
+        repo_root = _repo_root(ctx)
         if not corpus_root:
             return [EventData(type="corpus.ready", data={"corpus_root": "", "doc_count": 0})]
 
