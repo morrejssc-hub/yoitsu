@@ -77,7 +77,15 @@ def planner_role(**params):
 
 
 def test_spawn_handler_accepts_budget_within_max_cost():
-    """Spawn is accepted if budget is within role's max_cost (ADR-0004 D1a)."""
+    """Phase 1: expand() ignores agent-supplied budget and computes child_share.
+
+    Even if the agent supplies budget=1.5, the system-computed child_share is used.
+    With parent budget=1.0, k=1, rho=0.25, sc=0.01 (defaults):
+      child_share = (1.0 * 0.75 - 0.01) / 1 = 0.74
+    The role_reader here uses a tmpdir without a bundle subdir, so get_definition
+    returns None and no floor/ceiling check fires. The plan succeeds.
+    """
+    import pytest
     from trenni.spawn_handler import SpawnHandler
     from trenni.state import SupervisorState, SpawnedJob
     from yoitsu_contracts.role_metadata import RoleMetadataReader
@@ -99,11 +107,11 @@ from palimpsest.runtime import role
 def implementer_role(**params):
     pass
 ''')
-        
+
         state = SupervisorState()
         role_reader = RoleMetadataReader(evo_path)
         handler = SpawnHandler(state, role_reader)
-        
+
         parent_job = SpawnedJob(
             job_id="parent-123",
             source_event_id="evt-1",
@@ -118,22 +126,25 @@ def implementer_role(**params):
         )
         state.jobs_by_id[parent_job.job_id] = parent_job
         state.spawn_defaults_by_job[parent_job.job_id] = parent_job
-        
-        # Spawn with budget=1.5 which is within max_cost=2.00
+
+        # Agent supplies budget=1.5, but Phase 1 ignores it and computes child_share.
         payload = SpawnRequestData(
             job_id="parent-123",
             tasks=[{
                 "goal": "Test task",
                 "role": "implementer",
-                "budget": 1.5,  # Within max_cost=2.00
+                "budget": 1.5,  # Agent-supplied; system ignores this
             }]
         )
-        
+
         from types import SimpleNamespace
         event = SimpleNamespace(id="test-event", data=payload.model_dump())
-        
+
         plan = handler.expand(event)
         assert len(plan.jobs) > 0
+        # System-computed child_share: (1.0 * 0.75 - 0.01) / 1 = 0.74 (not 1.5)
+        assert plan.jobs[0].budget == pytest.approx(0.74)
+        assert plan.jobs[0].budget != 1.5
 
 
 def test_spawned_job_no_execution_overrides():

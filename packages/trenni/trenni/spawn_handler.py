@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from yoitsu_contracts.events import EvalSpec, SpawnRequestData
 from yoitsu_contracts.role_metadata import RoleMetadataReader
 
+from .config import TrenniConfig
 from .state import SpawnDefaults, SpawnedJob, TaskRecord, SupervisorState
 
 
@@ -17,9 +18,24 @@ class SpawnPlan:
 
 
 class SpawnHandler:
-    def __init__(self, state: SupervisorState, role_reader: RoleMetadataReader | None = None) -> None:
+    """Fan-out expansion for spawn requests.
+
+    Allocation asymmetry note: when role_reader is None (LocalOrchestrator /
+    mock/local path), floor checks use floor=0.0 (no enforcement). Full
+    enforcement (floor=min_cost from RoleMetadata) requires a live role_reader,
+    which is wired only in the Supervisor (production) path. This asymmetry is
+    intentional — mock harness has no evo bundle to read role metadata from.
+    """
+
+    def __init__(
+        self,
+        state: SupervisorState,
+        role_reader: RoleMetadataReader | None = None,
+        config: TrenniConfig | None = None,
+    ) -> None:
         self.state = state
-        self._role_reader = role_reader  # ADR-0004 D1a: for max_cost validation
+        self._role_reader = role_reader  # ADR-0004 D1a: for max_cost / min_cost validation
+        self._config = config  # Phase 1: credit clamp parameters
 
     def expand(self, event) -> SpawnPlan:
         payload = SpawnRequestData.model_validate(event.data)
@@ -34,6 +50,65 @@ class SpawnHandler:
         child_defs: list[
             tuple[str, str, str, str, dict, str, str, str | None, str, EvalSpec | None, float]
         ] = []
+
+        # --- Phase 1 credit clamp: compute child_share from parent budget ---
+        # Read allocation parameters from config (with hardcoded fallbacks when
+        # config is absent, e.g. in tests that don't pass a config).
+        if self._config is not None:
+            rho = self._config.self_reserve_fraction
+            sc = self._config.spawn_cost
+        else:
+            rho = 0.25
+            sc = 0.01
+
+        parent_budget = parent_job.budget if parent_job is not None else 0.0
+        k = len(payload.tasks)
+
+        distributable = parent_budget * (1.0 - rho) - sc * k
+        child_share = distributable / k if k > 0 else 0.0
+
+        # Resolve floor from the child role's RoleMetadata.min_cost.
+        # We use the role of the first non-empty task as representative; all
+        # children in a single spawn call inherit the same role in §2.5.
+        # When role_reader is absent (mock/local path), floor=0.0 (no enforcement).
+        child_role_for_floor = ""
+        for child in payload.tasks:
+            r = child.role.strip()
+            if r:
+                child_role_for_floor = r
+                break
+        if not child_role_for_floor and parent_job is not None:
+            child_role_for_floor = parent_job.role or ""
+
+        floor = 0.0
+        floor_role_meta = None
+        if self._role_reader and child_role_for_floor:
+            floor_role_meta = self._role_reader.get_definition(child_role_for_floor)
+            if floor_role_meta is not None:
+                floor = floor_role_meta.min_cost
+
+        # FLOOR CHECK: insufficient delegation budget -> reject the whole spawn.
+        if child_share < floor:
+            raise ValueError(
+                f"insufficient delegation budget to spawn {k} sub-tasks "
+                f"(child_share=${child_share:.4f} < floor=${floor:.4f}); solve directly"
+            )
+
+        # CEILING CHECK: child_share must not exceed role's max_cost.
+        if self._role_reader and floor_role_meta is not None:
+            if child_share > floor_role_meta.max_cost:
+                raise ValueError(
+                    f"Spawn budget ${child_share:.2f} exceeds role '{child_role_for_floor}' "
+                    f"max_cost ${floor_role_meta.max_cost:.2f}. Decompose into smaller tasks."
+                )
+
+        # Phase 1: allocation conservation — sum(children) + rho*B <= B is
+        # guaranteed by construction:
+        #   sum = k * child_share = k * (B*(1-rho) - sc*k) / k = B*(1-rho) - sc*k
+        #   sum + rho*B = B - sc*k <= B  (since sc*k >= 0)
+        # Live-spend conservation (cross-subprocess spend feedback) is
+        # explicitly DEFERRED past Phase 1 — tracking real token spend per
+        # subprocess requires out-of-band accounting not yet implemented.
 
         for index, child in enumerate(payload.tasks):
             goal = child.goal.strip()
@@ -56,16 +131,9 @@ class SpawnHandler:
             repo = child.repo or self._inherit("repo", parent_job, parent_defaults, "")
             init_branch = child.init_branch or self._inherit("init_branch", parent_job, parent_defaults, "main")
             bundle_sha = child.sha or self._inherit("bundle_sha", parent_job, parent_defaults, None)
-            budget = child.budget
-
-            # Validate budget against role's max_cost
-            if budget and budget > 0 and self._role_reader:
-                role_meta = self._role_reader.get_definition(role)
-                if role_meta and budget > role_meta.max_cost:
-                    raise ValueError(
-                        f"Spawn budget ${budget:.2f} exceeds role '{role}' max_cost ${role_meta.max_cost:.2f}. "
-                        f"Decompose into smaller tasks."
-                    )
+            # expand() ignores any agent-supplied budget in child.budget and uses
+            # the system-computed child_share (same for all children in this spawn).
+            budget = child_share
 
             bundle = child.bundle or self._inherit("bundle", parent_job, parent_defaults, "default")
 
@@ -117,7 +185,7 @@ class SpawnHandler:
                     repo=repo,
                     init_branch=init_branch,
                     bundle_sha=bundle_sha,
-                    budget=budget or 0.0,
+                    budget=budget,
                     task_id=task_id,
                     parent_job_id=parent_job_id,
                     bundle=bundle,

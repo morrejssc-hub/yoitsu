@@ -97,7 +97,10 @@ class LocalOrchestrator:
         self._event_log = JsonlEventLog(event_log_path) if event_log_path else None
         self.state = SupervisorState()
         self.scheduler = Scheduler(self.state, max_workers=max_workers)
-        self.spawn_handler = SpawnHandler(self.state)
+        # Pass config so expand() reads self_reserve_fraction and spawn_cost from
+        # the live config. role_reader stays None: no evo bundle in the local path,
+        # so floor checks use floor=0.0 (no enforcement here — intentional).
+        self.spawn_handler = SpawnHandler(self.state, config=config)
 
         self._handles: dict[str, object] = {}      # job_id -> JobHandle
         self._leaf_task_ids: set[str] = set()       # child subtasks (1 job == 1 task)
@@ -319,6 +322,11 @@ class LocalOrchestrator:
             repo=parent_job.repo,
             init_branch=parent_job.init_branch,
             bundle_sha=parent_job.bundle_sha,
+            # Phase 1: the reentrant continuation inherits the parent's full
+            # budget (not rho*B) because it does NOT go through expand().
+            # In a future phase, if this continuation is routed through expand(),
+            # it would receive a child_share instead. The rho fraction reserved by
+            # expand() is an allocation-of-ceiling guarantee, not live-spend.
             budget=parent_job.budget,
             task_id=parent_job.task_id or parent_job_id,
             job_context=JobContextConfig(

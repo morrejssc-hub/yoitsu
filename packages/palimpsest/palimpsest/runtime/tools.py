@@ -141,13 +141,15 @@ def _normalize_spawn_task(task: dict[str, Any], *, workspace: str, bundle_sha: s
     Only canonical fields are accepted:
     - goal (required, min_length=1)
     - role (required, min_length=1)
-    - budget
     - repo
     - init_branch
     - bundle
     - params (role-internal flags only)
     - eval_spec
     - sha
+
+    budget is system-allocated (not agent-facing); if supplied by the agent it is
+    silently tolerated but overwritten by SpawnHandler.expand() at dispatch time.
 
     Legacy fields (prompt, task, repo_url, branch, params.repo, etc.) are rejected.
     repo defaults to the workspace's origin URL if not specified.
@@ -252,10 +254,6 @@ _SPAWN_SCHEMA: dict = {
                             "goal": {
                                 "type": "string",
                                 "description": "Concrete task description for the child.",
-                            },
-                            "budget": {
-                                "type": "number",
-                                "description": "Optional cost budget for the child.",
                             },
                             "params": {
                                 "type": "object",

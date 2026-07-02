@@ -188,7 +188,27 @@ class TrenniConfig:
         "tool_repetition": 5.0,  # Absolute count, not ratio
         "context_late_lookup": 3.0,
     })
-    
+
+    # Phase 1 credit clamp: spawn allocation parameters.
+    # self_reserve_fraction (rho): fraction of parent budget the parent keeps for
+    # its own reentrant aggregation scriptio (§2.8 second bullet). With rho=0.25
+    # and root budget=1.0, the parent retains $0.25 and $0.75 funds children.
+    # Conservation: sum(children) + rho*B = B - spawn_cost*k <= B always.
+    self_reserve_fraction: float = 0.25
+    # spawn_cost: per-child spawn overhead — each child is one subprocess = one
+    # round with a fixed cost (§11.7), so a k-child spawn deducts spawn_cost*k
+    # total from the distributable pool. $0.01 is non-zero (a real gate, not
+    # inert) but small enough that a shallow 3-child mock tree still produces
+    # child_share=0.24, well above the agent role min_cost=0.05 floor.
+    # WARNING: spawn_cost=0.0 removes the economic termination guarantee for
+    # recursive k=1 spawn chains — with sc=0 the share decays as B*(1-rho)^n but
+    # never crosses a floor of 0.0 (the mock/local path, where role_reader is
+    # absent). Production is still bounded because floor=role.min_cost>0 there;
+    # keep sc>0 to bound the mock path too. If you raise it (e.g. 0.10), the
+    # shallow mock tree still survives ((0.75-0.30)/3=0.15 > 0.05) but
+    # intermediate fan-outs are blocked earlier.
+    spawn_cost: float = 0.01
+
     # ADR-0017: Analyzer version env vars
     trenni_sha_env: str = "YOITSU_TRENNI_SHA"
     palimpsest_sha_env: str = "YOITSU_PALIMPSEST_SHA"

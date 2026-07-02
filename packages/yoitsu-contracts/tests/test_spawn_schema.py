@@ -90,6 +90,20 @@ def test_spawn_task_data_params_cannot_contain_role_or_bundle():
         )
 
 
+def test_spawn_schema_does_not_expose_budget_to_agent():
+    """Phase 1 credit clamp: budget is system-allocated and must not appear in the
+    agent-facing spawn schema. The agent cannot see or set the budget field."""
+    from palimpsest.runtime.tools import spawn
+
+    schema = spawn.__tool_schema__
+    task_item_props = (
+        schema["function"]["parameters"]["properties"]["tasks"]["items"]["properties"]
+    )
+    assert "budget" not in task_item_props, (
+        "budget must not be in the agent-facing spawn schema; it is system-allocated"
+    )
+
+
 def test_trigger_data_params_cannot_contain_role_or_bundle():
     """TriggerData also must not have role or bundle in params.
 
