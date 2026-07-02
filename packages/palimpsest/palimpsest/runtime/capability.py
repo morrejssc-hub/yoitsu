@@ -14,6 +14,10 @@ runtime calls get_capability_tools() which returns [] when tools() is absent.
 
 from __future__ import annotations
 
+import fcntl
+import hashlib
+import os
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol, runtime_checkable, Any, Callable
@@ -22,6 +26,142 @@ from loguru import logger
 
 from yoitsu_contracts import FinalizeResult, EventData, AnalyzerVersion, TargetSource
 from yoitsu_contracts.kv_backend import LocalFsKvBackend, VersionedLocalFsKvBackend
+
+
+# ---------------------------------------------------------------------------
+# Global-monotonic flush_seq counter (cross-process, per shared_root)
+# ---------------------------------------------------------------------------
+# Design:
+#   - Counter file: <shared_root>/.flush_seq  (integer text)
+#   - Lock file:    <shared_root>/.flush_seq.lock
+#   - Locking:      fcntl.flock(LOCK_EX) — cross-process safe (real subprocesses
+#                   on POSIX share the same on-disk inode; advisory locks work
+#                   across fork/exec).
+#   - Per-key increment: each flushed key gets its OWN monotonic seq number so
+#     every distinct write can be attributed unambiguously in the event log.
+#     E.g. flushing 3 keys when counter=5 yields seqs 6,7,8 and leaves counter=8.
+#   - Crash-safe:   the counter file is rewritten via temp-file + os.replace, so an
+#     external kill mid-finalize (OOM, orchestrator timeout) can never leave it
+#     truncated/empty (which would reset the counter to 0 and re-issue
+#     already-allocated seqs, breaking monotonicity permanently).
+
+_FLUSH_SEQ_FILENAME = ".flush_seq"
+_FLUSH_SEQ_LOCK_FILENAME = ".flush_seq.lock"
+_BLOB_DIR = ".blobs"
+_VALUE_INLINE_THRESHOLD = 4096  # bytes: values <= 4 KB are inlined in the event
+
+
+def _atomic_write_int(path: Path, value: int) -> None:
+    """Write an integer to *path* atomically via temp-file + os.replace.
+
+    os.replace is atomic on POSIX within the same filesystem, so a crash between
+    truncate and write is impossible — a concurrent or subsequent reader sees
+    either the old or the new complete value, never an empty file.
+    """
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".flush_seq.tmp")
+    try:
+        with os.fdopen(fd, "w") as handle:
+            handle.write(str(value))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+
+def _allocate_flush_seqs(shared_root: Path, count: int) -> list[int]:
+    """Atomically allocate *count* monotonic seq numbers from the shared counter.
+
+    Returns a list of *count* consecutive integers [start, start+1, ..., start+count-1]
+    where start is the first newly-allocated seq (counter before == start-1).
+
+    Uses fcntl.flock(LOCK_EX) on a lock file so two OS processes sharing the same
+    shared_root on disk cannot race.  Counter file is plain integer text.
+
+    When count==0, returns [] without touching the filesystem.
+    """
+    if count == 0:
+        return []
+
+    shared_root.mkdir(parents=True, exist_ok=True)
+    lock_path = shared_root / _FLUSH_SEQ_LOCK_FILENAME
+    seq_path = shared_root / _FLUSH_SEQ_FILENAME
+
+    lock_fd = open(lock_path, "w")  # noqa: WPS515 — intentional open kept alive
+    try:
+        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX)
+        # Read current value
+        if seq_path.exists():
+            current = int(seq_path.read_text().strip() or "0")
+        else:
+            current = 0
+        # Allocate
+        start = current + 1
+        new_current = current + count
+        _atomic_write_int(seq_path, new_current)
+        return list(range(start, new_current + 1))
+    finally:
+        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_UN)
+        lock_fd.close()
+
+
+def _read_snapshot_flush_seq(shared_root: Path | None) -> int:
+    """Read the current flush_seq from shared_root/.flush_seq, or 0 if absent.
+
+    This is used at setup() time to record the highest global flush_seq visible
+    when the snapshot is taken (snapshot_flush_seq in kv.ready event).
+    No lock needed — the counter is rewritten atomically via temp-file + os.replace
+    (see _atomic_write_int), so this lock-free read never sees a torn/empty file.
+    """
+    if shared_root is None:
+        return 0
+    seq_path = shared_root / _FLUSH_SEQ_FILENAME
+    if not seq_path.exists():
+        return 0
+    try:
+        return int(seq_path.read_text().strip() or "0")
+    except (ValueError, OSError):
+        return 0
+
+
+def _value_to_manifest_entry(
+    key: str,
+    value_bytes: bytes,
+    shared_root: Path | None,
+    flush_seq: int,
+) -> dict:
+    """Build a manifest entry for one flushed key.
+
+    Design (§ value payload, LOCKED thresholds):
+    - value <= 4096 bytes: inline as utf-8 text in `value` field (lossy-replace
+      for binary; if binary detection needed later, switch to base64 — for now
+      all KV values stored via kv_put are utf-8 strings, so this is safe).
+    - value > 4096 bytes: record `value_sha256` (hex) and write blob to
+      <shared_root>/.blobs/<sha256hex>; create dir as needed.
+
+    Always includes: key, flush_seq.
+    """
+    sha = hashlib.sha256(value_bytes).hexdigest()
+    entry: dict = {"key": key, "flush_seq": flush_seq}
+
+    if len(value_bytes) <= _VALUE_INLINE_THRESHOLD:
+        # Inline: decode as utf-8 (replace surrogates for safety)
+        entry["value"] = value_bytes.decode("utf-8", errors="replace")
+    else:
+        # Large: write blob sidecar, record sha256 only
+        entry["value_sha256"] = sha
+        if shared_root is not None:
+            blob_dir = shared_root / _BLOB_DIR
+            blob_dir.mkdir(parents=True, exist_ok=True)
+            blob_path = blob_dir / sha
+            if not blob_path.exists():
+                blob_path.write_bytes(value_bytes)
+
+    return entry
 
 
 @runtime_checkable
@@ -439,7 +579,6 @@ def _make_kv_list(backend: LocalFsKvBackend, read_log: list[dict]) -> Callable:
 # Keys used to stash KvBackend handles in ctx.resources
 _KV_RESOURCE_KEY = "kv_backend"          # local cache (agent tools touch only this)
 _KV_SHARED_ROOT_KEY = "kv_shared_root"   # versioned shared root (finalize flushes to this)
-_KV_FLUSH_SEQ_KEY = "kv_flush_seq"       # monotonic flush counter (per shared root)
 _KV_READ_LOG_KEY = "kv_read_log"         # list[dict] of get/list calls (read manifest)
 
 
@@ -485,6 +624,10 @@ class KvCapability:
         shared_root = VersionedLocalFsKvBackend(shared_root_path)
         local_cache = LocalFsKvBackend(local_cache_path)
 
+        # Fix 3: read the highest global flush_seq visible at snapshot time
+        # so cross-writer hit attribution can be reconstructed from the event log.
+        snapshot_flush_seq = _read_snapshot_flush_seq(shared_root_path)
+
         # Snapshot: copy all keys from shared root into local cache (one-time)
         snapshot_count = 0
         for key in shared_root.list_keys():
@@ -500,12 +643,14 @@ class KvCapability:
 
         logger.info(
             f"KvCapability: shared_root={shared_root_path}, "
-            f"local_cache={local_cache_path}, snapshot_keys={snapshot_count}"
+            f"local_cache={local_cache_path}, snapshot_keys={snapshot_count}, "
+            f"snapshot_flush_seq={snapshot_flush_seq}"
         )
         return [EventData(type="kv.ready", data={
             "shared_root": str(shared_root_path),
             "local_cache": str(local_cache_path),
             "snapshot_keys": snapshot_count,
+            "snapshot_flush_seq": snapshot_flush_seq,  # Fix 3
         })]
 
     def tools(self, ctx: JobContext) -> list[Callable]:
@@ -534,6 +679,17 @@ class KvCapability:
         - Returns kv.flushed event in FinalizeResult.events; the runner loop
           (runner.py) emits it via gateway.emit_data — no direct emit here.
         - Uses VersionedLocalFsKvBackend.set_flush_context() to stamp version records.
+
+        Fix 1 (global-monotonic flush_seq):
+        - Per-key allocation from a shared-disk atomic counter under shared_root.
+        - Each flushed key gets its own unique seq number (per-key increment).
+        - fcntl.flock ensures cross-process safety.
+        - Fallback: when no shared_root, seqs start from 1 (single-job isolation).
+
+        Fix 2 (value in manifest):
+        - Values <= 4096 bytes: inlined as utf-8 text in `value` field.
+        - Values > 4096 bytes: sha256 hex in `value_sha256`, blob in
+          <shared_root>/.blobs/<sha256hex>.
         """
         local_cache: LocalFsKvBackend | None = ctx.resources.get(_KV_RESOURCE_KEY)
         shared_root: VersionedLocalFsKvBackend | None = ctx.resources.get(_KV_SHARED_ROOT_KEY)
@@ -543,22 +699,42 @@ class KvCapability:
             logger.warning("KvCapability.finalize(): no backends in ctx.resources, skipping flush")
             return FinalizeResult(events=[], success=True)
 
-        # Determine monotonic flush sequence number
-        flush_seq: int = ctx.resources.get(_KV_FLUSH_SEQ_KEY, 0) + 1
-        ctx.resources[_KV_FLUSH_SEQ_KEY] = flush_seq
+        # Collect keys to flush first (before locking) to determine count
+        keys_to_flush = local_cache.list_keys()
+        key_values: list[tuple[str, bytes]] = []
+        for key in keys_to_flush:
+            value = local_cache.get(key)
+            if value is not None:
+                key_values.append((key, value))
 
-        # Stamp the shared root backend with current flush context
-        shared_root.set_flush_context(flush_seq=flush_seq, writer_id=ctx.job_id)
+        # Fix 1: Allocate per-key monotonic seq numbers from shared disk counter.
+        # Each key gets its own unique seq so every distinct write is attributable.
+        shared_root_path: Path = shared_root._root
+        if key_values:
+            seqs = _allocate_flush_seqs(shared_root_path, len(key_values))
+        else:
+            # No keys to flush: allocate one seq for the event itself (marks the
+            # finalize boundary) so the event log has a monotonic position even for
+            # zero-write flushes.
+            seqs = _allocate_flush_seqs(shared_root_path, 1)
+
+        # The "primary" flush_seq for the event header is the first allocated seq.
+        event_flush_seq = seqs[0]
+
+        # Stamp the shared root backend with current flush context (uses first seq
+        # for version sidecar; each key will update it below).
+        shared_root.set_flush_context(flush_seq=event_flush_seq, writer_id=ctx.job_id)
 
         # Merge-flush: iterate local cache keys, write each to shared root
         # IOError propagates to caller (runner sets all_success=False on exception)
         write_manifest: list[dict] = []
-        keys_to_flush = local_cache.list_keys()
-        for key in keys_to_flush:
-            value = local_cache.get(key)
-            if value is not None:
-                shared_root.put(key, value)  # may raise IOError — intentional
-                write_manifest.append({"key": key, "flush_seq": flush_seq})
+        for (key, value_bytes), seq in zip(key_values, seqs):
+            # Update flush context to this key's unique seq before writing
+            shared_root.set_flush_context(flush_seq=seq, writer_id=ctx.job_id)
+            shared_root.put(key, value_bytes)  # may raise IOError — intentional
+            # Fix 2: include value or value_sha256 in manifest entry
+            entry = _value_to_manifest_entry(key, value_bytes, shared_root_path, seq)
+            write_manifest.append(entry)
 
         # Collect the read manifest (get hit/miss records + list call records)
         read_manifest: list[dict] = ctx.resources.get(_KV_READ_LOG_KEY, [])
@@ -569,7 +745,7 @@ class KvCapability:
             type="kv.flushed",
             data={
                 "job_id": ctx.job_id,
-                "flush_seq": flush_seq,
+                "flush_seq": event_flush_seq,
                 "write_manifest": write_manifest,
                 "keys_flushed": len(write_manifest),
                 "read_manifest": read_manifest,
@@ -578,7 +754,7 @@ class KvCapability:
 
         logger.info(
             f"KvCapability: flushed {len(write_manifest)} keys to shared root "
-            f"(flush_seq={flush_seq}, job_id={ctx.job_id})"
+            f"(flush_seq={event_flush_seq}, job_id={ctx.job_id})"
         )
         return FinalizeResult(events=[flush_event], success=True)
 

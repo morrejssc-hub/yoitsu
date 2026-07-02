@@ -3,6 +3,7 @@
 - GOAL C: KvCapability setup/tools/finalize + kv_get/kv_put execution
 - Backward-compat: capabilities without tools() contribute nothing
 - §11.1: YOITSU_KV_ROOT env var routes to KvCapability.setup() via runner
+- Phase 2a: global-monotonic flush_seq, value in manifest, snapshot_flush_seq
 
 These tests exercise the real code paths rather than mocking the gateways,
 so they provide meaningful coverage of the new wiring.
@@ -10,6 +11,7 @@ so they provide meaningful coverage of the new wiring.
 
 from __future__ import annotations
 
+import multiprocessing
 import os
 from contextlib import ExitStack
 from pathlib import Path
@@ -1058,3 +1060,284 @@ class TestCapabilityToolSchemaFallback:
         )
         assert result.success is True
         assert result.output == "schema_tool_ran"
+
+
+# ---------------------------------------------------------------------------
+# Phase 2a Fix 1: global-monotonic flush_seq
+# ---------------------------------------------------------------------------
+
+def _finalize_in_subprocess(shared_root_str: str, job_id: str, key: str, value: str, result_queue):
+    """Worker function: setup + put + finalize one KvCapability in a subprocess."""
+    from palimpsest.runtime.capability import KvCapability
+    from palimpsest.runtime.capability import JobContext
+
+    cap = KvCapability()
+    ctx = JobContext(
+        job_id=job_id,
+        task_id="t",
+        bundle="b",
+        role="r",
+        goal="g",
+        resources={"kv_root": shared_root_str},
+    )
+    cap.setup(ctx)
+    tools = {f.__name__: f for f in cap.tools(ctx)}
+    tools["kv_put"](key=key, value=value)
+    result = cap.finalize(ctx)
+    # Extract the flush_seq from the manifest entry
+    seqs = [e["flush_seq"] for e in result.events[0].data["write_manifest"]]
+    result_queue.put(seqs)
+
+
+class TestGlobalMonotonicFlushSeq:
+    """Fix 1: Two concurrent finalize calls on the same shared_root must produce
+    DISTINCT flush_seq values (no two keys share the same seq), both intra- and
+    inter-process.
+    """
+
+    def test_sequential_finalizes_same_root_distinct_seqs(self, tmp_path):
+        """Sequential finalize() calls on same shared_root produce distinct seqs."""
+        shared_root = str(tmp_path / "shared")
+
+        # Job A
+        cap_a = KvCapability()
+        ctx_a = JobContext(
+            job_id="job-a", task_id="t", bundle="b", role="r", goal="g",
+            resources={"kv_root": shared_root},
+        )
+        cap_a.setup(ctx_a)
+        tools_a = {f.__name__: f for f in cap_a.tools(ctx_a)}
+        tools_a["kv_put"](key="k1", value="v1")
+        result_a = cap_a.finalize(ctx_a)
+        seq_a = result_a.events[0].data["write_manifest"][0]["flush_seq"]
+
+        # Job B — same shared_root
+        cap_b = KvCapability()
+        ctx_b = JobContext(
+            job_id="job-b", task_id="t", bundle="b", role="r", goal="g",
+            resources={"kv_root": shared_root},
+        )
+        cap_b.setup(ctx_b)
+        tools_b = {f.__name__: f for f in cap_b.tools(ctx_b)}
+        tools_b["kv_put"](key="k2", value="v2")
+        result_b = cap_b.finalize(ctx_b)
+        seq_b = result_b.events[0].data["write_manifest"][0]["flush_seq"]
+
+        assert seq_a != seq_b, (
+            f"M1 bug: both jobs got flush_seq={seq_a}; must be distinct global seqs"
+        )
+        assert seq_a >= 1
+        assert seq_b >= 1
+
+    def test_multiple_keys_same_finalize_each_get_unique_seq(self, tmp_path):
+        """A single finalize() flushing N keys allocates N distinct seq numbers."""
+        shared_root = str(tmp_path / "shared")
+        cap = KvCapability()
+        ctx = JobContext(
+            job_id="job-x", task_id="t", bundle="b", role="r", goal="g",
+            resources={"kv_root": shared_root},
+        )
+        cap.setup(ctx)
+        tools = {f.__name__: f for f in cap.tools(ctx)}
+        tools["kv_put"](key="a", value="va")
+        tools["kv_put"](key="b", value="vb")
+        tools["kv_put"](key="c", value="vc")
+        result = cap.finalize(ctx)
+        seqs = [e["flush_seq"] for e in result.events[0].data["write_manifest"]]
+        assert len(seqs) == 3
+        assert len(set(seqs)) == 3, f"All seqs must be distinct: {seqs}"
+        # Must be consecutive (per-key allocation)
+        assert sorted(seqs) == list(range(min(seqs), min(seqs) + 3))
+
+    def test_cross_process_distinct_flush_seqs(self, tmp_path):
+        """Two real OS processes finalizing to the same shared_root must produce
+        distinct flush_seq values — proves cross-process atomicity (Fix 1 M1 bug).
+        """
+        shared_root = str(tmp_path / "shared")
+        q: multiprocessing.Queue = multiprocessing.Queue()
+
+        # Launch two subprocesses that each flush one key
+        p1 = multiprocessing.Process(
+            target=_finalize_in_subprocess,
+            args=(shared_root, "proc-1", "k1", "v1", q),
+        )
+        p2 = multiprocessing.Process(
+            target=_finalize_in_subprocess,
+            args=(shared_root, "proc-2", "k2", "v2", q),
+        )
+        p1.start()
+        p2.start()
+        p1.join(timeout=30)
+        p2.join(timeout=30)
+
+        assert p1.exitcode == 0, f"proc-1 exited with {p1.exitcode}"
+        assert p2.exitcode == 0, f"proc-2 exited with {p2.exitcode}"
+
+        seqs_1 = q.get_nowait()
+        seqs_2 = q.get_nowait()
+        all_seqs = seqs_1 + seqs_2
+
+        assert len(all_seqs) == 2, f"Expected 2 seqs total: {all_seqs}"
+        assert len(set(all_seqs)) == 2, (
+            f"M1 bug reproduced: cross-process flush_seq collision: {all_seqs}"
+        )
+
+    def test_counter_written_atomically_no_temp_residue(self, tmp_path):
+        """Fix 1 crash-safety: the counter is rewritten via temp-file + os.replace,
+        so allocation must leave a complete, correct counter file and NO leftover
+        .flush_seq.tmp files (a truncated/empty counter would reset seqs to 0 and
+        re-issue already-allocated numbers under an external mid-finalize kill).
+        """
+        from palimpsest.runtime.capability import (
+            _allocate_flush_seqs,
+            _read_snapshot_flush_seq,
+        )
+
+        shared = tmp_path / "shared"
+        assert _allocate_flush_seqs(shared, 3) == [1, 2, 3]
+        assert _allocate_flush_seqs(shared, 2) == [4, 5]
+
+        # Counter file holds the exact high-water mark, fully written (not empty).
+        assert (shared / ".flush_seq").read_text() == "5"
+        assert _read_snapshot_flush_seq(shared) == 5
+
+        # No temp residue from the atomic replace pattern.
+        leftovers = [p.name for p in shared.iterdir() if p.name.startswith(".flush_seq.tmp")]
+        assert leftovers == [], f"atomic-write temp file leaked: {leftovers}"
+
+
+# ---------------------------------------------------------------------------
+# Phase 2a Fix 2: value in kv.flushed write manifest
+# ---------------------------------------------------------------------------
+
+class TestKvFlushedManifestValue:
+    """Fix 2: kv.flushed write_manifest must carry the value (inline or sha256+blob)."""
+
+    def _setup_and_flush(self, tmp_path, key, value_str):
+        """Helper: setup cap, put key=value, finalize, return manifest entry."""
+        cap = KvCapability()
+        ctx = JobContext(
+            job_id="j", task_id="t", bundle="b", role="r", goal="g",
+            resources={"kv_root": str(tmp_path / "shared")},
+        )
+        cap.setup(ctx)
+        tools = {f.__name__: f for f in cap.tools(ctx)}
+        tools["kv_put"](key=key, value=value_str)
+        result = cap.finalize(ctx)
+        manifest = result.events[0].data["write_manifest"]
+        assert len(manifest) == 1
+        return manifest[0], tmp_path / "shared"
+
+    def test_small_value_inlined_in_manifest(self, tmp_path):
+        """Values <= 4096 bytes must appear inline as `value` in the manifest entry."""
+        entry, _ = self._setup_and_flush(tmp_path, "k", "hello world")
+        assert "value" in entry, f"Expected inline 'value' field, got: {entry}"
+        assert entry["value"] == "hello world"
+        assert "value_sha256" not in entry
+
+    def test_large_value_sha256_and_blob(self, tmp_path):
+        """Values > 4096 bytes must appear as value_sha256 + blob in .blobs/."""
+        import hashlib
+        big_value = "x" * 5000
+        entry, shared_root = self._setup_and_flush(tmp_path, "big", big_value)
+
+        assert "value_sha256" in entry, f"Expected value_sha256 field for large value: {entry}"
+        assert "value" not in entry, "Large value must NOT be inlined"
+
+        sha = entry["value_sha256"]
+        blob_path = shared_root / ".blobs" / sha
+        assert blob_path.exists(), f"Blob must be written to {blob_path}"
+        assert blob_path.read_bytes() == big_value.encode("utf-8")
+
+        # Verify sha256 matches
+        expected_sha = hashlib.sha256(big_value.encode("utf-8")).hexdigest()
+        assert sha == expected_sha
+
+    def test_manifest_entry_always_has_key_and_flush_seq(self, tmp_path):
+        """Manifest entries must always carry key and flush_seq regardless of value size."""
+        entry, _ = self._setup_and_flush(tmp_path, "mykey", "myvalue")
+        assert "key" in entry
+        assert entry["key"] == "mykey"
+        assert "flush_seq" in entry
+        assert isinstance(entry["flush_seq"], int)
+        assert entry["flush_seq"] >= 1
+
+    def test_exactly_4096_bytes_is_inlined(self, tmp_path):
+        """Value of exactly 4096 bytes is at the threshold and must be inlined."""
+        boundary_value = "a" * 4096
+        entry, _ = self._setup_and_flush(tmp_path, "boundary", boundary_value)
+        assert "value" in entry
+        assert "value_sha256" not in entry
+
+    def test_4097_bytes_goes_to_blob(self, tmp_path):
+        """Value of 4097 bytes (one over threshold) must use blob path."""
+        over_value = "b" * 4097
+        entry, _ = self._setup_and_flush(tmp_path, "over", over_value)
+        assert "value_sha256" in entry
+        assert "value" not in entry
+
+
+# ---------------------------------------------------------------------------
+# Phase 2a Fix 3: snapshot_flush_seq in kv.ready event
+# ---------------------------------------------------------------------------
+
+class TestSnapshotFlushSeq:
+    """Fix 3: kv.ready event must carry snapshot_flush_seq = highest flush_seq
+    visible at setup() time (0 when shared_root is empty/absent).
+    """
+
+    def test_snapshot_flush_seq_zero_when_no_prior_flushes(self, tmp_path):
+        """When shared_root has no counter file, snapshot_flush_seq must be 0."""
+        cap = KvCapability()
+        ctx = JobContext(
+            job_id="j", task_id="t", bundle="b", role="r", goal="g",
+            resources={"kv_root": str(tmp_path / "fresh")},
+        )
+        events = cap.setup(ctx)
+        assert events[0].type == "kv.ready"
+        assert "snapshot_flush_seq" in events[0].data
+        assert events[0].data["snapshot_flush_seq"] == 0
+
+    def test_snapshot_flush_seq_reflects_prior_flush(self, tmp_path):
+        """After a prior job flushes, the next setup() must see the updated seq."""
+        shared_root = str(tmp_path / "shared")
+
+        # Job A flushes two keys → counter = 2 (per-key allocation)
+        cap_a = KvCapability()
+        ctx_a = JobContext(
+            job_id="job-a", task_id="t", bundle="b", role="r", goal="g",
+            resources={"kv_root": shared_root},
+        )
+        cap_a.setup(ctx_a)
+        tools_a = {f.__name__: f for f in cap_a.tools(ctx_a)}
+        tools_a["kv_put"](key="k1", value="v1")
+        tools_a["kv_put"](key="k2", value="v2")
+        cap_a.finalize(ctx_a)
+
+        # Job B: setup after A's flush → snapshot_flush_seq must reflect A's writes
+        cap_b = KvCapability()
+        ctx_b = JobContext(
+            job_id="job-b", task_id="t", bundle="b", role="r", goal="g",
+            resources={"kv_root": shared_root},
+        )
+        events_b = cap_b.setup(ctx_b)
+        assert events_b[0].type == "kv.ready"
+        snap_seq = events_b[0].data["snapshot_flush_seq"]
+        # A flushed 2 keys (seqs 1 and 2) plus the event seq (3 for zero-write
+        # event boundary, but since A flushed 2 keys, counter=2 after A's finalize)
+        # Actually: A puts 2 keys → allocates seqs [1,2] → counter=2 after finalize
+        assert snap_seq >= 2, (
+            f"snapshot_flush_seq must be >= 2 (A flushed 2 keys), got {snap_seq}"
+        )
+
+    def test_snapshot_flush_seq_in_ready_event_data(self, tmp_path):
+        """kv.ready event data dict must contain snapshot_flush_seq key."""
+        cap = KvCapability()
+        ctx = JobContext(
+            job_id="j", task_id="t", bundle="b", role="r", goal="g",
+            resources={"kv_root": str(tmp_path / "kv")},
+        )
+        events = cap.setup(ctx)
+        ready_data = events[0].data
+        assert "snapshot_flush_seq" in ready_data
+        assert isinstance(ready_data["snapshot_flush_seq"], int)
