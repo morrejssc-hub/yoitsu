@@ -1,9 +1,17 @@
 # Yoitsu — 设计文档
 
 > 研究底座:观察 LLM agent 在**自主委派**下**涌现的协作结构**。
-> 本目录是设计正典;实时进度/决策见 auto-memory(`~/.claude/projects/-root-yoitsu-lab/memory/`)。
->
-> **[迁移状态]** palimpsest 单元已迁移可运行;trenni(编排器)、credit 守恒、weighted-reference-count 终止、可重入父、共享 spawn-tree KV root、v1 任务 harness **均尚未实现**。本目录各文档是 Gen-2 **目标设计**,不是当前代码的描述。
+> 本目录是设计正典(Gen-2 **目标设计**,非 as-built);实时进度/决策见 auto-memory(`~/.claude/projects/-root-yoitsu/memory/`)。
+
+## 迁移状态(唯一状态源;其余文档不再各挂横幅)
+
+更新于 2026-07-02:
+
+- **已迁移可运行**:palimpsest 单元(单一 capability 流水线:git_workspace / cleanup / kv)、瘦 trenni(8 模块,含 join rehydration)、harness + experiment-evo(mock 一轮端到端)。
+- **已落地的 A2 碎片**:key-addressed KV 后端 + KvCapability(`kv_get`/`kv_put`);`SpawnedJob.kv_root` 字段。
+- **尚未实现**:kv_root 注入链(spawn 时生成/继承 root → env → `ctx.resources`,v1 §11.1)、KV buffer-and-flush(当前 write-through、finalize no-op,v1 §11.2)、`kv_list` 工具、KV 版本化后端与 flush 事件读写清单(v1 §11.2/§11.3)、context fn 边界纪律(sandbox + 树内隔离域,架构 §2.7)、credit=amount 与终局回合(架构 §2.8)、可重入父的目标形态(palimpsest 判回齐、join job 类型删除,v1 §11.4;现状是 trenni 侧静态 join rehydration)、v1 任务 harness(生成器 + scorer,v1 §4.4)。
+- **已废弃**:weighted-reference-count 终止(2026-07-01,改为中心持句柄 + 日志恢复);独立 blob CAS(ADR-0015:code-like 归 git,共享中间结果归 KV,大块以 URI 引用入事件)。
+- 提交信息中出现"符合新 palimpsest 定义"或"全绿"等字样,**不等于**相应架构已实现或对齐。
 
 ## 目的
 
@@ -13,7 +21,7 @@
 
 ## 这一版的目标任务(v1)
 
-给**最小机制**(单一通用 role + spawn + 可重入父 + 内容寻址软图 + 紧 credit)+ 一个**超线性单节点成本**的任务,赌 agent 在共享存储上自长出 **memoization**(算前查、算后贴)以及让互不相识的兄弟节点**互相找到结果的寻址约定**。**寻址约定 = 主因变量。**
+给**最小机制**(单一通用 role + spawn + 可重入父 + 共享 KV 软图 + 紧 credit)+ 一个**超线性单节点成本**的任务,赌 agent 在共享 KV 上自长出 **memoization**(算前查、算后贴)以及让互不相识的兄弟节点**互相找到结果的寻址约定**。**寻址约定 = 主因变量。**
 
 - **主任务**:植入式"调查 / 取证"合成(~200 doc,答案=植入事实链,GT 可机判;超线性来自上下文退化,叶子是 LLM 最强项)。
 - **control**(冻 evo)**vs treatment**(开 evo meta 层)= schema 熵是否收敛。
@@ -22,6 +30,6 @@
 
 ## 阅读顺序
 
-1. **`palimpsest-architecture.md`** — 概念层:名词(palimpsest/scriptio)、credit、spawn/done、存储三分、组合 workspace、§2.5 单一通用 role。
-2. **`experiment-v1-emergent-memoization.md`** — v1 实验:目标任务、给什么(apparatus)、超线性经济学、硬图/软图、bilevel=一个 role 两个层、预测涌现、度量、informative null。
+1. **`palimpsest-architecture.md`** — 概念层:名词(palimpsest/scriptio/trenni)、credit、spawn/done、存储分层(eventstore 衬底 + git/KV 两个 capability)、组合 workspace、§2.5 单一通用 role。
+2. **`experiment-v1-emergent-memoization.md`** — v1 实验:目标任务、给什么(apparatus)、超线性经济学、硬图/软图、bilevel=一个 role 两个层、预测涌现、度量、informative null、§11 衬底决策。
 3. **`dag-convergence-experiment-design.md`** — ⚠️ 已被 v1 取代,留作历史(部分基建坑记录仍有参考)。
