@@ -274,18 +274,17 @@ def test_endgame_round_no_tool_calls_executed():
     assert tools.calls == []
 
 
-def test_endgame_spawn_blocked_defence_in_depth():
-    """Defence-in-depth: if somehow the interaction loop is in endgame state and
-    the LLM attempts spawn, the tool is rejected with an error response.
-
-    This tests the _ENDGAME_BLOCKED_TOOLS guard inside the tool-call dispatch
-    (not the endgame call itself, which passes tools_schema=[]).
-    We simulate this by giving the loop a normal-turn LLM that calls spawn, then
-    putting it in endgame on the second iteration.
+def test_spawn_is_scriptio_terminal():
+    """§11.3/§11.4: spawn is a scriptio-TERMINAL action. A turn that issues spawn
+    ends the scriptio immediately as status=complete ("spawned sub-tasks"), and the
+    orchestrator launches the reentrant continuation once children finish. Because
+    the scriptio ends at the spawn, endgame (a budget concern) does not fire within
+    a scriptio that has already forked — it would apply to the next (reentrant) one.
     """
 
     class _SpawnThenEndgameLLM:
-        """First call returns spawn tool call; second budget_exhausted returns 'endgame'."""
+        """First call returns spawn tool call; second budget_exhausted returns 'endgame'
+        (never reached, since spawn ends the scriptio on turn 1)."""
 
         def __init__(self):
             self.call_count = 0
@@ -328,12 +327,14 @@ def test_endgame_spawn_blocked_defence_in_depth():
     context = {"system": "test agent", "task": "do something"}
     result = run_interaction_loop("job-1", context, "/tmp", llm, tools)
 
-    # The spawn on turn-1 was executed normally (endgame not yet active)
+    # The spawn on turn-1 was executed
     assert ("spawn", {}) in tools.calls
 
-    # The loop then entered endgame and produced a summary
-    assert result["budget_dim"] == "endgame"
-    assert result["summary"] == "Summary: worked on X."
+    # §11.3/§11.4: spawn ends the scriptio immediately as a normal completion;
+    # endgame never fires this turn (the scriptio already forked and exited).
+    assert result["status"] == "complete"
+    assert result["summary"].startswith("Spawned sub-tasks")
+    assert "budget_dim" not in result
 
 
 def test_endgame_kv_put_blocked_kv_get_allowed():

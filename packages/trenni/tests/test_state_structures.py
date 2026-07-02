@@ -254,17 +254,15 @@ def test_spawn_defaults_role_params_only_for_internal_flags():
     assert defaults.role_params == {"mode": "fast"}
 
 
-def test_spawn_requires_explicit_role():
-    """Spawn without role is rejected at validation (canonical contract)."""
+def test_spawn_role_optional_inherited():
+    """§2.5 single role: a spawn task without a role validates; role defaults to ""
+    and the SpawnHandler fills it from the spawning parent's role at expand time."""
     from yoitsu_contracts.events import SpawnRequestData
-    import pydantic
 
-    # Spawn without role should fail validation
-    with pytest.raises(pydantic.ValidationError, match="role"):
-        SpawnRequestData(
-            job_id="parent-123",
-            tasks=[{
-                "goal": "Test task without role",
-                # No role specified - should fail
-            }]
-        )
+    req = SpawnRequestData(
+        job_id="parent-123",
+        tasks=[{
+            "goal": "Test task without role",  # no role -> inherited at runtime
+        }],
+    )
+    assert req.tasks[0].role == ""

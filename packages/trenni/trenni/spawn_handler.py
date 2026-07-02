@@ -45,7 +45,9 @@ class SpawnHandler:
             token = self._id_hash(f"{parent_task_id}:{event.id}:{index}")
             task_id = f"{parent_task_id}/{token}"
             job_id = f"{parent_job_id}-c{token}"
-            role = child.role.strip()
+            # §2.5 single role: an empty child role inherits the spawning parent's
+            # role (the agent no longer chooses roles — there is one).
+            role = child.role.strip() or self._inherit("role", parent_job, parent_defaults, "")
 
             # role_params contains only role-internal flags
             role_params = dict(child.params)

@@ -37,13 +37,14 @@ def agent_role(**params) -> JobSpec:
     # child outcomes without branching on a mode param.
     return JobSpec(
         context_fn=_agent_context(),
+        # Repoless task: the corpus lives in the task_description, not on a
+        # filesystem.  No read_file/list_files — those are SE-repo tools with no
+        # referent here, and a real reasoning model burns iterations poking them.
         tools=[
             "spawn",
             "kv_get",
             "kv_put",
             "kv_list",
             "write_file",
-            "read_file",
-            "list_files",
         ],
     )

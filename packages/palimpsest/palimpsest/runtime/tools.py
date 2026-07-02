@@ -167,11 +167,11 @@ def _normalize_spawn_task(task: dict[str, Any], *, workspace: str, bundle_sha: s
     # Validate required fields
     if goal is None or (isinstance(goal, str) and not goal.strip()):
         raise ValueError("Each spawn task requires a non-empty goal")
-    if role is None or (isinstance(role, str) and not role.strip()):
-        raise ValueError("Each spawn task requires a non-empty role")
 
     goal = str(goal).strip()
-    role = str(role).strip()
+    # role is optional and inherited from the spawning agent at runtime (§2.5
+    # single role): the SpawnHandler fills an empty role from the parent's role.
+    role = str(role or "").strip()
 
     budget = task.get("budget")
     repo = task.get("repo")
@@ -239,79 +239,30 @@ _SPAWN_SCHEMA: dict = {
     "type": "function",
     "function": {
         "name": "spawn",
-        "description": "Request the Supervisor to spawn child tasks. Each child runs in an isolated git clone; the runtime auto-commits and pushes on success.",
+        "description": "Spawn child sub-tasks. Each child is a fresh instance of the same agent, given the goal you specify. Children run concurrently; after they finish you are restarted with their outcomes injected.",
         "parameters": {
             "type": "object",
             "properties": {
                 "tasks": {
                     "type": "array",
-                    "description": "List of child tasks to spawn.",
+                    "description": "List of child sub-tasks to spawn.",
                     "items": {
                         "type": "object",
                         "properties": {
                             "goal": {
                                 "type": "string",
-                                "description": "Concrete task description for the child agent.",
-                            },
-                            "role": {
-                                "type": "string",
-                                "description": "Team role to assign (e.g. 'implementer', 'reviewer').",
+                                "description": "Concrete task description for the child.",
                             },
                             "budget": {
                                 "type": "number",
-                                "description": "Cost budget for the child job.",
-                            },
-                            "repo": {
-                                "type": "string",
-                                "description": "Git repository URL for the child workspace.",
-                            },
-                            "init_branch": {
-                                "type": "string",
-                                "description": "Branch to clone from.",
-                            },
-                            "bundle": {
-                                "type": "string",
-                                "description": "Bundle for artifact loading. Omit to inherit from parent.",
-                            },
-                            "sha": {
-                                "type": "string",
-                                "description": "Git SHA to pin evo version.",
+                                "description": "Optional cost budget for the child.",
                             },
                             "params": {
                                 "type": "object",
-                                "description": "Role-internal behavior flags (e.g., mode=join). Must not contain task semantics.",
-                            },
-                            "eval_spec": {
-                                "type": "object",
-                                "description": "Evaluation specification for the child task.",
-                                "properties": {
-                                    "deliverables": {
-                                        "type": "array",
-                                        "items": {"type": "string"},
-                                        "description": "Tangible outputs expected from the task.",
-                                    },
-                                    "criteria": {
-                                        "type": "array",
-                                        "items": {"type": "string"},
-                                        "description": "How the task should be verified.",
-                                    },
-                                },
-                            },
-                            "input_artifacts": {
-                                "type": "array",
-                                "description": "Artifacts to materialize in child workspace (ADR-0013).",
-                                "items": {
-                                    "type": "object",
-                                    "properties": {
-                                        "ref": {"type": "object"},
-                                        "relation": {"type": "string"},
-                                        "path": {"type": "string"},
-                                        "metadata": {"type": "object"},
-                                    },
-                                },
+                                "description": "Optional role-internal flags. Must not contain task semantics (goal/budget/etc.).",
                             },
                         },
-                        "required": ["goal", "role"],
+                        "required": ["goal"],
                     },
                 },
             },

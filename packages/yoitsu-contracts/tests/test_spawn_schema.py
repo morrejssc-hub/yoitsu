@@ -39,13 +39,13 @@ def test_spawn_task_data_goal_required():
         SpawnTaskData(goal="", role="worker")
 
 
-def test_spawn_task_data_role_required():
-    """role is required and cannot be empty."""
-    with pytest.raises(Exception):  # ValidationError
-        SpawnTaskData(goal="Do something")
-
-    with pytest.raises(Exception):  # ValidationError
-        SpawnTaskData(goal="Do something", role="")
+def test_spawn_task_data_role_optional_and_inherited():
+    """§2.5 single role: role is optional and defaults to "" (inherited from the
+    spawning agent at runtime by the SpawnHandler)."""
+    assert SpawnTaskData(goal="Do something").role == ""
+    assert SpawnTaskData(goal="Do something", role="").role == ""
+    # An explicit role is still honoured when provided.
+    assert SpawnTaskData(goal="Do something", role="agent").role == "agent"
 
 
 def test_spawn_task_data_rejects_legacy_fields():

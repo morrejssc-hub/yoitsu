@@ -267,7 +267,7 @@ class SpawnTaskData(BaseModel):
     model_config = {"extra": "forbid"}  # Reject unknown fields
 
     goal: str = Field(..., min_length=1)  # Required: must be non-empty
-    role: str = Field(..., min_length=1)  # Required: must be non-empty
+    role: str = ""  # optional; inherited from the spawning agent at runtime (§2.5 single role)
     budget: float = Field(default=0.0, ge=0.0)  # Must be >= 0, 0 means use default
     repo: str = ""  # optional; omit for repoless jobs
     init_branch: str = ""  # optional; defaults to 'main' at runtime

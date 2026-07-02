@@ -330,6 +330,7 @@ def run_interaction_loop(
 
         idle_confirmation_pending = False
         candidate_summary = None
+        spawned = False
         for tc in response.tool_calls:
             # Block spawn and kv_put during endgame (§2.8). This path handles the
             # case where tools were supplied despite _in_endgame (defence-in-depth).
@@ -347,3 +348,21 @@ def run_interaction_loop(
                 continue
             result = tools.execute(tc.name, tc.id, tc.arguments, workspace_path, runtime_context=runtime_context)
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": result.output})
+            if tc.name == "spawn" and result.success:
+                spawned = True
+
+        # §11.3/§11.4: spawn is a scriptio-TERMINAL action. Forking ends this
+        # superstep (one scriptio = one BSP step). The parent process exits; when
+        # its children are all terminal the orchestrator launches the parent's
+        # reentrant continuation, which sees the children's outcomes. Ending here
+        # makes fork-then-wait robust regardless of whether the model would
+        # otherwise keep taking actions (a reasoning model, seeing no child
+        # results yet, tends to re-spawn until the iteration ceiling).
+        if spawned:
+            logger.info("Spawn issued; ending scriptio to await children (reentrant continuation follows)")
+            return {
+                "summary": "Spawned sub-tasks; ending this scriptio to await their completion.",
+                "status": "complete",
+                "code": "",
+                "messages": messages,
+            }
