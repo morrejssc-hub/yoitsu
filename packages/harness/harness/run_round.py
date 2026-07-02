@@ -10,14 +10,14 @@ Data flow for one round:
 
   1. The planner subprocess is launched with the task goal. Its (scripted) mock
      LLM emits one ``spawn`` carrying N actor sub-tasks.
-  2. The orchestrator fans out N actor subprocesses + a join job. Each actor's
-     mock answers its sub-problem and completes; the answer rides the completion
-     summary.
+  2. The orchestrator fans out N actor subprocesses (no separate join job). Each
+     actor's mock answers its sub-problem and completes; the answer rides the
+     completion summary.
   3. record-then-act means each actor's ``agent.job.completed`` is on disk before
-     the orchestrator reacts, so when the join becomes ready the orchestrator
-     rehydrates the children's outcomes from the JSONL and injects them into the
-     join's context.
-  4. The join subprocess aggregates the children's answers and writes
+     the orchestrator reacts, so when the actors are all terminal the orchestrator
+     launches the PARENT's next scriptio (reentrant parent = join, §11.4),
+     rehydrating the children's outcomes from the JSONL into its context.
+  4. That reentrant parent scriptio aggregates the children's answers and writes
      ``answers.json``.
   5. This shell scores ``answers.json`` against the task ground truth and
      publishes one ``evaluation.score`` event onto the same lineage plane -- so

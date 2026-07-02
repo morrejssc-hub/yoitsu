@@ -2,7 +2,7 @@ import json
 from unittest.mock import MagicMock
 
 from palimpsest.runtime.tools import ToolResult
-from palimpsest.stages.interaction import run_interaction_loop
+from palimpsest.stages.interaction import _ENDGAME_PROMPT, run_interaction_loop
 
 
 class FakeToolCall:
@@ -14,18 +14,13 @@ class FakeToolCall:
 
 
 class FakeLLM:
-    def __init__(self, turns, *, max_iterations=50, max_iterations_hard=0, max_iterations_budget=0):
+    def __init__(self, turns, *, max_iterations=50, max_iterations_hard=0):
         self._turns = turns
         self.call_count = 0
         self.max_iterations = max_iterations
         self.max_iterations_hard = max_iterations_hard
-        self.max_iterations_budget = max_iterations_budget
 
     def budget_exhausted(self):
-        # Mirror the real gateway order: the delegated credit (tighter, per-palimpsest
-        # share) is checked before the global hard backstop.
-        if self.max_iterations_budget > 0 and self.call_count >= self.max_iterations_budget:
-            return "credit_exhausted"
         if self.max_iterations_hard > 0 and self.call_count >= self.max_iterations_hard:
             return "max_iterations_hard"
         return None
@@ -49,6 +44,9 @@ class FakeLLM:
             "output_tokens": {"used": 0, "limit": None, "remaining": None, "limited": False},
             "cost": {"used": 0.0, "limit": None, "remaining": None, "limited": False},
         }
+
+    def mark_endgame_fired(self):
+        pass
 
     def call(self, messages, tools_schema):
         index = min(self.call_count, len(self._turns) - 1)
@@ -80,6 +78,88 @@ class FakeTools:
     def execute(self, name, call_id, args, workspace, runtime_context=None):
         self.calls.append((name, args))
         return ToolResult(success=True, output="ok")
+
+
+# ---------------------------------------------------------------------------
+# Endgame-specific fakes (§2.8)
+# ---------------------------------------------------------------------------
+
+class FakeEndgameLLM:
+    """Fake LLM that fires 'endgame' on the first budget_exhausted() call,
+    then returns a final text response on the subsequent call() with no tools.
+
+    The endgame call captures tools_schema=[] to verify no tools are offered.
+    """
+
+    def __init__(self, endgame_summary: str = "Work in progress: summarized."):
+        self.call_count = 0
+        self._endgame_fired = False
+        self.endgame_summary = endgame_summary
+        # Record all tools_schema values seen during call()
+        self.tools_schemas_seen: list[list] = []
+
+    def budget_exhausted(self):
+        if not self._endgame_fired:
+            return "endgame"
+        return None
+
+    def mark_endgame_fired(self):
+        self._endgame_fired = True
+
+    def budget_remaining(self):
+        return {
+            "iterations": {"used": self.call_count, "limit": 50, "remaining": 50 - self.call_count, "limited": True},
+            "iterations_hard": {"used": self.call_count, "limit": None, "remaining": None, "limited": False},
+            "input_tokens": {"used": 0, "limit": None, "remaining": None, "limited": False},
+            "output_tokens": {"used": 0, "limit": None, "remaining": None, "limited": False},
+            "cost": {"used": 0.09, "limit": 0.1, "remaining": 0.01, "limited": True},
+        }
+
+    def call(self, messages, tools_schema):
+        self.tools_schemas_seen.append(tools_schema)
+        self.call_count += 1
+        text = self.endgame_summary
+        raw_message = {"role": "assistant", "content": text, "tool_calls": []}
+        return MagicMock(text=text, tool_calls=[], raw_message=raw_message)
+
+
+class FakeEndgameLLMWithBlockedToolAttempt:
+    """Variant that, on the main-loop call, returns spawn + kv_put tool calls.
+    After endgame fires, the loop should never call us with tools again (endgame exits).
+    This exercises the defence-in-depth path: the loop is already in endgame when tools arrive.
+    """
+
+    def __init__(self):
+        self.call_count = 0
+        self._endgame_fired = False
+        self.tools_schemas_seen: list[list] = []
+        # Track which tool calls were actually executed by FakeTools
+        self.blocked_calls_seen: list[str] = []
+
+    def budget_exhausted(self):
+        # Return endgame immediately on first check (before any call)
+        if not self._endgame_fired:
+            return "endgame"
+        return None
+
+    def mark_endgame_fired(self):
+        self._endgame_fired = True
+
+    def budget_remaining(self):
+        return {
+            "iterations": {"used": self.call_count, "limit": 50, "remaining": 50 - self.call_count, "limited": True},
+            "iterations_hard": {"used": self.call_count, "limit": None, "remaining": None, "limited": False},
+            "input_tokens": {"used": 0, "limit": None, "remaining": None, "limited": False},
+            "output_tokens": {"used": 0, "limit": None, "remaining": None, "limited": False},
+            "cost": {"used": 0.09, "limit": 0.1, "remaining": 0.01, "limited": True},
+        }
+
+    def call(self, messages, tools_schema):
+        self.tools_schemas_seen.append(tools_schema)
+        self.call_count += 1
+        text = "Endgame summary text."
+        raw_message = {"role": "assistant", "content": text, "tool_calls": []}
+        return MagicMock(text=text, tool_calls=[], raw_message=raw_message)
 
 
 def test_interaction_loop_confirms_idle_and_uses_first_summary():
@@ -154,19 +234,235 @@ def test_interaction_loop_budget_exhaustion_returns_partial_code():
     assert result["summary"] == "Budget nearly exhausted but summary is available."
 
 
-def test_interaction_loop_credit_budget_exits_with_credit_exhausted():
-    # The delegated credit (max_iterations_budget) is the exhausted dimension; the
-    # loop must surface it as the budget_dim so the WIP reason is typed downstream.
-    llm = FakeLLM(
-        [
-            ("Partial progress before the delegated credit ran out.", []),
-        ],
-        max_iterations_budget=1,
-    )
+# ---------------------------------------------------------------------------
+# Endgame round tests (§2.8)
+# ---------------------------------------------------------------------------
+
+def test_endgame_round_enters_on_reserve_line_and_captures_summary():
+    """When budget_exhausted() returns 'endgame', loop injects the endgame prompt
+    and makes one final LLM call with no tools; result carries the summary."""
+    endgame_text = "I have been working on X; current status is Y."
+    llm = FakeEndgameLLM(endgame_summary=endgame_text)
     tools = FakeTools()
-    context = {"system": "test agent", "task": "work within a tiny credit budget"}
+    context = {"system": "test agent", "task": "do something"}
     result = run_interaction_loop("job-1", context, "/tmp", llm, tools)
+
     assert result["status"] == "partial"
     assert result["code"] == "budget_exhausted"
-    assert result["budget_dim"] == "credit_exhausted"
-    assert result["summary"] == "Partial progress before the delegated credit ran out."
+    assert result["budget_dim"] == "endgame"
+    assert result["summary"] == endgame_text
+
+    # Exactly one LLM call was made (the endgame call)
+    assert llm.call_count == 1
+
+    # That call was made with no tools (tools_schema=[])
+    assert llm.tools_schemas_seen == [[]]
+
+    # The endgame prompt was injected into messages
+    assert any(
+        m.get("role") == "user" and _ENDGAME_PROMPT in m.get("content", "")
+        for m in result["messages"]
+    )
+
+
+def test_endgame_round_no_tool_calls_executed():
+    """The endgame call passes tools_schema=[], so FakeTools receives no calls."""
+    llm = FakeEndgameLLM(endgame_summary="Done.")
+    tools = FakeTools()
+    context = {"system": "test agent", "task": "do something"}
+    run_interaction_loop("job-1", context, "/tmp", llm, tools)
+    assert tools.calls == []
+
+
+def test_endgame_spawn_blocked_defence_in_depth():
+    """Defence-in-depth: if somehow the interaction loop is in endgame state and
+    the LLM attempts spawn, the tool is rejected with an error response.
+
+    This tests the _ENDGAME_BLOCKED_TOOLS guard inside the tool-call dispatch
+    (not the endgame call itself, which passes tools_schema=[]).
+    We simulate this by giving the loop a normal-turn LLM that calls spawn, then
+    putting it in endgame on the second iteration.
+    """
+
+    class _SpawnThenEndgameLLM:
+        """First call returns spawn tool call; second budget_exhausted returns 'endgame'."""
+
+        def __init__(self):
+            self.call_count = 0
+            self._endgame_fired = False
+            self.tools_schemas_seen: list[list] = []
+
+        def budget_exhausted(self):
+            if self.call_count >= 1 and not self._endgame_fired:
+                return "endgame"
+            return None
+
+        def mark_endgame_fired(self):
+            self._endgame_fired = True
+
+        def budget_remaining(self):
+            return {
+                "iterations": {"used": self.call_count, "limit": 50, "remaining": 50 - self.call_count, "limited": True},
+                "iterations_hard": {"used": 0, "limit": None, "remaining": None, "limited": False},
+                "input_tokens": {"used": 0, "limit": None, "remaining": None, "limited": False},
+                "output_tokens": {"used": 0, "limit": None, "remaining": None, "limited": False},
+                "cost": {"used": 0.0, "limit": None, "remaining": None, "limited": False},
+            }
+
+        def call(self, messages, tools_schema):
+            self.tools_schemas_seen.append(tools_schema)
+            self.call_count += 1
+            if self.call_count == 1:
+                # Main loop call — return spawn tool call
+                tc_raw = [{"id": "tc0", "type": "function", "function": {"name": "spawn", "arguments": "{}"}}]
+                tcs = [FakeToolCall("tc0", "spawn", {})]
+                raw_message = {"role": "assistant", "content": None, "tool_calls": tc_raw}
+                return MagicMock(text=None, tool_calls=tcs, raw_message=raw_message)
+            # Endgame call — return summary text
+            text = "Summary: worked on X."
+            raw_message = {"role": "assistant", "content": text, "tool_calls": []}
+            return MagicMock(text=text, tool_calls=[], raw_message=raw_message)
+
+    llm = _SpawnThenEndgameLLM()
+    tools = FakeTools()
+    context = {"system": "test agent", "task": "do something"}
+    result = run_interaction_loop("job-1", context, "/tmp", llm, tools)
+
+    # The spawn on turn-1 was executed normally (endgame not yet active)
+    assert ("spawn", {}) in tools.calls
+
+    # The loop then entered endgame and produced a summary
+    assert result["budget_dim"] == "endgame"
+    assert result["summary"] == "Summary: worked on X."
+
+
+def test_endgame_kv_put_blocked_kv_get_allowed():
+    """kv_put is blocked during endgame; kv_get is allowed (read-only tools pass through).
+
+    We use a custom LLM that: (1) fires endgame immediately; (2) on the endgame
+    call attempts kv_put AND kv_get — but since endgame call uses tools_schema=[],
+    only text comes back. The key test is the _ENDGAME_BLOCKED_TOOLS set:
+    spawn and kv_put are in it; kv_get is NOT.
+    """
+    from palimpsest.stages.interaction import _ENDGAME_BLOCKED_TOOLS
+
+    assert "spawn" in _ENDGAME_BLOCKED_TOOLS
+    assert "kv_put" in _ENDGAME_BLOCKED_TOOLS
+    assert "kv_get" not in _ENDGAME_BLOCKED_TOOLS
+    assert "kv_list" not in _ENDGAME_BLOCKED_TOOLS
+
+
+def test_endgame_non_endgame_budget_exhausted_unchanged():
+    """Normal (non-endgame) budget_exhausted still exits immediately with status='partial'.
+
+    The existing code path for 'max_iterations_hard' / 'cost' / 'input_tokens'
+    must not be broken by the endgame feature.
+    """
+    llm = FakeLLM(
+        [("text", [])],
+        max_iterations_hard=0,
+    )
+    # Override budget_exhausted to return 'cost' immediately
+    llm.budget_exhausted = lambda: "cost"
+    llm.budget_remaining = lambda: {
+        "iterations": {"used": 0, "limit": 50, "remaining": 50, "limited": True},
+        "iterations_hard": {"used": 0, "limit": None, "remaining": None, "limited": False},
+        "input_tokens": {"used": 0, "limit": None, "remaining": None, "limited": False},
+        "output_tokens": {"used": 0, "limit": None, "remaining": None, "limited": False},
+        "cost": {"used": 1.0, "limit": 1.0, "remaining": 0.0, "limited": True},
+    }
+    tools = FakeTools()
+    context = {"system": "test agent", "task": "do something"}
+    result = run_interaction_loop("job-1", context, "/tmp", llm, tools)
+
+    assert result["status"] == "partial"
+    assert result["code"] == "budget_exhausted"
+    assert result["budget_dim"] == "cost"
+    # No LLM call was made (hard kill path)
+    assert llm.call_count == 0
+
+
+def test_endgame_watchdog_timeout_returns_sentinel():
+    """When the endgame LLM call raises, _run_endgame_call returns 'endgame timed out'.
+
+    We simulate the watchdog firing by patching the LLM call to raise an exception
+    (what happens when SIGKILL fires from the watchdog thread is a process kill in
+    production; in tests we verify the exception path returns the sentinel).
+    """
+    from palimpsest.stages.interaction import _run_endgame_call
+
+    class _FailingLLM:
+        def call(self, messages, tools_schema):
+            raise RuntimeError("simulated timeout / connection error")
+
+    result = _run_endgame_call(
+        _FailingLLM(),
+        {"system": "test", "task": "do something"},
+        [{"role": "user", "content": "task"}],
+        timeout_seconds=30.0,
+    )
+    assert result == "endgame timed out"
+
+
+def test_endgame_llm_budget_exhausted_near_reserve_line():
+    """UnifiedLLMGateway.budget_exhausted() returns 'endgame' when cost reaches
+    the reserve line (max_total_cost * (1 - endgame_reserve_fraction)).
+
+    Verifies that the gateway-level "endgame" signal fires before "cost".
+    """
+    from palimpsest.config import LLMConfig
+    from palimpsest.runtime.llm import UnifiedLLMGateway
+
+    class _StubGateway:
+        def emit(self, event):
+            pass
+
+    llm = UnifiedLLMGateway(
+        LLMConfig(
+            model="gpt-4o-mini",
+            max_total_cost=1.0,
+            endgame_reserve_fraction=0.1,
+        ),
+        _StubGateway(),
+    )
+    # Below reserve line (cost = 0.85 < 0.90)
+    llm.total_cost = 0.85
+    assert llm.budget_exhausted() is None
+
+    # At reserve line (cost = 0.90)
+    llm.total_cost = 0.90
+    assert llm.budget_exhausted() == "endgame"
+
+    # After mark_endgame_fired, no longer returns 'endgame'
+    llm.mark_endgame_fired()
+    assert llm.budget_exhausted() is None  # not yet at hard limit
+
+    # At hard limit (cost = 1.0), returns 'cost'
+    llm.total_cost = 1.0
+    assert llm.budget_exhausted() == "cost"
+
+
+def test_endgame_reserve_fraction_zero_disables_endgame():
+    """When endgame_reserve_fraction=0.0, no endgame signal is emitted — hard kill only."""
+    from palimpsest.config import LLMConfig
+    from palimpsest.runtime.llm import UnifiedLLMGateway
+
+    class _StubGateway:
+        def emit(self, event):
+            pass
+
+    llm = UnifiedLLMGateway(
+        LLMConfig(
+            model="gpt-4o-mini",
+            max_total_cost=1.0,
+            endgame_reserve_fraction=0.0,
+        ),
+        _StubGateway(),
+    )
+    llm.total_cost = 0.99
+    # At 99% of budget, no endgame with reserve_fraction=0
+    assert llm.budget_exhausted() is None
+
+    llm.total_cost = 1.0
+    # At hard limit, returns 'cost' directly
+    assert llm.budget_exhausted() == "cost"

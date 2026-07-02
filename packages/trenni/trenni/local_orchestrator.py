@@ -1,37 +1,47 @@
 """Minimal bus-driven fork-join orchestrator (the agent unit's job layer).
 
 This is the stripped-down job-scheduling layer: it reuses the REAL trenni pieces
-(``SpawnHandler.expand`` for fan-out + join construction, ``Scheduler`` /
-``evaluate_condition`` for conditional launch, ``RuntimeSpecBuilder`` for the job
-spec, and an injected isolation backend) but drops everything in the full
-Supervisor that the local "specific-task, run-it-once" experiment does not need
-(control plane, webhooks, replay, bundle-repo management, observation aggregation,
-podman). By NOT calling ``Supervisor._launch`` it also sidesteps the control-plane
-bootstrap check and the workspace_manager clone path.
+(``SpawnHandler.expand`` for fan-out, ``Scheduler`` for dependency-ordered launch,
+``RuntimeSpecBuilder`` for the job spec, and an injected
+isolation backend) but drops everything in the full Supervisor that the local
+"specific-task, run-it-once" experiment does not need (control plane, webhooks,
+replay, bundle-repo management, observation aggregation, podman). By NOT calling
+``Supervisor._launch`` it also sidesteps the control-plane bootstrap check and the
+workspace_manager clone path.
 
 It is event-driven off the EventBus:
 
-  * ``agent.job.spawn_request``  -> expand into child + join jobs, stamp edges,
-                                    enqueue, launch the ready ones.
+  * ``agent.job.spawn_request``  -> expand into child jobs (no separate join job),
+                                    stamp edges, enqueue, launch the ready ones.
+                                    Records the parent->child task_id mapping.
   * ``agent.job.completed/failed`` -> reap the handle, mark the child's task
-                                    terminal so the join's AllCondition advances,
-                                    launch whatever became ready.
+                                    terminal, check if all siblings are terminal;
+                                    if yes, launch the PARENT's next scriptio
+                                    (reentrant parent = join, §11.4).
 
 Every launch publishes ``supervisor.job.launched`` (and ``supervisor.job.enqueued``)
 to the same bus carrying ``parent_job_id`` -- the spawn-DAG edge, recorded the
 instant the child id is known (the M3 "edge stamping" that makes the DAG readable
 straight from the JSONL).
+
+§11.4 reentrant-parent invariant: the orchestrator reads the log AFTER recording the
+child terminal event, then checks all-terminal, then launches the parent's next
+scriptio. This is the record-then-act ordering: the child's completion event is on
+disk before the orchestrator acts on it, so when the parent's next scriptio reads
+the log it sees all children's outcomes.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-from yoitsu_contracts.conditions import condition_to_data
 from yoitsu_contracts.config import BundleSource
+
+from yoitsu_contracts.config import JobContextConfig, JoinContextConfig
 
 from palimpsest.job.event_bus import EventBus, Plane
 from palimpsest.job.event_log import JsonlEventLog, collect_child_outcomes
@@ -94,6 +104,13 @@ class LocalOrchestrator:
         self._spawn_seq = 0
         self._lock = asyncio.Lock()                 # serialize event handling
         self._done = asyncio.Event()
+        self._tree_kv_root: str = ""               # per-spawn-tree shared KV root (§11.1)
+        # §11.4: parent_job_id -> list of child task_ids for that fork.
+        # Populated in _handle_spawn; used to check all-terminal on child exit.
+        self._children_by_parent: dict[str, list[str]] = {}
+        # §11.4: parent_job_id -> continuation sequence number (incremented each
+        # time a reentrant scriptio is launched for that parent).
+        self._parent_continuation_seq: dict[str, int] = {}
 
     # --- public API -------------------------------------------------------
     @property
@@ -103,8 +120,19 @@ class LocalOrchestrator:
     async def run_round(
         self, *, task_id: str, goal: str, role: str, bundle: str = "", repo: str = "",
         budget: float = 1.0, timeout: float | None = None,
+        work_root: str = "",
     ) -> None:
         """Launch the root job and drive the round to completion."""
+        # §11.1: mint a fresh per-spawn-tree KV root at the root spawn.
+        # All descendants inherit this same root so they share one blackboard.
+        # Scoped under work_root/kv/<task_id>/ when a work_root is supplied;
+        # falls back to /tmp/yoitsu-kv/<task_id>/<uuid> when not.
+        kv_tree_id = uuid.uuid4().hex
+        if work_root:
+            self._tree_kv_root = str(Path(work_root) / "kv" / task_id / kv_tree_id)
+        else:
+            self._tree_kv_root = str(Path("/tmp") / "yoitsu-kv" / task_id / kv_tree_id)
+
         root = SpawnedJob(
             job_id=f"{task_id}-root",
             source_event_id="trigger",
@@ -117,6 +145,7 @@ class LocalOrchestrator:
             task_id=task_id,
             bundle=bundle,
             parent_job_id="",
+            kv_root=self._tree_kv_root,
         )
         self.state.jobs_by_id[root.job_id] = root
         async with self._lock:
@@ -145,6 +174,24 @@ class LocalOrchestrator:
         ev = _EventLike(id=f"{parent_job_id}:spawn:{self._spawn_seq}", data=data)
         plan = self.spawn_handler.expand(ev)
 
+        # §11.1: propagate the spawn-tree KV root to all jobs produced by this
+        # spawn event.  The parent job's kv_root is the authoritative value; if
+        # the parent is not found (shouldn't happen) fall back to _tree_kv_root.
+        parent_job = self.state.jobs_by_id.get(parent_job_id)
+        inherited_kv_root = (
+            parent_job.kv_root if parent_job and parent_job.kv_root
+            else self._tree_kv_root
+        )
+        for job in plan.jobs:
+            if not job.kv_root:
+                job.kv_root = inherited_kv_root
+
+        # §11.4: record the parent -> child task_id mapping so that when a child
+        # exits we can check whether all siblings are terminal.
+        child_task_ids = [task.task_id for task in plan.child_tasks]
+        if child_task_ids:
+            self._children_by_parent[parent_job_id] = child_task_ids
+
         for task in plan.child_tasks:
             self.scheduler.record_task_submission(
                 task_id=task.task_id, goal=task.goal,
@@ -170,12 +217,19 @@ class LocalOrchestrator:
 
         await self.scheduler.record_job_terminal(job_id=job_id, failed=(term_state == "failed"))
 
-        # Advance the join condition: only leaf child tasks (1 job == 1 task) are
-        # marked terminal. The root task (planner + join share it) is settled by the
-        # running/pending emptiness check, not by a task-terminal flag.
+        # Only leaf child tasks (1 job == 1 task) are marked terminal. The root
+        # task is settled by the running/pending emptiness check, not by a
+        # task-terminal flag.
         task_id = job.task_id if job else data.get("task_id", "")
         if task_id in self._leaf_task_ids:
             await self.scheduler.mark_task_terminal(task_id=task_id, state=term_state)
+
+        # §11.4: after recording the terminal event, check if all children of the
+        # parent's fork are now terminal (record-then-act invariant: the event is
+        # on disk before we react). If so, launch the parent's next scriptio.
+        parent_job_id = job.parent_job_id if job else ""
+        if parent_job_id and parent_job_id in self._children_by_parent:
+            await self._maybe_launch_parent_continuation(parent_job_id)
 
         await self._launch_ready()
 
@@ -188,10 +242,13 @@ class LocalOrchestrator:
                 continue
             await self._launch_job(job)
 
-    def _rehydrate_join(self, job: SpawnedJob) -> None:
-        """If this is a join job, inject its children's outcomes (read from the
-        persisted log) so the in-process join_context loader renders without a
-        live store read. No-op for non-join jobs or when no log is configured."""
+    def _rehydrate_continuation(self, job: SpawnedJob) -> None:
+        """Inject children's outcomes into a reentrant-parent scriptio's join context.
+
+        Called just before launching the parent's next scriptio.  The children's
+        terminal events are already on disk (record-then-act invariant), so reading
+        the log here is race-free.  No-op when no log is configured or the job
+        carries no join context."""
         if self._event_log is None:
             return
         join = getattr(job.job_context, "join", None) if job.job_context else None
@@ -199,16 +256,88 @@ class LocalOrchestrator:
             return
         join.child_states = collect_child_outcomes(self._event_log, list(join.child_task_ids))
         if not join.child_states:
-            # All children were supposed to be terminal before the join launches
+            # All children should be terminal before the reentrant parent launches
             # (record-then-act guarantees their events are on disk). Zero outcomes
             # means a broken premise -- typically child agent.job.* events missing
-            # task_id, or a wrong log path. Surface it: otherwise the join silently
+            # task_id, or a wrong log path. Surface it: otherwise the context
             # renders every child as "unknown".
             logger.warning(
-                "join %s: rehydrated 0 outcomes for %d child task(s) %s -- check "
-                "that child agent.job.* events carry task_id and the log path is right",
+                "reentrant parent %s: rehydrated 0 outcomes for %d child task(s) %s -- "
+                "check that child agent.job.* events carry task_id and the log path is right",
                 job.job_id, len(join.child_task_ids), list(join.child_task_ids),
             )
+
+    async def _maybe_launch_parent_continuation(self, parent_job_id: str) -> None:
+        """§11.4: if all children of parent_job_id's fork are terminal, launch the
+        parent's next scriptio.  v1 = join-all; no quorum or cancel.
+
+        Must be called after the child's terminal event has been recorded (record-
+        then-act invariant holds; we read the log only at launch time below).
+        """
+        child_task_ids = self._children_by_parent.get(parent_job_id, [])
+        if not child_task_ids:
+            return
+
+        # Check whether all children are in a terminal task state.
+        task_states = self.state.task_states()
+        _TERMINAL = {"completed", "failed", "cancelled", "eval_failed", "partial"}
+        all_terminal = all(
+            task_states.get(tid, "") in _TERMINAL
+            for tid in child_task_ids
+        )
+        if not all_terminal:
+            return
+
+        # All children are terminal.  Retrieve the parent job and compute a fresh
+        # job_id for the reentrant scriptio (prevents collision with the original).
+        parent_job = self.state.jobs_by_id.get(parent_job_id)
+        if parent_job is None:
+            logger.warning("reentrant parent: parent job %r not found in state", parent_job_id)
+            return
+
+        seq = self._parent_continuation_seq.get(parent_job_id, 0) + 1
+        self._parent_continuation_seq[parent_job_id] = seq
+        # Remove the mapping so a future fork from the reentrant scriptio can
+        # install its own children without triggering an extra continuation.
+        del self._children_by_parent[parent_job_id]
+
+        continuation_job_id = f"{parent_job_id}-r{seq}"
+        # Preserve the original parent goal: if the parent itself was a reentrant
+        # scriptio its job_context.join.parent_summary holds the root goal.
+        parent_join = getattr(parent_job.job_context, "join", None) if parent_job.job_context else None
+        parent_summary = (
+            str(getattr(parent_join, "parent_summary", "") or "").strip()
+            or str(parent_job.goal or "")
+        )
+
+        continuation = SpawnedJob(
+            job_id=continuation_job_id,
+            source_event_id=f"join:{parent_job_id}:r{seq}",
+            goal=parent_summary,
+            role=parent_job.role,
+            role_params={},           # §2.5 single role: no mode='join'
+            repo=parent_job.repo,
+            init_branch=parent_job.init_branch,
+            bundle_sha=parent_job.bundle_sha,
+            budget=parent_job.budget,
+            task_id=parent_job.task_id or parent_job_id,
+            job_context=JobContextConfig(
+                join=JoinContextConfig(
+                    parent_job_id=parent_job_id,
+                    parent_task_id=parent_job.task_id or parent_job_id,
+                    parent_summary=parent_summary,
+                    child_task_ids=child_task_ids,
+                )
+            ),
+            parent_job_id=parent_job_id,
+            bundle=parent_job.bundle,
+            kv_root=parent_job.kv_root,
+        )
+        self.state.jobs_by_id[continuation.job_id] = continuation
+        self._emit_lineage("supervisor.job.enqueued", continuation)
+        # Rehydrate before launch so child outcomes are in job_context.join.child_states
+        self._rehydrate_continuation(continuation)
+        await self._launch_job(continuation)
 
     def _bundle_source_for(self, job: SpawnedJob):
         """Supply bundle_source so the child runner can locate its evo code.
@@ -230,7 +359,11 @@ class LocalOrchestrator:
         )
 
     async def _launch_job(self, job: SpawnedJob) -> None:
-        self._rehydrate_join(job)
+        # §11.1: inject the per-spawn-tree KV root as an env var so the child
+        # runner can populate cap_ctx.resources['kv_root'] before capability setup.
+        extra_env: dict[str, str] | None = None
+        if job.kv_root:
+            extra_env = {"YOITSU_KV_ROOT": job.kv_root}
         spec = self.builder.build(
             job_id=job.job_id,
             task_id=job.task_id or job.job_id,
@@ -245,6 +378,7 @@ class LocalOrchestrator:
             budget=job.budget,
             job_context=job.job_context,
             bundle_source=self._bundle_source_for(job),
+            extra_env=extra_env,
         )
         await self.backend.ensure_ready(spec)
         handle = await self.backend.prepare(spec)
@@ -264,7 +398,6 @@ class LocalOrchestrator:
                     "role": job.role,
                     "task_id": job.task_id,
                     "goal": job.goal,
-                    "condition": condition_to_data(job.condition),
                 },
             },
             Plane.LINEAGE,

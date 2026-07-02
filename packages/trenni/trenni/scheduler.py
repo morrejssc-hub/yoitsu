@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Mapping
 
-from yoitsu_contracts.conditions import evaluate_condition
 from yoitsu_contracts.events import EvalSpec
 
 from .config import BundleConfig
@@ -45,9 +44,6 @@ class Scheduler:
         return condition.is_satisfied(self.state)
 
     def evaluate_job(self, job: SpawnedJob) -> bool | None:
-        if job.condition is not None:
-            return evaluate_condition(job.condition, self.state.task_states())
-
         if job.depends_on:
             failed_deps = job.depends_on & self.state.failed_jobs
             if failed_deps:

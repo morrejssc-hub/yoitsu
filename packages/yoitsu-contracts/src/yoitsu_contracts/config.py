@@ -147,16 +147,22 @@ class LLMConfig(BaseModel):
     api_base: str = ""
     api_key_env: str = "ANTHROPIC_API_KEY"
     max_iterations: int = 50
+    # Hard global backstop on iteration count (safety ceiling, not credit gate).
+    # Credit = amount (§2.1): the dollar-denominated resource gate lives in
+    # JobConfig.budget → max_total_cost. WRC / double-facet / iteration-conserved
+    # credit was explicitly rejected 2026-07-01 (see architecture §7).
     max_iterations_hard: int = 200
-    # Delegated credit (iteration-denominated): the conserved, parent-allocated
-    # spawn budget. 0 = unset (falls back to the operational max_iterations_hard
-    # backstop only). Distinct from max_iterations_hard, which is a global safety
-    # cap; this is the per-palimpsest share apportioned on spawn.
-    max_iterations_budget: int = 0
-    iteration_penalty_cost: float = 0.0
     max_total_input_tokens: int = 0
     max_total_output_tokens: int = 0
     max_total_cost: float = 0.0
+    # Endgame reserve fraction (§2.8): when total_cost reaches
+    # max_total_cost * (1 - endgame_reserve_fraction), the interaction loop
+    # enters the endgame round — inject "summarize" prompt, one final LLM call
+    # with no tools, then exit. Reserve must be > 0 to enable endgame on cost;
+    # 0.0 disables cost-based endgame (hard kill at exhaustion instead).
+    endgame_reserve_fraction: float = 0.1
+    # Watchdog timeout (seconds) for the single endgame LLM call; SIGKILL if exceeded.
+    endgame_timeout_seconds: float = 30.0
     tool_timeout_seconds: float = 300.0
     temperature: float = 0.0
     max_tokens: int = 4096

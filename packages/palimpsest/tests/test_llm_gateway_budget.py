@@ -114,40 +114,6 @@ def test_degraded_cost_tracking_warns_at_initialization():
     )
 
 
-def test_iteration_penalty_rolls_into_cost_budget():
-    """Iteration penalty still accumulates cost, but cost is NOT an enforcement dimension.
-    
-    Per ADR-0004 D3: iteration penalty is suspended for enforcement.
-    Per ADR-0004 D7: cost is NOT checked in budget_exhausted().
-    """
-    llm = UnifiedLLMGateway(
-        LLMConfig(
-            model="unknown-model",
-            max_iterations=2,
-            iteration_penalty_cost=0.3,
-            max_total_cost=0.5,
-        ),
-        _GatewayStub(),
-    )
-
-    response = LLMResponse(
-        text="done",
-        tool_calls=[],
-        finish_reason="stop",
-        input_tokens=0,
-        output_tokens=0,
-        raw_message={},
-    )
-    llm._record_usage(response)
-    llm._record_usage(response)
-    llm._record_usage(response)
-    llm._record_usage(response)
-
-    assert llm.total_cost == 0.6  # Cost still accumulates
-    # Per ADR-0004 D7: cost is NOT an enforcement dimension
-    assert llm.budget_exhausted() is None  # Cost exhaustion does NOT trigger
-
-
 def test_hard_iteration_ceiling_is_independent_backstop():
     llm = UnifiedLLMGateway(
         LLMConfig(
@@ -163,32 +129,42 @@ def test_hard_iteration_ceiling_is_independent_backstop():
     assert llm.budget_exhausted() == "max_iterations_hard"
 
 
-def test_iteration_credit_budget_triggers_credit_exhausted():
+def test_credit_gate_max_total_cost_triggers_cost_exhausted():
+    """credit = amount (§2.1): the dollar-denominated max_total_cost IS the credit gate.
+
+    With endgame_reserve_fraction=0.0 (disabled), budget_exhausted() returns 'cost'
+    exactly at max_total_cost and None below it. When endgame is enabled (default),
+    budget_exhausted() returns 'endgame' at the reserve line (see
+    test_endgame_llm_budget_exhausted_near_reserve_line for that path).
+
+    WRC / iteration-denominated conserved credit was rejected 2026-07-01 (architecture §7).
+    """
     llm = UnifiedLLMGateway(
-        LLMConfig(model="gpt-4o-mini", max_iterations_budget=4),
+        LLMConfig(model="gpt-4o-mini", max_total_cost=0.5, endgame_reserve_fraction=0.0),
         _GatewayStub(),
     )
-    llm.total_iterations = 3
+    llm.total_cost = 0.49
     assert llm.budget_exhausted() is None
-    llm.total_iterations = 4
-    assert llm.budget_exhausted() == "credit_exhausted"
+    llm.total_cost = 0.50
+    assert llm.budget_exhausted() == "cost"
 
 
-def test_credit_budget_is_checked_before_hard_ceiling():
-    # Credit is the tighter, per-palimpsest delegated share; when both the credit
-    # and the global hard backstop are exhausted, credit is reported first.
+def test_credit_gate_cost_checked_before_hard_backstop():
+    """When cost (credit gate) and hard backstop are both exhausted, cost is reported first."""
     llm = UnifiedLLMGateway(
-        LLMConfig(model="gpt-4o-mini", max_iterations_budget=3, max_iterations_hard=3),
+        LLMConfig(model="gpt-4o-mini", max_total_cost=0.1, max_iterations_hard=3),
         _GatewayStub(),
     )
+    llm.total_cost = 0.1
     llm.total_iterations = 3
 
-    assert llm.budget_exhausted() == "credit_exhausted"
+    assert llm.budget_exhausted() == "cost"
 
 
-def test_credit_budget_unset_falls_back_to_hard_backstop():
+def test_credit_gate_unset_falls_back_to_hard_backstop():
+    """When max_total_cost is 0 (unset), the hard backstop still fires."""
     llm = UnifiedLLMGateway(
-        LLMConfig(model="gpt-4o-mini", max_iterations_budget=0, max_iterations_hard=3),
+        LLMConfig(model="gpt-4o-mini", max_total_cost=0, max_iterations_hard=3),
         _GatewayStub(),
     )
     llm.total_iterations = 3

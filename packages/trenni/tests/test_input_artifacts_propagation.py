@@ -95,7 +95,7 @@ def test_spawned_job_serialization_preserves_input_artifacts():
     )
 
     # Serialize via to_enqueued_data
-    enqueued_data = job.to_enqueued_data("queued", None)
+    enqueued_data = job.to_enqueued_data("queued")
 
     assert "input_artifacts" in enqueued_data
     assert len(enqueued_data["input_artifacts"]) > 0
@@ -128,7 +128,7 @@ def test_spawned_job_launched_data_includes_input_artifacts():
         input_artifacts=[binding],
     )
 
-    launched_data = job.to_launched_data("podman", "container-123", "yoitsu-job-test", None)
+    launched_data = job.to_launched_data("podman", "container-123", "yoitsu-job-test")
 
     assert "input_artifacts" in launched_data
     assert len(launched_data["input_artifacts"]) > 0

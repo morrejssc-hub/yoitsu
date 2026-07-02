@@ -351,7 +351,6 @@ def spawn(
     gateway.emit(
         SpawnRequestData(
             tasks=normalized_tasks,
-            wait_for="all_complete",
         )
     )
 

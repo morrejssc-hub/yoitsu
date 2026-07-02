@@ -1,9 +1,14 @@
-"""The job shell rehydrates the join from the persisted log (read half).
+"""The job shell rehydrates the reentrant parent scriptio from the persisted log.
 
 Drives a real planner-actor round with a scripted backend whose actors complete
-with answer-bearing summaries, then asserts the join job is launched with its
-children's outcomes injected into JobContextConfig.join.child_states -- i.e. the
-parent read the JSONL and fed the child, without the child reading the store.
+with answer-bearing summaries, then asserts the reentrant parent scriptio is
+launched with its children's outcomes injected into
+JobContextConfig.join.child_states -- i.e. the parent read the JSONL and fed
+the child, without the child reading the store.
+
+§11.4: The reentrant parent is the same role='planner' with no mode='join'.  We
+detect it by the presence of join context (job_context.join.child_task_ids) in
+the decoded config.
 """
 
 from __future__ import annotations
@@ -19,31 +24,33 @@ from trenni.runtime_types import ContainerState, JobHandle
 
 
 class RehydrateBackend:
-    """Scripts a planner-actor round; records the join's injected child_states."""
+    """Scripts a planner-actor round; records the reentrant parent's injected child_states."""
 
     def __init__(self, bus: EventBus) -> None:
         self.bus = bus
         self._meta: dict[str, dict] = {}
-        self.join_child_states: list[dict] | None = None
-        self.join_seen = False
+        self.reentrant_child_states: list[dict] | None = None
+        self.reentrant_seen = False
 
     async def ensure_ready(self, spec) -> None:
         return None
 
     async def prepare(self, spec) -> JobHandle:
         cfg = yaml.safe_load(base64.b64decode(spec.config_payload_b64).decode())
-        mode = (cfg.get("role_params") or {}).get("mode", "")
-        if cfg.get("role") == "planner" and mode == "join":
-            self.join_seen = True
-            # The whole point: the join was launched with children injected by the
-            # parent (read from the log), not by any in-child store read.
-            self.join_child_states = (cfg.get("context") or {}).get("join", {}).get("child_states")
+        join_ctx = (cfg.get("context") or {}).get("join") or {}
+        is_reentrant = cfg.get("role") == "planner" and bool(join_ctx.get("child_task_ids"))
+        if is_reentrant:
+            self.reentrant_seen = True
+            # The whole point: the reentrant scriptio was launched with children
+            # injected by the parent (read from the log), not by any in-child store
+            # read.  child_states may be [] if no log was configured (no-log test).
+            self.reentrant_child_states = join_ctx.get("child_states", [])
         self._meta[spec.job_id] = {
             "job_id": cfg.get("job_id", spec.job_id),
             "task_id": cfg.get("task_id", ""),
             "role": cfg.get("role", ""),
-            "mode": mode,
             "goal": cfg.get("goal", ""),
+            "is_reentrant": is_reentrant,
         }
         return JobHandle(job_id=spec.job_id, container_id=spec.container_name, container_name=spec.container_name)
 
@@ -56,15 +63,17 @@ class RehydrateBackend:
             )
 
     def _script(self, m: dict) -> list[dict]:
-        jid, tid, role, mode, goal = m["job_id"], m["task_id"], m["role"], m["mode"], m["goal"]
+        jid, tid, role, goal, is_reentrant = (
+            m["job_id"], m["task_id"], m["role"], m["goal"], m["is_reentrant"]
+        )
         evs = [{"type": "agent.job.started", "data": {"job_id": jid, "task_id": tid}}]
-        if role == "planner" and mode != "join":
+        # Initial planner (not reentrant): spawn 2 actors.
+        if role == "planner" and not is_reentrant:
             evs.append({"type": "agent.job.spawn_request", "data": {
                 "job_id": jid, "task_id": tid,
                 "tasks": [{"goal": "sub q1", "role": "actor"}, {"goal": "sub q2", "role": "actor"}],
-                "wait_for": "all_complete", "on_fail": "continue",
             }})
-        # Actors carry their answer in the completion summary; planner/join too.
+        # Actors carry their answer in the completion summary; reentrant planner too.
         summary = f"result:{goal}" if role == "actor" else "ok"
         evs.append({"type": "agent.job.completed",
                     "data": {"job_id": jid, "task_id": tid, "status": "complete", "summary": summary}})
@@ -90,7 +99,12 @@ def _local_config() -> TrenniConfig:
     return TrenniConfig(pasloe_url="", runtime=RuntimeConfig(kind="local"))
 
 
-async def test_join_is_rehydrated_from_log(tmp_path):
+async def test_reentrant_parent_is_rehydrated_from_log(tmp_path):
+    """§11.4: the reentrant parent scriptio is launched with child outcomes injected.
+
+    The orchestrator reads the persisted log after all children are terminal
+    (record-then-act), then launches the reentrant parent with child_states pre-
+    populated -- no in-child store read required."""
     log = tmp_path / "events.jsonl"
     bus = EventBus(JsonlSink(log))
     backend = RehydrateBackend(bus)
@@ -102,8 +116,8 @@ async def test_join_is_rehydrated_from_log(tmp_path):
     await orch.run_round(task_id="t1", goal="parent goal", role="planner", timeout=10.0)
     await bus.stop()
 
-    assert backend.join_seen, "join job was never launched"
-    states = backend.join_child_states
+    assert backend.reentrant_seen, "reentrant parent scriptio was never launched"
+    states = backend.reentrant_child_states
     assert states is not None and len(states) == 2, states
     # Both actor outcomes were injected, completed, with their answer summaries.
     assert all(s["status"] == "completed" for s in states)
@@ -113,8 +127,8 @@ async def test_join_is_rehydrated_from_log(tmp_path):
 
 
 async def test_no_log_means_no_injection(tmp_path):
-    # Without event_log_path the orchestrator cannot rehydrate; child_states stays
-    # empty (podman/control-plane path would fall back to an EventEmitter read).
+    """Without event_log_path the orchestrator cannot rehydrate; child_states stays
+    empty (control-plane path would fall back to an EventEmitter read)."""
     log = tmp_path / "events.jsonl"
     bus = EventBus(JsonlSink(log))
     backend = RehydrateBackend(bus)
@@ -124,5 +138,5 @@ async def test_no_log_means_no_injection(tmp_path):
     await orch.run_round(task_id="t2", goal="g", role="planner", timeout=10.0)
     await bus.stop()
 
-    assert backend.join_seen
-    assert backend.join_child_states == []
+    assert backend.reentrant_seen
+    assert backend.reentrant_child_states == []

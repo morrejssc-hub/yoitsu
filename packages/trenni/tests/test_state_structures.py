@@ -194,7 +194,7 @@ def test_spawned_job_kv_root_default_and_roundtrip():
         bundle_sha=None,
     )
     assert plain.kv_root == ""
-    assert plain.to_enqueued_data("ready", None)["kv_root"] == ""
+    assert plain.to_enqueued_data("ready")["kv_root"] == ""
 
     # A set value round-trips through enqueued-data serialization.
     shared = SpawnedJob(
@@ -207,7 +207,7 @@ def test_spawned_job_kv_root_default_and_roundtrip():
         bundle_sha=None,
         kv_root="/shared/kv/tree-42",
     )
-    data = shared.to_enqueued_data("ready", None)
+    data = shared.to_enqueued_data("ready")
     assert data["kv_root"] == "/shared/kv/tree-42"
     assert SpawnedJob.from_enqueued_data(data).kv_root == "/shared/kv/tree-42"
 
@@ -232,9 +232,9 @@ def test_spawned_job_role_params_only_for_internal_flags():
         repo="https://github.com/org/repo",
         init_branch="main",
         bundle_sha="abc123",
-        role_params={"mode": "join"},  # role-internal flag, not task content
+        role_params={"mode": "fast"},  # role-internal flag, not task content
     )
-    assert job.role_params == {"mode": "join"}
+    assert job.role_params == {"mode": "fast"}
     # goal is NOT in role_params per ADR-0007
     assert "goal" not in job.role_params
 
@@ -248,10 +248,10 @@ def test_spawn_defaults_role_params_only_for_internal_flags():
         init_branch="main",
         role="planner",
         bundle_sha="abc123",
-        role_params={"mode": "join"},  # role-internal flag
+        role_params={"mode": "fast"},  # role-internal flag
         bundle="default",
     )
-    assert defaults.role_params == {"mode": "join"}
+    assert defaults.role_params == {"mode": "fast"}
 
 
 def test_spawn_requires_explicit_role():

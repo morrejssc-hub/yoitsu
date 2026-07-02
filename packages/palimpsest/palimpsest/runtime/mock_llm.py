@@ -13,11 +13,13 @@ Two modes:
     - actor: go idle with the answer for its ``role_params["key"]`` taken from
       ``script["actor_answers"]`` as the completion summary (``{"key", "answer"}``).
       The actor needs no tools -- its answer travels in the summary, which the
-      parent rehydrates into the join's context.
-    - planner (mode=join): extract the ``{"key","answer"}`` pairs that the join
-      context rendered from the children's summaries, aggregate them, and emit one
-      ``write_file`` tool call writing ``script["answers_path"]``. This genuinely
-      consumes the rehydrated child outcomes, so the join exercises the read path.
+      parent rehydrates into the reentrant scriptio's context.
+    - planner (reentrant scriptio, §11.4): the reentrant parent is the same role
+      with no mode='join'.  It receives child outcomes via join_context in the
+      rendered messages.  When the rendered context contains ``{"key","answer"}``
+      pairs (detected by ``_ANSWER_RE``), it aggregates them and emits one
+      ``write_file`` tool call writing ``script["answers_path"]``.  This exercises
+      the rehydrated child-outcome read path without a separate join role.
 
 * **Pattern fallback** (no script): the original keyword-matching toy responses,
   kept for the existing no-API-key smoke behaviour.
@@ -69,11 +71,12 @@ class MockLLMGateway:
     def __init__(self, config: LLMConfig) -> None:
         self.config = config
         self._script = self._load_script()
-        self._role, self._mode, self._role_params = self._load_self_identity()
-        # One-shot guards so the planner spawns exactly once and the join writes once;
-        # every later call returns idle so the interaction loop converges.
+        self._role, self._role_params = self._load_self_identity()
+        # One-shot guard: the planner spawns exactly once (initial scriptio) or
+        # writes answers exactly once (reentrant scriptio); every later call
+        # returns idle so the interaction loop converges.
         self._planner_spawned = False
-        self._join_written = False
+        self._reentrant_written = False
 
     # --- scripted-mode setup ---------------------------------------------
     @staticmethod
@@ -89,7 +92,7 @@ class MockLLMGateway:
         return loaded if isinstance(loaded, dict) else None
 
     @staticmethod
-    def _load_self_identity() -> tuple[str, str, dict]:
+    def _load_self_identity() -> tuple[str, dict]:
         """Decode this job's role/role_params from the same config the runner read.
 
         The mock is constructed with only an LLMConfig, but scripted dispatch needs
@@ -97,16 +100,16 @@ class MockLLMGateway:
         module (no signature churn across the gateway/runner)."""
         b64 = os.environ.get("PALIMPSEST_JOB_CONFIG_B64", "")
         if not b64:
-            return "", "", {}
+            return "", {}
         try:
             cfg = yaml.safe_load(base64.b64decode(b64).decode("utf-8")) or {}
         except Exception:
-            return "", "", {}
+            return "", {}
         role = str(cfg.get("role", "") or "")
         role_params = cfg.get("role_params") or {}
         if not isinstance(role_params, dict):
             role_params = {}
-        return role, str(role_params.get("mode", "") or ""), role_params
+        return role, role_params
 
     # --- public surface ---------------------------------------------------
     def call(self, messages: list[dict], tools_schema: list[dict]) -> LLMResponse:
@@ -116,15 +119,43 @@ class MockLLMGateway:
 
     # --- scripted dispatch ------------------------------------------------
     def _scripted_call(self, messages: list[dict]) -> LLMResponse:
-        if self._role == "planner" and self._mode == "join":
-            return self._join_call(messages)
         if self._role == "planner":
-            return self._planner_call()
+            return self._planner_call(messages)
         if self._role == "actor":
             return self._actor_call()
         return self._idle("Nothing to do for this role.")
 
-    def _planner_call(self) -> LLMResponse:
+    def _planner_call(self, messages: list[dict]) -> LLMResponse:
+        """Planner dispatch: initial scriptio spawns actors; reentrant scriptio writes answers.
+
+        The reentrant scriptio (§11.4) is the same role with no mode='join'.  We
+        detect it by the presence of ``{"key","answer"}`` pairs in the rendered
+        messages (the join_context loader injects child outcomes there).  When
+        detected, aggregate and write answers.json -- exactly what the old
+        mode='join' branch did, but now from the same role."""
+        # Check if this is a reentrant scriptio by scanning for child-outcome pairs.
+        blob = "\n".join(
+            m["content"] for m in messages
+            if isinstance(m, dict) and isinstance(m.get("content"), str)
+        )
+        has_child_outcomes = bool(_ANSWER_RE.search(blob))
+
+        if has_child_outcomes:
+            # Reentrant scriptio: aggregate child outcomes and write answers.json
+            if self._reentrant_written:
+                return self._idle("Aggregated answers already written.")
+            self._reentrant_written = True
+            answers = {key: int(val) for key, val in _ANSWER_RE.findall(blob)}
+            answers_path = (self._script or {}).get("answers_path", "answers.json")
+            return self._tool_response([
+                ToolCall(
+                    id=_cid(),
+                    name="write_file",
+                    arguments={"path": answers_path, "content": json.dumps(answers)},
+                )
+            ])
+
+        # Initial scriptio: spawn one actor per sub-problem.
         if self._planner_spawned:
             return self._idle("Spawned one actor per sub-problem.")
         self._planner_spawned = True
@@ -144,24 +175,6 @@ class MockLLMGateway:
         # The answer rides the completion summary; keep it a compact JSON blob so the
         # join can recover it from the rendered child-state line by regex.
         return self._idle(json.dumps({"key": key, "answer": answer}))
-
-    def _join_call(self, messages: list[dict]) -> LLMResponse:
-        if self._join_written:
-            return self._idle("Aggregated answers already written.")
-        self._join_written = True
-        blob = "\n".join(
-            m["content"] for m in messages
-            if isinstance(m, dict) and isinstance(m.get("content"), str)
-        )
-        answers = {key: int(val) for key, val in _ANSWER_RE.findall(blob)}
-        answers_path = (self._script or {}).get("answers_path", "answers.json")
-        return self._tool_response([
-            ToolCall(
-                id=_cid(),
-                name="write_file",
-                arguments={"path": answers_path, "content": json.dumps(answers)},
-            )
-        ])
 
     # --- response builders ------------------------------------------------
     def _idle(self, text: str) -> LLMResponse:

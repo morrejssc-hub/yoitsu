@@ -5,7 +5,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from yoitsu_contracts.artifact import ArtifactBinding
-from yoitsu_contracts.conditions import Condition, condition_from_data
 from yoitsu_contracts.config import JobContextConfig, AnalyzerVersion
 from yoitsu_contracts.events import EvalSpec, TaskResult
 
@@ -32,10 +31,9 @@ class SpawnedJob:
         init_branch: Starting branch.
         bundle_sha: Bundle repo commit SHA (12-char prefix).
         budget: Maximum cost for this task (task semantics field).
-        role_params: Role-internal behavior flags only (e.g. mode="join").
+        role_params: Role-internal behavior flags only (e.g. mode="fast").
         depends_on: Job IDs this job waits for.
         task_id: Reference to the task this job belongs to.
-        condition: Optional condition for conditional execution.
         job_context: Join/eval context configuration.
         parent_job_id: Job ID of the spawning parent.
         bundle: Bundle for this task (inherited, not overridable).
@@ -56,7 +54,6 @@ class SpawnedJob:
     role_params: dict[str, Any] = field(default_factory=dict)
     depends_on: frozenset[str] = field(default_factory=frozenset)
     task_id: str = ""
-    condition: Condition | None = None
     job_context: JobContextConfig = field(default_factory=JobContextConfig)
     parent_job_id: str = ""
     bundle: str = ""
@@ -64,7 +61,7 @@ class SpawnedJob:
     analyzer_version: AnalyzerVersion | None = None  # ADR-0017: three-party SHA
     kv_root: str = ""  # A2: per-spawn-tree shared KV root ("" => per-job isolation)
 
-    def to_enqueued_data(self, queue_state: str, condition_data: dict | None) -> dict[str, Any]:
+    def to_enqueued_data(self, queue_state: str) -> dict[str, Any]:
         """Generate SupervisorJobEnqueuedData dict from this job."""
         return {
             "job_id": self.job_id,
@@ -79,7 +76,6 @@ class SpawnedJob:
             "bundle_sha": self.bundle_sha or "",
             "budget": self.budget,
             "parent_job_id": self.parent_job_id,
-            "condition": condition_data,
             "job_context": self.job_context.model_dump(mode="json"),
             "queue_state": queue_state,
             "input_artifacts": [b.model_dump(mode="json") for b in self.input_artifacts],
@@ -87,7 +83,7 @@ class SpawnedJob:
             "kv_root": self.kv_root,
         }
 
-    def to_launched_data(self, runtime_kind: str, container_id: str, container_name: str, condition_data: dict | None) -> dict[str, Any]:
+    def to_launched_data(self, runtime_kind: str, container_id: str, container_name: str) -> dict[str, Any]:
         """Generate SupervisorJobLaunchedData dict from this job."""
         return {
             "job_id": self.job_id,
@@ -105,7 +101,6 @@ class SpawnedJob:
             "container_id": container_id,
             "container_name": container_name,
             "parent_job_id": self.parent_job_id,
-            "condition": condition_data,
             "input_artifacts": [b.model_dump(mode="json") for b in self.input_artifacts],
             "analyzer_version": self.analyzer_version.model_dump(mode="json") if self.analyzer_version else None,
             "kv_root": self.kv_root,
@@ -129,7 +124,6 @@ class SpawnedJob:
             bundle_sha=data.get("bundle_sha") or None,
             budget=data.get("budget", 0.0),
             task_id=data.get("task_id") or data["job_id"],
-            condition=condition_from_data(data.get("condition")),
             parent_job_id=data.get("parent_job_id", ""),
             job_context=JobContextConfig.model_validate(data.get("job_context", {})),
             input_artifacts=input_artifacts,
@@ -157,7 +151,7 @@ class SpawnDefaults:
     task_id: str = ""
     bundle: str = ""
     budget: float = 0.0  # ADR-0010: for budget_variance observation
-    kv_root: str = ""  # A2: shared KV root fallback when parent_job is None (M5)
+    kv_root: str = ""  # A2: shared KV root fallback when parent_job is None
 
 
 @dataclass

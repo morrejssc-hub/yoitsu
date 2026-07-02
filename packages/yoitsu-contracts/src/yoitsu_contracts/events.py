@@ -293,9 +293,9 @@ class SpawnTaskData(BaseModel):
 class SpawnRequestData(BaseEvent):
     event_type: ClassVar[str] = "agent.job.spawn_request"
     tasks: list[SpawnTaskData]
-    # all_complete is the sole join barrier (mechanism-not-policy;
-    # any_success / quorum / on_fail removed — those are policy, not primitive)
-    wait_for: str = "all_complete"
+    # No join barrier parameter: fork closure is join-all by nature (a fork fires
+    # when its inputs arrive), derived from the log by the reentrant parent — not a
+    # declarative wait_for/quorum knob (mechanism-not-policy; §11.4).
 
 
 class SupervisorJobLaunchedData(BaseEvent):
@@ -313,7 +313,6 @@ class SupervisorJobLaunchedData(BaseEvent):
     container_id: str = ""
     container_name: str = ""
     parent_job_id: str = ""
-    condition: dict | None = None
     input_artifacts: list[ArtifactBinding] = Field(default_factory=list)  # ADR-0013
 
 
@@ -329,7 +328,6 @@ class SupervisorJobEnqueuedData(BaseEvent):
     evo_sha: str = ""
     budget: float = Field(default=0.0, ge=0.0)  # ADR-0010: for budget_variance observation and replay fidelity
     parent_job_id: str = ""
-    condition: dict | None = None
     job_context: dict = Field(default_factory=dict)
     queue_state: Literal["ready", "pending", "cancelled"] = "ready"
     input_artifacts: list[ArtifactBinding] = Field(default_factory=list)  # ADR-0013

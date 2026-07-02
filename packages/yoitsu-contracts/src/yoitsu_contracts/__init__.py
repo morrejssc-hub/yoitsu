@@ -55,7 +55,7 @@ from .review_proposal import (
 from .config import BundleSource, TargetSource, FinalizeResult, EventData, AnalyzerVersion
 from .config import ControlPlaneContext, HostPathView, ContainerPathView
 from .events import SupervisorJobFailedData
-from .kv_backend import KvBackend, LocalFsKvBackend
+from .kv_backend import KvBackend, LocalFsKvBackend, VersionedLocalFsKvBackend
 
 __all__ = [
     "RoleMetadata",
@@ -100,4 +100,5 @@ __all__ = [
     # KV backend
     "KvBackend",
     "LocalFsKvBackend",
+    "VersionedLocalFsKvBackend",
 ]

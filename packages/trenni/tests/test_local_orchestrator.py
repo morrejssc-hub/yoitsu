@@ -2,9 +2,14 @@
 EventBus, using a fake backend that scripts what a palimpsest child would emit.
 
 Verifies that SpawnHandler.expand + Scheduler + the orchestrator produce the
-expected spawn-DAG in the JSONL (root planner -> 2 actors -> join), with the join
-launching only after both actors complete, and that parent->child edges are
-stamped on the supervisor.job.launched lineage events.
+expected spawn-DAG in the JSONL (root planner -> 2 actors -> reentrant parent),
+with the reentrant parent launching only after both actors complete, and that
+parent->child edges are stamped on the supervisor.job.launched lineage events.
+
+§11.4: The join IS the parent's next scriptio (reentrant parent).  There is no
+separate join job type or AllCondition scheduling primitive; the orchestrator checks
+all-children-terminal from the programmatic lineage log and launches the parent's
+next scriptio with child outcomes injected.
 """
 
 from __future__ import annotations
@@ -22,7 +27,12 @@ from trenni.runtime_types import ContainerState, JobHandle
 
 class FakeBackend:
     """Backend double: instead of running palimpsest, it publishes the scripted
-    event stream a child of the given role/mode would emit."""
+    event stream a child of the given role would emit.
+
+    §11.4: the reentrant parent is role='planner' with no mode='join'.  The
+    FakeBackend detects it by the presence of join context (job_context.join is
+    non-None and has child_task_ids) in the decoded config, and emits completed
+    without spawning new children so the round terminates."""
 
     def __init__(self, bus: EventBus, *, n_children: int = 2, fail_goals: frozenset[str] = frozenset()) -> None:
         self.bus = bus
@@ -35,12 +45,14 @@ class FakeBackend:
 
     async def prepare(self, spec) -> JobHandle:
         cfg = yaml.safe_load(base64.b64decode(spec.config_payload_b64).decode())
+        join_ctx = (cfg.get("context") or {}).get("join") or {}
         self._meta[spec.job_id] = {
             "job_id": cfg.get("job_id", spec.job_id),
             "task_id": cfg.get("task_id", ""),
             "role": cfg.get("role", ""),
-            "mode": (cfg.get("role_params") or {}).get("mode", ""),
             "goal": cfg.get("goal", ""),
+            # Detect reentrant parent: same role='planner' but has join context.
+            "is_reentrant": bool(join_ctx.get("child_task_ids")),
         }
         return JobHandle(job_id=spec.job_id, container_id=spec.container_name, container_name=spec.container_name)
 
@@ -53,14 +65,17 @@ class FakeBackend:
             )
 
     def _script(self, m: dict) -> list[dict]:
-        jid, tid, role, mode, goal = m["job_id"], m["task_id"], m["role"], m["mode"], m["goal"]
+        jid, tid, role, goal, is_reentrant = (
+            m["job_id"], m["task_id"], m["role"], m["goal"], m["is_reentrant"]
+        )
         evs = [{"type": "agent.job.started", "data": {"job_id": jid, "task_id": tid}}]
-        if role == "planner" and mode != "join":
+        # Initial planner (not reentrant): spawn N actors.
+        if role == "planner" and not is_reentrant:
             evs.append({"type": "agent.job.spawn_request", "data": {
                 "job_id": jid, "task_id": tid,
                 "tasks": [{"goal": f"work {i}", "role": "actor"} for i in range(self._n_children)],
-                "wait_for": "all_complete", "on_fail": "continue",
             }})
+        # Reentrant planner: no spawn — just complete to let the round finish.
         if goal in self._fail_goals:
             evs.append({"type": "agent.job.failed", "data": {"job_id": jid, "task_id": tid, "error": "boom"}})
         else:
@@ -88,6 +103,10 @@ def _local_config() -> TrenniConfig:
 
 
 async def test_planner_actor_round_builds_fork_join_dag(tmp_path):
+    """§11.4: root planner -> N actors -> reentrant parent (4 jobs total for N=2).
+
+    The declarative condition-gating subsystem is deleted, so lineage events carry
+    no 'condition' field at all. The reentrant parent job_id differs from the root."""
     log = tmp_path / "events.jsonl"
     bus = EventBus(JsonlSink(log))
     backend = FakeBackend(bus)
@@ -102,27 +121,40 @@ async def test_planner_actor_round_builds_fork_join_dag(tmp_path):
     launched = [r["data"] for r in rows if r["type"] == "supervisor.job.launched"]
     by_id = {d["job_id"]: d for d in launched}
 
-    # 4 jobs launched: root planner + 2 actors + 1 join.
-    assert len(launched) == 4
+    # 4 jobs: root planner + 2 actors + 1 reentrant parent (continuation).
+    assert len(launched) == 4, [d["job_id"] for d in launched]
+
     roots = [d for d in launched if d["parent_job_id"] == ""]
     assert len(roots) == 1 and roots[0]["role"] == "planner"
     root_id = roots[0]["job_id"]
 
-    children = [d for d in launched if d["parent_job_id"] == root_id]
-    assert len(children) == 3  # 2 actors + 1 join, all parented to root
-    actors = [d for d in children if d["role"] == "actor"]
-    joins = [d for d in children if d["role"] == "planner"]
+    # 2 actors are direct children of the root
+    actors = [d for d in launched if d["parent_job_id"] == root_id and d["role"] == "actor"]
     assert len(actors) == 2
-    assert len(joins) == 1
-    # the join carries an AllCondition over the two actor task ids
-    assert joins[0]["condition"] is not None and joins[0]["condition"]["kind"] == "all"
 
-    # every job reported completion
+    # 1 reentrant parent job is also a child of root (same parent_job_id)
+    reentrant_planners = [d for d in launched if d["parent_job_id"] == root_id and d["role"] == "planner"]
+    assert len(reentrant_planners) == 1
+
+    # Reentrant parent has a different job_id from the root
+    assert reentrant_planners[0]["job_id"] != root_id
+
+    # The condition-gating subsystem is deleted: no lineage event carries a
+    # 'condition' field (regression guard for the cut).
+    for d in launched:
+        assert "condition" not in d, (
+            f"Job {d['job_id']} unexpectedly still carries a 'condition' field: {d.get('condition')}"
+        )
+
+    # Every job reported completion (root + actors + reentrant)
     completed = {r["data"]["job_id"] for r in rows if r["type"] == "agent.job.completed"}
-    assert {root_id, *(a["job_id"] for a in actors), joins[0]["job_id"]} <= completed
+    assert root_id in completed
+    assert all(a["job_id"] in completed for a in actors)
+    assert reentrant_planners[0]["job_id"] in completed
 
 
-async def test_join_launches_after_both_actors_complete(tmp_path):
+async def test_parent_relaunches_after_both_actors_complete(tmp_path):
+    """§11.4: the reentrant parent is launched only after both actor completions."""
     log = tmp_path / "events.jsonl"
     bus = EventBus(JsonlSink(log))
     backend = FakeBackend(bus)
@@ -135,19 +167,24 @@ async def test_join_launches_after_both_actors_complete(tmp_path):
     rows = [json.loads(line) for line in log.read_text().splitlines() if line]
     seq = [(r["type"], r["data"].get("job_id", ""), r["data"].get("role", "")) for r in rows]
 
-    join_id = next(d["job_id"] for r in rows if r["type"] == "supervisor.job.launched"
-                   for d in [r["data"]] if d["role"] == "planner" and d["parent_job_id"] != "")
-    actor_completions = [i for i, (t, _j, _r) in enumerate(seq) if t == "agent.job.completed"]
-    join_launch_idx = next(i for i, (t, j, _r) in enumerate(seq)
-                           if t == "supervisor.job.launched" and j == join_id)
+    # Find the reentrant parent (planner with non-empty parent_job_id)
+    reentrant_id = next(
+        d["job_id"] for r in rows if r["type"] == "supervisor.job.launched"
+        for d in [r["data"]] if d["role"] == "planner" and d["parent_job_id"] != ""
+    )
+    actor_completion_indices = [i for i, (t, _j, _r) in enumerate(seq) if t == "agent.job.completed"]
+    reentrant_launch_idx = next(
+        i for i, (t, j, _r) in enumerate(seq)
+        if t == "supervisor.job.launched" and j == reentrant_id
+    )
 
-    # the join is launched only after at least two actor completions precede it
-    completions_before_join = [i for i in actor_completions if i < join_launch_idx]
-    assert len(completions_before_join) >= 2
+    # The reentrant parent is launched only after at least 2 actor completions
+    completions_before_reentrant = [i for i in actor_completion_indices if i < reentrant_launch_idx]
+    assert len(completions_before_reentrant) >= 2
 
 
 async def test_planner_with_no_children_terminates(tmp_path):
-    # A planner that spawns nothing just completes; no join is created.
+    """A planner that spawns nothing just completes; no reentrant parent is created."""
     log = tmp_path / "events.jsonl"
     bus = EventBus(JsonlSink(log))
     backend = FakeBackend(bus, n_children=0)
@@ -159,12 +196,11 @@ async def test_planner_with_no_children_terminates(tmp_path):
 
     rows = [json.loads(line) for line in log.read_text().splitlines() if line]
     launched = [r["data"] for r in rows if r["type"] == "supervisor.job.launched"]
-    assert len(launched) == 1  # only the root planner; no children, no join
+    assert len(launched) == 1  # only the root planner; no children, no reentrant parent
 
 
-async def test_failed_actor_still_triggers_join(tmp_path):
-    # wait_for=all_complete => join condition is TaskIsCondition(state="terminal"),
-    # and "failed" is terminal, so a failing actor must NOT block the join.
+async def test_failed_actor_still_triggers_parent_relaunch(tmp_path):
+    """§11.4: all-terminal includes failed; a failing actor must NOT block the relaunch."""
     log = tmp_path / "events.jsonl"
     bus = EventBus(JsonlSink(log))
     backend = FakeBackend(bus, n_children=2, fail_goals=frozenset({"work 0"}))
@@ -176,9 +212,43 @@ async def test_failed_actor_still_triggers_join(tmp_path):
 
     rows = [json.loads(line) for line in log.read_text().splitlines() if line]
     launched = [r["data"] for r in rows if r["type"] == "supervisor.job.launched"]
-    # join still launched despite one actor failing
-    joins = [d for d in launched if d["role"] == "planner" and d["parent_job_id"] != ""]
-    assert len(joins) == 1
-    # exactly one actor failed, one completed
+    # Reentrant parent still launches despite one actor failing
+    reentrant = [d for d in launched if d["role"] == "planner" and d["parent_job_id"] != ""]
+    assert len(reentrant) == 1
+    # Exactly one actor failed, one completed
     failed = [r for r in rows if r["type"] == "agent.job.failed"]
     assert len(failed) == 1
+
+
+async def test_all_jobs_carry_same_kv_root(tmp_path):
+    """§11.1: every job in the spawn-tree (root, actors, reentrant parent) must carry the
+    same non-empty kv_root, generated once at the root spawn."""
+    log = tmp_path / "events.jsonl"
+    bus = EventBus(JsonlSink(log))
+
+    # Extend FakeBackend to capture each spec's env
+    captured_envs: list[dict] = []
+
+    class CapturingBackend(FakeBackend):
+        async def prepare(self, spec):
+            captured_envs.append(dict(spec.env))
+            return await super().prepare(spec)
+
+    backend = CapturingBackend(bus, n_children=2)
+    orch = LocalOrchestrator(config=_local_config(), backend=backend, bus=bus)
+    bus.set_control(orch.control_types, orch.on_event)
+    bus.start()
+    await orch.run_round(task_id="t5", goal="g", role="planner", timeout=10.0)
+    await bus.stop()
+
+    # 4 jobs total (root + 2 actors + reentrant parent) — each must expose YOITSU_KV_ROOT
+    assert len(captured_envs) == 4, f"Expected 4 job envs, got {len(captured_envs)}"
+    kv_roots = [env.get("YOITSU_KV_ROOT", "") for env in captured_envs]
+    assert all(r for r in kv_roots), f"Some jobs have empty YOITSU_KV_ROOT: {kv_roots}"
+    assert len(set(kv_roots)) == 1, f"Jobs have different kv_root values: {kv_roots}"
+
+    # The orchestrator's internal state must also reflect the same root
+    all_jobs = list(orch.state.jobs_by_id.values())
+    job_kv_roots = [j.kv_root for j in all_jobs]
+    assert all(r for r in job_kv_roots), f"Some SpawnedJobs have empty kv_root: {job_kv_roots}"
+    assert len(set(job_kv_roots)) == 1, f"SpawnedJobs have different kv_root: {job_kv_roots}"

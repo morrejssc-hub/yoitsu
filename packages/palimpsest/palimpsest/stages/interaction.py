@@ -16,16 +16,33 @@ from __future__ import annotations
 #    summary; a confirmation prompt gives the agent one chance to resume.
 # ---------------------------------------------------------------------------
 
+import os
+import signal
+import threading
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Callable
 
 from loguru import logger
 
 from palimpsest.runtime.llm import LLMGateway
-from palimpsest.runtime.tools import UnifiedToolGateway
+from palimpsest.runtime.tools import ToolResult, UnifiedToolGateway
 
 if TYPE_CHECKING:
     from palimpsest.runtime.context import RuntimeContext
+
+
+# ---------------------------------------------------------------------------
+# Endgame constants (§2.8)
+# ---------------------------------------------------------------------------
+
+_ENDGAME_PROMPT = (
+    "Budget nearly exhausted. Please summarize your work so far and exit "
+    "without spawning new tasks. This is your last response."
+)
+
+# Tools that are blocked during the endgame round (§2.8: "工具面归零:只许文本输出,
+# 不许 spawn / kv 写"). Read-only tools (kv_get, kv_list) remain allowed.
+_ENDGAME_BLOCKED_TOOLS = frozenset({"spawn", "kv_put"})
 
 
 # ---------------------------------------------------------------------------
@@ -138,6 +155,60 @@ def _budget_exhausted_summary(reason: str, budget: dict, candidate_summary: str 
     return reason_messages.get(reason, "Budget exhausted.")
 
 
+def _run_endgame_call(
+    llm: LLMGateway,
+    context: dict,
+    messages: list[dict],
+    timeout_seconds: float,
+) -> str:
+    """Make one final LLM call with no tools, capturing the summary text (§2.8).
+
+    Wrapped in a threading.Timer watchdog: if the call hangs past *timeout_seconds*,
+    SIGKILL is sent to the current process (guaranteeing §2.6 "process exit = terminal").
+
+    Returns the summary string (possibly "endgame timed out" if watchdog fired).
+    """
+    result: list[str] = []
+    exception: list[BaseException] = []
+
+    def _do_call() -> None:
+        try:
+            response = llm.call(
+                [{"role": "system", "content": context["system"]}] + messages,
+                [],  # no tools during endgame (§2.8)
+            )
+            result.append((response.text or "").strip() or "endgame: no summary produced")
+        except Exception as exc:  # noqa: BLE001
+            exception.append(exc)
+
+    # Watchdog: SIGKILL after timeout_seconds. On Linux this sends SIGKILL to the
+    # current process so the whole scriptio exits — palimpsest sees process exit →
+    # procedural terminal (§2.6). On non-Linux, fallback: raise in _do_call thread
+    # (the SIGKILL is unavailable; still best-effort).
+    def _watchdog() -> None:
+        logger.error(
+            f"Endgame LLM call timed out after {timeout_seconds}s; sending SIGKILL"
+        )
+        try:
+            os.kill(os.getpid(), signal.SIGKILL)
+        except Exception:  # noqa: BLE001
+            pass  # unreachable on Linux
+
+    timer = threading.Timer(timeout_seconds, _watchdog)
+    timer.daemon = True
+    timer.start()
+    try:
+        _do_call()
+    finally:
+        timer.cancel()
+
+    if exception:
+        logger.error(f"Endgame LLM call raised: {exception[0]}")
+        return "endgame timed out"
+
+    return result[0] if result else "endgame timed out"
+
+
 def run_interaction_loop(
     job_id: str,
     context: dict,
@@ -153,10 +224,12 @@ def run_interaction_loop(
     Completion is determined by the runtime:
       - LLM stops calling tools → confirm once, then end using the first idle summary
       - Any enforced budget is exhausted → end with status=partial, code=budget_exhausted
+      - Budget hits reserve line → endgame round: inject summarize prompt, one final
+        LLM call (no tools), emit summary, exit (§2.8)
 
     ADR-0011: runtime_context is passed to tools.execute() for injection into tool calls.
     """
-    
+
     if messages is None:
         messages = [{"role": "user", "content": context["task"]}]
     else:
@@ -168,10 +241,34 @@ def run_interaction_loop(
     idle_confirmation_pending = False
     candidate_summary: str | None = None
     loop_warnings = _build_loop_warnings()
+    _in_endgame = False
 
     while True:
         budget_reason = llm.budget_exhausted()
         budget = llm.budget_remaining()
+
+        # ----------------------------------------------------------------
+        # Endgame round (§2.8): reserve line reached — inject summarize
+        # prompt, make ONE final call with no tools, then exit.
+        # ----------------------------------------------------------------
+        if budget_reason == "endgame" and not _in_endgame:
+            _in_endgame = True
+            llm.mark_endgame_fired()
+            logger.warning("Budget reserve line reached; entering endgame round")
+            messages.append({"role": "user", "content": _ENDGAME_PROMPT})
+            endgame_timeout = getattr(
+                getattr(llm, "_config", None), "endgame_timeout_seconds", 30.0
+            )
+            endgame_summary = _run_endgame_call(llm, context, messages, endgame_timeout)
+            logger.info(f"Endgame summary captured ({len(endgame_summary)} chars)")
+            return {
+                "summary": endgame_summary[:4096],
+                "status": "partial",
+                "code": "budget_exhausted",
+                "budget_dim": "endgame",
+                "messages": messages,
+            }
+
         if budget_reason:
             logger.warning(f"Stopping interaction loop due to budget exhaustion: {budget_reason}")
             return {
@@ -195,6 +292,10 @@ def run_interaction_loop(
             f"(next_iteration={_dimension(budget, 'iterations').get('used', 0) + 1})"
         )
 
+        # During endgame (if somehow we re-enter the loop after endgame started —
+        # e.g. the agent called tools during the endgame call itself, which should
+        # not happen since we pass tools_schema=[] — block spawn and kv_put as a
+        # defence-in-depth guard at the tool execution level too.
         response = llm.call(
             [{"role": "system", "content": context["system"]}] + messages,
             tools.schema(),
@@ -230,5 +331,19 @@ def run_interaction_loop(
         idle_confirmation_pending = False
         candidate_summary = None
         for tc in response.tool_calls:
+            # Block spawn and kv_put during endgame (§2.8). This path handles the
+            # case where tools were supplied despite _in_endgame (defence-in-depth).
+            if _in_endgame and tc.name in _ENDGAME_BLOCKED_TOOLS:
+                logger.warning(
+                    f"Tool '{tc.name}' blocked during endgame round (§2.8)"
+                )
+                blocked_result = ToolResult(
+                    success=False,
+                    output=f"Endgame: {tc.name} is not allowed during the endgame round.",
+                )
+                messages.append(
+                    {"role": "tool", "tool_call_id": tc.id, "content": blocked_result.output}
+                )
+                continue
             result = tools.execute(tc.name, tc.id, tc.arguments, workspace_path, runtime_context=runtime_context)
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": result.output})

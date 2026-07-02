@@ -53,6 +53,10 @@ class LLMGateway(ABC):
     def budget_remaining(self) -> dict[str, dict[str, int | float | bool | None]]:
         return {}
 
+    def mark_endgame_fired(self) -> None:
+        """Mark that the endgame round has been entered. No-op on base gateway."""
+        pass
+
 
 class UnifiedLLMGateway(LLMGateway):
     """Unified Native LLM Gateway routing between OpenAI and Anthropic SDKs.
@@ -80,6 +84,9 @@ class UnifiedLLMGateway(LLMGateway):
         self.total_input_tokens = 0
         self.total_output_tokens = 0
         self.total_cost = 0.0
+        # Endgame tracking: set True after the loop enters the endgame round (§2.8)
+        # so budget_exhausted() no longer returns "endgame" on subsequent calls.
+        self._endgame_fired = False
         self._pricing = self._lookup_model_pricing(config.model)
         self._cost_tracking_state = self._compute_cost_tracking_state(config, self._pricing)
         provider_default_env = "ANTHROPIC_API_KEY" if config.model.startswith("claude-") else "OPENAI_API_KEY"
@@ -153,16 +160,37 @@ class UnifiedLLMGateway(LLMGateway):
     def budget_exhausted(self) -> str | None:
         """Check if any system backstop is exhausted.
 
-        Per ADR-0004 D1, D7: cost is NOT an enforcement dimension.
-        Termination triggers: credit (delegated iteration budget), iterations_hard,
-        input_tokens, output_tokens. Cost tracking remains active for observation
-        but not enforcement.
+        Credit = amount (§2.1, architecture §7): the dollar gate lives in
+        max_total_cost; termination is decoupled from credit (§2.6).
+        WRC / double-facet / iteration-conserved credit was rejected 2026-07-01.
+
+        Enforcement dimensions: max_total_cost (credit gate), max_iterations_hard
+        (global safety backstop), input_tokens, output_tokens.
+
+        Returns "endgame" when cost reaches the reserve line (§2.8):
+        max_total_cost * (1 - endgame_reserve_fraction). The caller (interaction
+        loop) uses this to enter the endgame round before the hard "cost" kill.
+        "endgame" fires ONLY once per gateway instance — after the endgame round
+        the caller must call llm.call() with no tools; on the next budget_exhausted()
+        call it will return "cost" to hard-kill.
         """
         if (
-            self._config.max_iterations_budget > 0
-            and self.total_iterations >= self._config.max_iterations_budget
+            self._config.max_total_cost > 0
+            and self.total_cost >= self._config.max_total_cost
         ):
-            return "credit_exhausted"
+            return "cost"
+        # Endgame reserve line (§2.8): fires before hard kill so the loop can
+        # inject one final summarization call. Gated on reserve_fraction > 0.
+        if (
+            self._config.max_total_cost > 0
+            and self._config.endgame_reserve_fraction > 0
+            and not self._endgame_fired
+        ):
+            reserve_line = self._config.max_total_cost * (
+                1.0 - self._config.endgame_reserve_fraction
+            )
+            if self.total_cost >= reserve_line:
+                return "endgame"
         if self._config.max_iterations_hard > 0 and self.total_iterations >= self._config.max_iterations_hard:
             return "max_iterations_hard"
         if (
@@ -175,9 +203,12 @@ class UnifiedLLMGateway(LLMGateway):
             and self.total_output_tokens >= self._config.max_total_output_tokens
         ):
             return "output_tokens"
-        # NOTE: cost is intentionally NOT checked here per ADR-0004
-        # Cost tracking remains active for observation but not enforcement
         return None
+
+    def mark_endgame_fired(self) -> None:
+        """Called by the interaction loop after entering endgame, so budget_exhausted()
+        no longer returns 'endgame' on subsequent calls (falls through to 'cost')."""
+        self._endgame_fired = True
 
     def budget_remaining(self) -> dict[str, dict[str, int | float | bool | None]]:
         return {
@@ -212,7 +243,6 @@ class UnifiedLLMGateway(LLMGateway):
         cost_estimate = self._estimate_cost(response.input_tokens, response.output_tokens)
         if cost_estimate is not None:
             self.total_cost += cost_estimate
-        self.total_cost += self._iteration_penalty_cost(self.total_iterations)
 
     @classmethod
     def _lookup_model_pricing(cls, model: str) -> tuple[float, float] | None:
@@ -246,13 +276,6 @@ class UnifiedLLMGateway(LLMGateway):
 
     def _cost_budget_enabled(self) -> bool:
         return self._cost_tracking_state != "disabled"
-
-    def _iteration_penalty_cost(self, iteration: int) -> float:
-        threshold = max(0, self._config.max_iterations)
-        penalty = max(0.0, self._config.iteration_penalty_cost)
-        if threshold <= 0 or penalty <= 0.0 or iteration <= threshold:
-            return 0.0
-        return penalty
 
     @staticmethod
     def _budget_state(

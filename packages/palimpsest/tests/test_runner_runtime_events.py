@@ -211,10 +211,10 @@ def test_runner_no_needs_emits_completed_with_empty_git_ref(tmp_path):
     assert completed[-1].git_ref == ""
 
 
-def test_runner_propagates_credit_exhausted_budget_dim(tmp_path):
-    """A scriptio that exits because its delegated credit ran out must carry the
-    typed budget_dim 'credit_exhausted' on JobCompletedData, so the WIP/partial
-    reason is identifiable downstream (vs the operational cost/hard backstops)."""
+def test_runner_propagates_cost_credit_gate_budget_dim(tmp_path):
+    """A scriptio that exits because its credit (max_total_cost) was exhausted must
+    carry budget_dim 'cost' on JobCompletedData. Credit = amount (§2.1): the dollar-
+    denominated resource gate, not the rejected WRC iteration-conserved credit."""
     emitter = RecordingEmitter()
     config = JobConfig(job_id="job-1", task="x")
     spec = _spec()
@@ -224,7 +224,7 @@ def test_runner_propagates_credit_exhausted_budget_dim(tmp_path):
         return_value={
             "status": "partial",
             "code": "budget_exhausted",
-            "budget_dim": "credit_exhausted",
+            "budget_dim": "cost",
             "summary": "wip",
             "messages": [],
         }
@@ -236,4 +236,4 @@ def test_runner_propagates_credit_exhausted_budget_dim(tmp_path):
     completed = [event for event in emitter.events if isinstance(event, JobCompletedData)]
     assert completed
     assert completed[-1].code == "budget_exhausted"
-    assert completed[-1].budget_dim == "credit_exhausted"
+    assert completed[-1].budget_dim == "cost"
