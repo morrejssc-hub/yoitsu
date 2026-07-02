@@ -505,7 +505,7 @@ class UnifiedToolGateway:
 
     Capability tools are passed as *capability_tools* — a flat list of
     callables that already carry __tool_schema__ and __is_tool__ attributes
-    (built by the capability's tools() method via _make_kv_get / _make_kv_put
+    (built by the capability's tools() method via _make_read_file / _make_write_file
     or analogous helpers).  They are merged AFTER builtin+bundle; a duplicate
     name raises ValueError to catch misconfiguration early.
     """

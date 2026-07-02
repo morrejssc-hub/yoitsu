@@ -39,7 +39,10 @@ def test_round_scores_perfect(tmp_path):
     assert res.score_value == 1.0
     assert res.answers == res.task.ground_truth
 
-    # The reentrant parent actually wrote the aggregated deliverable to disk.
+    # Deliverable-via-summary (D8): the reentrant parent rides the aggregated
+    # answers on its completion summary; the harness recovers them and materializes
+    # the canonical deliverable at run_dir/answers.json (the agent cannot write here
+    # — SharedDirCapability path confinement).
     assert res.answers_path.is_file()
 
     # Spawn DAG: root agent + 3 leaf agents + 1 reentrant agent = 5 total.

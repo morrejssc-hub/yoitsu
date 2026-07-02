@@ -107,7 +107,7 @@ class LocalOrchestrator:
         self._spawn_seq = 0
         self._lock = asyncio.Lock()                 # serialize event handling
         self._done = asyncio.Event()
-        self._tree_kv_root: str = ""               # per-spawn-tree shared KV root (§11.1)
+        self._tree_shared_root: str = ""            # per-spawn-tree shared directory root (§11.1)
         # §11.4: parent_job_id -> list of child task_ids for that fork.
         # Populated in _handle_spawn; used to check all-terminal on child exit.
         self._children_by_parent: dict[str, list[str]] = {}
@@ -126,15 +126,15 @@ class LocalOrchestrator:
         work_root: str = "",
     ) -> None:
         """Launch the root job and drive the round to completion."""
-        # §11.1: mint a fresh per-spawn-tree KV root at the root spawn.
-        # All descendants inherit this same root so they share one blackboard.
-        # Scoped under work_root/kv/<task_id>/ when a work_root is supplied;
-        # falls back to /tmp/yoitsu-kv/<task_id>/<uuid> when not.
-        kv_tree_id = uuid.uuid4().hex
+        # §11.1: mint a fresh per-spawn-tree shared root at the root spawn.
+        # All descendants inherit this same root so they share one directory.
+        # Scoped under work_root/shared/<task_id>/ when a work_root is supplied;
+        # falls back to /tmp/yoitsu-shared/<task_id>/<uuid> when not.
+        shared_tree_id = uuid.uuid4().hex
         if work_root:
-            self._tree_kv_root = str(Path(work_root) / "kv" / task_id / kv_tree_id)
+            self._tree_shared_root = str(Path(work_root) / "shared" / task_id / shared_tree_id)
         else:
-            self._tree_kv_root = str(Path("/tmp") / "yoitsu-kv" / task_id / kv_tree_id)
+            self._tree_shared_root = str(Path("/tmp") / "yoitsu-shared" / task_id / shared_tree_id)
 
         root = SpawnedJob(
             job_id=f"{task_id}-root",
@@ -148,7 +148,7 @@ class LocalOrchestrator:
             task_id=task_id,
             bundle=bundle,
             parent_job_id="",
-            kv_root=self._tree_kv_root,
+            shared_root=self._tree_shared_root,
         )
         self.state.jobs_by_id[root.job_id] = root
         async with self._lock:
@@ -177,17 +177,17 @@ class LocalOrchestrator:
         ev = _EventLike(id=f"{parent_job_id}:spawn:{self._spawn_seq}", data=data)
         plan = self.spawn_handler.expand(ev)
 
-        # §11.1: propagate the spawn-tree KV root to all jobs produced by this
-        # spawn event.  The parent job's kv_root is the authoritative value; if
-        # the parent is not found (shouldn't happen) fall back to _tree_kv_root.
+        # §11.1: propagate the spawn-tree shared root to all jobs produced by this
+        # spawn event.  The parent job's shared_root is the authoritative value; if
+        # the parent is not found (shouldn't happen) fall back to _tree_shared_root.
         parent_job = self.state.jobs_by_id.get(parent_job_id)
-        inherited_kv_root = (
-            parent_job.kv_root if parent_job and parent_job.kv_root
-            else self._tree_kv_root
+        inherited_shared_root = (
+            parent_job.shared_root if parent_job and parent_job.shared_root
+            else self._tree_shared_root
         )
         for job in plan.jobs:
-            if not job.kv_root:
-                job.kv_root = inherited_kv_root
+            if not job.shared_root:
+                job.shared_root = inherited_shared_root
 
         # §11.4: record the parent -> child task_id mapping so that when a child
         # exits we can check whether all siblings are terminal.
@@ -339,7 +339,7 @@ class LocalOrchestrator:
             ),
             parent_job_id=parent_job_id,
             bundle=parent_job.bundle,
-            kv_root=parent_job.kv_root,
+            shared_root=parent_job.shared_root,
         )
         self.state.jobs_by_id[continuation.job_id] = continuation
         self._emit_lineage("supervisor.job.enqueued", continuation)
@@ -367,11 +367,11 @@ class LocalOrchestrator:
         )
 
     async def _launch_job(self, job: SpawnedJob) -> None:
-        # §11.1: inject the per-spawn-tree KV root as an env var so the child
-        # runner can populate cap_ctx.resources['kv_root'] before capability setup.
+        # §11.1: inject the per-spawn-tree shared root as an env var so the child
+        # runner can populate cap_ctx.resources['shared_root'] before capability setup.
         extra_env: dict[str, str] | None = None
-        if job.kv_root:
-            extra_env = {"YOITSU_KV_ROOT": job.kv_root}
+        if job.shared_root:
+            extra_env = {"YOITSU_SHARED_ROOT": job.shared_root}
         spec = self.builder.build(
             job_id=job.job_id,
             task_id=job.task_id or job.job_id,

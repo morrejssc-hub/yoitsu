@@ -41,8 +41,8 @@ _ENDGAME_PROMPT = (
 )
 
 # Tools that are blocked during the endgame round (§2.8: "工具面归零:只许文本输出,
-# 不许 spawn / kv 写"). Read-only tools (kv_get, kv_list) remain allowed.
-_ENDGAME_BLOCKED_TOOLS = frozenset({"spawn", "kv_put"})
+# 不许 spawn / 写"). Read-only tools (read_file, list_files) remain allowed.
+_ENDGAME_BLOCKED_TOOLS = frozenset({"spawn", "write_file"})
 
 
 # ---------------------------------------------------------------------------
@@ -294,7 +294,7 @@ def run_interaction_loop(
 
         # During endgame (if somehow we re-enter the loop after endgame started —
         # e.g. the agent called tools during the endgame call itself, which should
-        # not happen since we pass tools_schema=[] — block spawn and kv_put as a
+        # not happen since we pass tools_schema=[] — block spawn and write_file as a
         # defence-in-depth guard at the tool execution level too.
         response = llm.call(
             [{"role": "system", "content": context["system"]}] + messages,
@@ -332,7 +332,7 @@ def run_interaction_loop(
         candidate_summary = None
         spawned = False
         for tc in response.tool_calls:
-            # Block spawn and kv_put during endgame (§2.8). This path handles the
+            # Block spawn and write_file during endgame (§2.8). This path handles the
             # case where tools were supplied despite _in_endgame (defence-in-depth).
             if _in_endgame and tc.name in _ENDGAME_BLOCKED_TOOLS:
                 logger.warning(

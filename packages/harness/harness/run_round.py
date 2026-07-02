@@ -12,13 +12,15 @@ Data flow for one round (C1 single-role, §2.5):
      LLM emits one ``spawn`` carrying N agent sub-tasks (leaf agents, one per
      sub-problem).
   2. The orchestrator fans out N leaf agent subprocesses. Each leaf agent's mock
-     emits a ``kv_put`` (shared-board write) then idles with its answer summary.
+     emits a ``write_file`` to ``shared/<key>`` (shared-dir write) then idles
+     with its answer summary.
   3. record-then-act means each leaf agent's ``agent.job.completed`` is on disk
      before the orchestrator reacts, so when all leaf agents are terminal the
      orchestrator launches the ROOT AGENT's next scriptio (reentrant, §11.4),
      rehydrating the children's outcomes from the JSONL into its context.
-  4. The reentrant agent scriptio emits a ``kv_get`` (shared-board read) then
-     aggregates the children's answers and writes ``answers.json``.
+  4. The reentrant agent scriptio emits a ``read_file`` from ``shared/<key>``
+     (shared-dir read) then aggregates the children's answers and writes
+     ``answers.json``.
   5. This shell scores ``answers.json`` against the task ground truth and
      publishes one ``evaluation.score`` event onto the same lineage plane -- so
      the DAG edges and the score land in one log.
@@ -221,6 +223,13 @@ async def run_round(
         answers = read_answers_file(answers_path)
         if not answers:
             answers = _recover_answers_from_log(log_path, task.answer_keys)
+        # Materialize the resolved answers as the canonical run deliverable at a
+        # known path. The agent writes its deliverable inside its own workspace
+        # (and rides the summary channel, D8); the harness owns run_dir and the
+        # agent cannot write here (SharedDirCapability path confinement), so the
+        # harness persists the recovered answers itself.
+        if answers:
+            answers_path.write_text(json.dumps(answers))
         result = score(answers, task.ground_truth)
         publish_score(bus, result, task_id=task.task_id, seed=seed)
     finally:

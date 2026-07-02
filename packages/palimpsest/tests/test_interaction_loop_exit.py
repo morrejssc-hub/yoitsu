@@ -337,20 +337,20 @@ def test_spawn_is_scriptio_terminal():
     assert "budget_dim" not in result
 
 
-def test_endgame_kv_put_blocked_kv_get_allowed():
-    """kv_put is blocked during endgame; kv_get is allowed (read-only tools pass through).
+def test_endgame_write_blocked_read_allowed():
+    """write_file is blocked during endgame; read_file is allowed (read-only tools pass through).
 
     We use a custom LLM that: (1) fires endgame immediately; (2) on the endgame
-    call attempts kv_put AND kv_get — but since endgame call uses tools_schema=[],
+    call attempts write_file AND read_file — but since endgame call uses tools_schema=[],
     only text comes back. The key test is the _ENDGAME_BLOCKED_TOOLS set:
-    spawn and kv_put are in it; kv_get is NOT.
+    spawn and write_file are in it; read_file is NOT.
     """
     from palimpsest.stages.interaction import _ENDGAME_BLOCKED_TOOLS
 
     assert "spawn" in _ENDGAME_BLOCKED_TOOLS
-    assert "kv_put" in _ENDGAME_BLOCKED_TOOLS
-    assert "kv_get" not in _ENDGAME_BLOCKED_TOOLS
-    assert "kv_list" not in _ENDGAME_BLOCKED_TOOLS
+    assert "write_file" in _ENDGAME_BLOCKED_TOOLS
+    assert "read_file" not in _ENDGAME_BLOCKED_TOOLS
+    assert "list_files" not in _ENDGAME_BLOCKED_TOOLS
 
 
 def test_endgame_non_endgame_budget_exhausted_unchanged():

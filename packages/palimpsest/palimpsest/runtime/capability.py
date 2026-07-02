@@ -14,9 +14,11 @@ runtime calls get_capability_tools() which returns [] when tools() is absent.
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import hashlib
 import os
+import shutil
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,7 +27,6 @@ from typing import Protocol, runtime_checkable, Any, Callable
 from loguru import logger
 
 from yoitsu_contracts import FinalizeResult, EventData, AnalyzerVersion, TargetSource
-from yoitsu_contracts.kv_backend import LocalFsKvBackend, VersionedLocalFsKvBackend
 
 
 # ---------------------------------------------------------------------------
@@ -73,47 +74,84 @@ def _atomic_write_int(path: Path, value: int) -> None:
         raise
 
 
+@contextlib.contextmanager
+def _flush_lock(shared_root: Path):
+    """Hold the cross-process flush lock (fcntl.flock LOCK_EX) on shared_root.
+
+    Callers may hold this across BOTH seq allocation AND the subsequent on-disk
+    os.replace writes, so that for concurrent sibling finalizes on the same file
+    the higher-seq write is also the later on-disk write (seq order == disk order,
+    §11.2 last-flush-wins). Do NOT nest this within the same process (flock on a
+    second OFD would self-deadlock); use _allocate_flush_seqs_locked while held.
+    """
+    shared_root.mkdir(parents=True, exist_ok=True)
+    lock_path = shared_root / _FLUSH_SEQ_LOCK_FILENAME
+    lock_fd = open(lock_path, "w")  # noqa: WPS515 — intentional open kept alive
+    try:
+        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_UN)
+        lock_fd.close()
+
+
+def _allocate_flush_seqs_locked(shared_root: Path, count: int) -> list[int]:
+    """Allocate *count* consecutive seqs assuming the flush lock is already held.
+
+    Returns [start, ..., start+count-1] where start == prior_counter + 1.
+    Caller MUST be inside a `with _flush_lock(shared_root):` block.
+    """
+    if count == 0:
+        return []
+    seq_path = shared_root / _FLUSH_SEQ_FILENAME
+    current = int(seq_path.read_text().strip() or "0") if seq_path.exists() else 0
+    start = current + 1
+    new_current = current + count
+    _atomic_write_int(seq_path, new_current)
+    return list(range(start, new_current + 1))
+
+
 def _allocate_flush_seqs(shared_root: Path, count: int) -> list[int]:
     """Atomically allocate *count* monotonic seq numbers from the shared counter.
 
     Returns a list of *count* consecutive integers [start, start+1, ..., start+count-1]
     where start is the first newly-allocated seq (counter before == start-1).
 
-    Uses fcntl.flock(LOCK_EX) on a lock file so two OS processes sharing the same
+    Acquires the flush lock for the duration so two OS processes sharing the same
     shared_root on disk cannot race.  Counter file is plain integer text.
 
     When count==0, returns [] without touching the filesystem.
     """
     if count == 0:
         return []
+    with _flush_lock(shared_root):
+        return _allocate_flush_seqs_locked(shared_root, count)
 
-    shared_root.mkdir(parents=True, exist_ok=True)
-    lock_path = shared_root / _FLUSH_SEQ_LOCK_FILENAME
-    seq_path = shared_root / _FLUSH_SEQ_FILENAME
 
-    lock_fd = open(lock_path, "w")  # noqa: WPS515 — intentional open kept alive
-    try:
-        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX)
-        # Read current value
-        if seq_path.exists():
-            current = int(seq_path.read_text().strip() or "0")
-        else:
-            current = 0
-        # Allocate
-        start = current + 1
-        new_current = current + count
-        _atomic_write_int(seq_path, new_current)
-        return list(range(start, new_current + 1))
-    finally:
-        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_UN)
-        lock_fd.close()
+def _confine(base: Path, rel: str) -> Path:
+    """Resolve *rel* under *base* and assert it does not escape *base*.
+
+    Guards two traversal vectors on a root-privileged process:
+    - absolute-path replacement: ``base / '/etc/shadow'`` yields ``/etc/shadow``
+      under pathlib semantics — so leading slashes are stripped (rel is always
+      workspace-relative).
+    - ``..`` escapes: ``base / '../../etc'`` — rejected after resolve().
+
+    Raises ValueError if the resolved path is neither *base* itself nor a
+    descendant of *base*.
+    """
+    candidate = (base / rel.lstrip("/")).resolve()
+    base_resolved = base.resolve()
+    if candidate != base_resolved and not candidate.is_relative_to(base_resolved):
+        raise ValueError(f"path escapes workspace: {rel!r}")
+    return candidate
 
 
 def _read_snapshot_flush_seq(shared_root: Path | None) -> int:
     """Read the current flush_seq from shared_root/.flush_seq, or 0 if absent.
 
     This is used at setup() time to record the highest global flush_seq visible
-    when the snapshot is taken (snapshot_flush_seq in kv.ready event).
+    when the snapshot is taken (snapshot_flush_seq in file.ready event).
     No lock needed — the counter is rewritten atomically via temp-file + os.replace
     (see _atomic_write_int), so this lock-free read never sees a torn/empty file.
     """
@@ -139,7 +177,7 @@ def _value_to_manifest_entry(
     Design (§ value payload, LOCKED thresholds):
     - value <= 4096 bytes: inline as utf-8 text in `value` field (lossy-replace
       for binary; if binary detection needed later, switch to base64 — for now
-      all KV values stored via kv_put are utf-8 strings, so this is safe).
+      all values stored via write_file are utf-8 strings, so this is safe).
     - value > 4096 bytes: record `value_sha256` (hex) and write blob to
       <shared_root>/.blobs/<sha256hex>; create dir as needed.
 
@@ -237,48 +275,48 @@ class JobContext:
 
 class GitWorkspaceCapability:
     """Git workspace management capability.
-    
+
     Handles:
     - Clone target repo (setup)
     - Commit + push (finalize)
     - Hallucination gate (no changes = success=False for worker)
     """
     name = "git_workspace"
-    
+
     MAX_RETRIES = 3
-    
+
     def setup(self, ctx: JobContext) -> list[EventData]:
         """Setup is handled by Trenni (workspace materialization).
-        
+
         This capability's setup is a no-op for now.
         Future: could handle input artifact materialization.
         """
         return [EventData(type="git_workspace.ready", data={
             "workspace": ctx.target_workspace
         })]
-    
+
     def finalize(self, ctx: JobContext) -> FinalizeResult:
         """Commit and push changes to target repo.
-        
+
         Implements ADR-0015 push strategy:
         - Hallucination gate: no changes = success=False (worker role)
         - Sync push with retry
         - Artifact URI points to remote repo, not ephemeral workspace
         """
         import subprocess
-        
+
         events = []
         success = True
-        
+
         if not ctx.target_workspace:
             # Repoless task: skip
             events.append(EventData(type="publication.skipped", data={
                 "reason": "no_target_workspace"
             }))
             return FinalizeResult(events=events, success=True)
-        
+
         workspace = Path(ctx.target_workspace)
-        
+
         # Hallucination gate
         subprocess.run(["git", "add", "-A"], cwd=workspace, check=False)
         result = subprocess.run(
@@ -286,7 +324,7 @@ class GitWorkspaceCapability:
             cwd=workspace,
             capture_output=True
         )
-        
+
         if result.returncode == 0:
             # No changes — publication skipped.
             # Per ADR-0015 §2.5: capability only detects "did agent change files".
@@ -297,7 +335,7 @@ class GitWorkspaceCapability:
                 "workspace": str(workspace),
             }))
             return FinalizeResult(events=events, success=True)
-        
+
         # Commit - first configure git identity
         subprocess.run(
             ["git", "config", "user.email", "yoitsu@example.com"],
@@ -309,12 +347,12 @@ class GitWorkspaceCapability:
             cwd=workspace,
             check=False,
         )
-        
+
         sha_before = subprocess.check_output(
             ["git", "rev-parse", "HEAD"],
             cwd=workspace
         ).decode().strip()
-        
+
         try:
             subprocess.run(
                 ["git", "commit", "-m", f"job: {ctx.job_id}"],
@@ -330,12 +368,12 @@ class GitWorkspaceCapability:
                 "artifact_persisted": False
             }))
             return FinalizeResult(events=events, success=False)
-        
+
         sha_after = subprocess.check_output(
             ["git", "rev-parse", "HEAD"],
             cwd=workspace
         ).decode().strip()
-        
+
         # Push with retry
         for attempt in range(self.MAX_RETRIES):
             try:
@@ -364,7 +402,7 @@ class GitWorkspaceCapability:
                         "retry_possible": False,
                     }))
                     return FinalizeResult(events=events, success=False)
-                
+
                 artifact_ref = f"git+{ctx.target_source.repo_uri}@{sha_after}"
                 events.append(EventData(type="artifact.published", data={
                     "ref": artifact_ref,
@@ -386,31 +424,31 @@ class GitWorkspaceCapability:
                     "retry_possible": True
                 }))
                 success = False
-        
+
         return FinalizeResult(events=events, success=success)
 
 
 class CleanupCapability:
     """Cleanup capability for workspace/resource cleanup.
-    
+
     Handles cleanup of resources. Failure does not affect job state
     (cleanup is not critical for artifact persistence).
     """
     name = "cleanup"
-    
+
     def setup(self, ctx: JobContext) -> list[EventData]:
         """No setup needed."""
         return []
-    
+
     def finalize(self, ctx: JobContext) -> FinalizeResult:
         """Cleanup workspace and resources.
-        
+
         Cleanup failure does not affect success (artifact already persisted).
         """
         import shutil
-        
+
         events = []
-        
+
         # Cleanup target workspace
         if ctx.target_workspace:
             try:
@@ -424,7 +462,7 @@ class CleanupCapability:
                     "workspace": ctx.target_workspace,
                     "error": str(e)
                 }))
-        
+
         # Cleanup resources
         for name, resource in ctx.resources.items():
             if hasattr(resource, "close"):
@@ -438,77 +476,76 @@ class CleanupCapability:
                         "resource": name,
                         "error": str(e)
                     }))
-        
+
         # Cleanup always returns success=True (non-critical)
         return FinalizeResult(events=events, success=True)
 
 
-# === KV tools (used by KvCapability) ===
+# === SharedDir tools (used by SharedDirCapability) ===
 
-_KV_TOOL_SCHEMA_GET: dict = {
+_FILE_TOOL_SCHEMA_READ: dict = {
     "type": "function",
     "function": {
-        "name": "kv_get",
+        "name": "read_file",
         "description": (
-            "Retrieve a value from the job-scoped key-value store. "
-            "Returns the stored string value, or null if the key is not present."
+            "Read a file from the workspace. Use paths like 'shared/<name>' to "
+            "read from the shared directory, or 'repo/<path>' to read from the "
+            "task repository workspace."
         ),
         "parameters": {
             "type": "object",
             "properties": {
-                "key": {
+                "path": {
                     "type": "string",
-                    "description": "The key to look up.",
+                    "description": "The path to read (e.g. 'shared/data.txt' or 'repo/src/main.py').",
                 },
             },
-            "required": ["key"],
+            "required": ["path"],
         },
     },
 }
 
-_KV_TOOL_SCHEMA_PUT: dict = {
+_FILE_TOOL_SCHEMA_WRITE: dict = {
     "type": "function",
     "function": {
-        "name": "kv_put",
+        "name": "write_file",
         "description": (
-            "Store a string value in the job-scoped key-value store under *key*. "
-            "Overwrites any prior value for that key."
+            "Write content to a file in the workspace. Use paths like 'shared/<name>' "
+            "to write to the shared directory (visible to other agents after your turn ends), "
+            "or 'repo/<path>' to write directly to the task repository workspace."
         ),
         "parameters": {
             "type": "object",
             "properties": {
-                "key": {
+                "path": {
                     "type": "string",
-                    "description": "The key to store under.",
+                    "description": "The path to write (e.g. 'shared/result.txt' or 'repo/answers.json').",
                 },
-                "value": {
+                "content": {
                     "type": "string",
-                    "description": "The string value to store.",
+                    "description": "The content to write to the file.",
                 },
             },
-            "required": ["key", "value"],
+            "required": ["path", "content"],
         },
     },
 }
 
-_KV_TOOL_SCHEMA_LIST: dict = {
+_FILE_TOOL_SCHEMA_LIST: dict = {
     "type": "function",
     "function": {
-        "name": "kv_list",
+        "name": "list_files",
         "description": (
-            "List all keys in the job-scoped key-value snapshot whose names begin with "
-            "*prefix*. An empty prefix returns all keys. "
-            "Only sees keys present in the local snapshot taken at job start — "
-            "keys written by siblings after setup() are not visible (§11.2)."
+            "List files in a workspace directory. Use 'shared/' to list the shared "
+            "directory (snapshot at your turn start), or 'repo/<path>' to list the "
+            "task repository workspace."
         ),
         "parameters": {
             "type": "object",
             "properties": {
-                "prefix": {
+                "path": {
                     "type": "string",
-                    "description": (
-                        "Key prefix to filter by. Pass an empty string to list all keys."
-                    ),
+                    "description": "Directory path to list (e.g. 'shared/' or 'repo/src/').",
                 },
             },
             "required": [],
@@ -517,243 +554,334 @@ _KV_TOOL_SCHEMA_LIST: dict = {
 }
 
 
-def _make_kv_get(backend: LocalFsKvBackend, read_log: list[dict]) -> Callable:
-    """Return a kv_get tool callable bound to *backend* that appends to *read_log*."""
+def _make_read_file(
+    snapshot_dir: Path,
+    staging_dir: Path,
+    repo_root: Path,
+    read_log: list[dict],
+) -> Callable:
+    """Return a read_file callable routing by path prefix.
 
-    def kv_get(key: str) -> str | None:
-        """Retrieve a value from the job-scoped key-value store.
+    Reads shared/ paths from staging_dir first (read-your-own-writes within session),
+    falling back to snapshot_dir. Non-shared paths read from repo_root.
+    """
 
-        Returns the stored string value, or None on a lookup miss.
-        """
-        raw = backend.get(key)
-        hit = raw is not None
-        read_log.append({"type": "get", "key": key, "hit": hit})
-        if raw is None:
-            return None
-        return raw.decode(errors="replace")
+    def read_file(path: str) -> str:
+        """Read a file from the workspace (shared/ or repo/)."""
+        if path.startswith("shared/"):
+            rest = path[len("shared/"):]
+            try:
+                staged = _confine(staging_dir, rest)
+                snap = _confine(snapshot_dir, rest)
+            except ValueError:
+                read_log.append({"type": "read", "path": path, "hit": False})
+                return f"(invalid path: {path})"
+            # Within-session read-your-own-writes: check staging first
+            if staged.is_file():
+                content = staged.read_text(errors="replace")
+                read_log.append({"type": "read", "path": path, "hit": True})
+                return content
+            # Fall back to snapshot
+            if snap.is_file():
+                content = snap.read_text(errors="replace")
+                read_log.append({"type": "read", "path": path, "hit": True})
+                return content
+            read_log.append({"type": "read", "path": path, "hit": False})
+            return f"(file not found: {path})"
+        else:
+            # repo/ or bare path: live workspace
+            try:
+                target = _confine(repo_root, path)
+            except ValueError:
+                read_log.append({"type": "read", "path": path, "hit": False})
+                return f"(invalid path: {path})"
+            if target.is_file():
+                content = target.read_text(errors="replace")
+                read_log.append({"type": "read", "path": path, "hit": True})
+                return content
+            read_log.append({"type": "read", "path": path, "hit": False})
+            return f"(file not found: {path})"
 
-    kv_get.__is_tool__ = True  # type: ignore[attr-defined]
-    kv_get.__tool_schema__ = _KV_TOOL_SCHEMA_GET  # type: ignore[attr-defined]
-    return kv_get
+    read_file.__is_tool__ = True  # type: ignore[attr-defined]
+    read_file.__tool_schema__ = _FILE_TOOL_SCHEMA_READ  # type: ignore[attr-defined]
+    return read_file
 
 
-def _make_kv_put(backend: LocalFsKvBackend) -> Callable:
-    """Return a kv_put tool callable bound to *backend*."""
+def _make_write_file(staging_dir: Path, repo_root: Path) -> Callable:
+    """Return a write_file callable routing by path prefix.
 
-    def kv_put(key: str, value: str) -> str:
-        """Store a string value in the job-scoped key-value store under *key*.
+    Writes to shared/ buffer in staging_dir (invisible to siblings until finalize).
+    Writes to repo/ or bare paths go directly to repo_root.
+    """
 
-        Overwrites any prior value for that key.
-        """
-        backend.put(key, value.encode())
+    def write_file(path: str, content: str) -> str:
+        """Write content to a file in the workspace (shared/ or repo/)."""
+        if path.startswith("shared/"):
+            rest = path[len("shared/"):]
+            try:
+                dest = _confine(staging_dir, rest)
+            except ValueError:
+                return f"(invalid path: {path})"
+        else:
+            # repo/ or bare path: live workspace
+            try:
+                dest = _confine(repo_root, path)
+            except ValueError:
+                return f"(invalid path: {path})"
+        if dest == dest.parent or dest.is_dir():
+            return f"(invalid path: {path})"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(content)
         return "ok"
 
-    kv_put.__is_tool__ = True  # type: ignore[attr-defined]
-    kv_put.__tool_schema__ = _KV_TOOL_SCHEMA_PUT  # type: ignore[attr-defined]
-    return kv_put
+    write_file.__is_tool__ = True  # type: ignore[attr-defined]
+    write_file.__tool_schema__ = _FILE_TOOL_SCHEMA_WRITE  # type: ignore[attr-defined]
+    return write_file
 
 
-def _make_kv_list(backend: LocalFsKvBackend, read_log: list[dict]) -> Callable:
-    """Return a kv_list tool callable bound to *backend* that appends to *read_log*.
+def _make_list_files(snapshot_dir: Path, staging_dir: Path, repo_root: Path) -> Callable:
+    """Return a list_files callable routing by path prefix."""
 
-    kv_list touches ONLY the local snapshot (§11.2, §11.3): it is a discovery
-    tool over the one-time snapshot taken at setup(), not a live read of the
-    shared board mid-run.  Keys written by siblings after setup() are not visible.
-    """
+    def list_files(path: str = ".") -> list[str]:
+        """List files in a workspace directory (shared/ or repo/)."""
+        if path == "shared" or path.startswith("shared/"):
+            rest = path[len("shared/"):] if path.startswith("shared/") else ""
+            try:
+                target = _confine(snapshot_dir, rest)
+                staged_target = _confine(staging_dir, rest)
+            except ValueError:
+                return []
+            # Snapshot (frozen at setup) merged with within-session staging writes.
+            entries: set[str] = set()
+            if target.is_dir():
+                entries |= {p.name for p in target.iterdir()}
+            if staged_target.is_dir():
+                entries |= {p.name for p in staged_target.iterdir()}
+            return sorted(entries)
+        else:
+            # repo/ or bare path: live workspace
+            try:
+                target = _confine(repo_root, path)
+            except ValueError:
+                return []
+            if not target.is_dir():
+                return []
+            return sorted(p.name for p in target.iterdir())
 
-    def kv_list(prefix: str = "") -> list[str]:
-        """List keys in the local snapshot whose names begin with *prefix*.
-
-        Returns only keys (no values, no version/writer info) — §11.6 claim-only.
-        An empty prefix returns all keys in the local snapshot.
-        """
-        result = backend.list_keys(prefix)
-        read_log.append({"type": "list", "prefix": prefix, "keys_returned": len(result)})
-        return result
-
-    kv_list.__is_tool__ = True  # type: ignore[attr-defined]
-    kv_list.__tool_schema__ = _KV_TOOL_SCHEMA_LIST  # type: ignore[attr-defined]
-    return kv_list
+    list_files.__is_tool__ = True  # type: ignore[attr-defined]
+    list_files.__tool_schema__ = _FILE_TOOL_SCHEMA_LIST  # type: ignore[attr-defined]
+    return list_files
 
 
-# Keys used to stash KvBackend handles in ctx.resources
-_KV_RESOURCE_KEY = "kv_backend"          # local cache (agent tools touch only this)
-_KV_SHARED_ROOT_KEY = "kv_shared_root"   # versioned shared root (finalize flushes to this)
-_KV_READ_LOG_KEY = "kv_read_log"         # list[dict] of get/list calls (read manifest)
+# Keys used to stash SharedDirCapability handles in ctx.resources
+_SHARED_DIR_SNAPSHOT_KEY = "shared_dir_snapshot"   # Path to per-scriptio snapshot dir
+_SHARED_DIR_STAGING_KEY = "shared_dir_staging"     # Path to per-scriptio local staging dir
+_SHARED_DIR_ROOT_KEY = "shared_dir_root"           # Path to the spawn-tree shared root
+_SHARED_DIR_READ_LOG_KEY = "shared_dir_read_log"   # list[dict] of read calls
+
+# Internal exclusion set for snapshot copy (metadata files, not agent content)
+_SHARED_DIR_EXCLUDE = frozenset({"_snapshots", "_staging", ".blobs"})
 
 
-class KvCapability:
-    """Key-Value store capability (v1 memo substrate, §11.2 buffer-and-flush).
+class SharedDirCapability:
+    """Shared directory capability (§11.2 buffer-and-flush, §11.3 snapshot isolation).
 
-    Lifecycle (§11.2):
-    - setup:    Determine shared root (versioned) and local cache (plain).
-                Snapshot shared root → local cache (one-time, not live).
-                Place local cache backend in ctx.resources[kv_backend].
-    - tools:    Return [kv_get, kv_put] bound to local cache ONLY.
-                Agents never touch the shared root directly.
-    - finalize: Merge-flush local cache → shared root per key (last-flush-wins).
-                Emit EventData(type='kv.flushed') with write manifest.
-                MUST NOT swallow exceptions — flush failure propagates to runner
-                which sets all_success=False and emits agent.job.failed.
+    Lifecycle:
+    - setup:    Determine shared root (per-spawn-tree). Snapshot shared_root's
+                current files into a per-scriptio local snapshot dir. Read the
+                global flush_seq for snapshot_flush_seq. Emit file.ready event.
+    - tools:    Return [read_file, write_file, list_files] routed by path prefix.
+                shared/ reads hit local snapshot; shared/ writes buffer in staging.
+                repo/ and bare paths read/write live target workspace.
+    - finalize: Merge-flush staging into shared_root (per-file last-flush-wins,
+                atomic temp+replace). Allocate global flush_seq per file. Emit
+                file.flushed event with write manifest and read manifest.
+                MUST NOT swallow IOError (happen-before §11.2).
 
     Shared root path (priority order):
-    1. ctx.resources['kv_root'] if present (per-spawn-tree root, injected by runner
-       from YOITSU_KV_ROOT env per §11.1)
-    2. <bundle_workspace>/kv/  (per-bundle persistent shared store)
-    3. /tmp/yoitsu-kv/<job_id>/  (fallback, effectively per-job)
+    1. ctx.resources['shared_root'] (per-spawn-tree root, injected by runner
+       from YOITSU_SHARED_ROOT env per §11.1)
+    2. <bundle_workspace>/shared/  (per-bundle fallback)
+    3. /tmp/yoitsu-shared/<job_id>/  (last-resort per-job)
 
-    Local cache path: <shared_root>/_local/<job_id>/  (always fresh, job-scoped)
+    §11.3: A sibling's shared/ write is visible only after the writer's scriptio
+    ends (finalize merges staging -> shared_root). The snapshot at setup() time
+    is frozen; concurrent sibling writes to shared_root are invisible until the
+    reader's NEXT setup() invocation.
     """
 
-    name = "kv"
+    name = "shared_dir"
 
     def setup(self, ctx: JobContext) -> list[EventData]:
-        """Snapshot shared root into local cache; place local cache in ctx.resources."""
-        # Determine shared root path
-        if "kv_root" in ctx.resources:
-            shared_root_path = Path(ctx.resources["kv_root"])
+        """Snapshot shared root; place snapshot/staging paths in ctx.resources."""
+        # Determine shared root path (priority order)
+        if "shared_root" in ctx.resources:
+            shared_root_path = Path(ctx.resources["shared_root"])
         elif ctx.bundle_workspace:
-            shared_root_path = Path(ctx.bundle_workspace) / "kv"
+            shared_root_path = Path(ctx.bundle_workspace) / "shared"
         else:
-            shared_root_path = Path("/tmp") / "yoitsu-kv" / ctx.job_id
+            shared_root_path = Path("/tmp") / "yoitsu-shared" / ctx.job_id
 
-        # Local cache: always fresh, job-scoped subdirectory of shared root
-        local_cache_path = shared_root_path / "_local" / ctx.job_id
+        # Per-scriptio directories
+        snapshot_dir = shared_root_path / "_snapshots" / ctx.job_id
+        staging_dir = shared_root_path / "_staging" / ctx.job_id
 
-        # Instantiate backends
-        shared_root = VersionedLocalFsKvBackend(shared_root_path)
-        local_cache = LocalFsKvBackend(local_cache_path)
+        # Create both dirs
+        snapshot_dir.mkdir(parents=True, exist_ok=True)
+        staging_dir.mkdir(parents=True, exist_ok=True)
 
-        # Fix 3: read the highest global flush_seq visible at snapshot time
-        # so cross-writer hit attribution can be reconstructed from the event log.
+        # Read global flush_seq BEFORE copying, so snapshot_flush_seq is a lower
+        # bound on snapshot content: any sibling flush that lands during the copy
+        # bumps the counter after this read, so we never over-claim what the
+        # snapshot captured (a concurrent higher seq may not be in the copy).
         snapshot_flush_seq = _read_snapshot_flush_seq(shared_root_path)
 
-        # Snapshot: copy all keys from shared root into local cache (one-time)
+        # Snapshot: copy every file under shared_root_path/ (excluding metadata)
+        # into snapshot_dir/ preserving relative paths.
         snapshot_count = 0
-        for key in shared_root.list_keys():
-            value = shared_root.get(key)
-            if value is not None:
-                local_cache.put(key, value)
-                snapshot_count += 1
+        if shared_root_path.exists():
+            for entry in shared_root_path.iterdir():
+                # Skip metadata directories and files
+                if entry.name in _SHARED_DIR_EXCLUDE:
+                    continue
+                if entry.name.startswith("."):
+                    continue
+                if entry.is_file():
+                    dest = snapshot_dir / entry.name
+                    shutil.copy2(entry, dest)
+                    snapshot_count += 1
+                elif entry.is_dir():
+                    # Recursively copy subdirectories (excluding metadata names)
+                    dest_dir = snapshot_dir / entry.name
+                    shutil.copytree(
+                        entry,
+                        dest_dir,
+                        ignore=shutil.ignore_patterns(*_SHARED_DIR_EXCLUDE),
+                        dirs_exist_ok=True,
+                    )
+                    snapshot_count += sum(1 for _ in dest_dir.rglob("*") if _.is_file())
 
-        # Stash both handles and a fresh read log in ctx.resources
-        ctx.resources[_KV_RESOURCE_KEY] = local_cache
-        ctx.resources[_KV_SHARED_ROOT_KEY] = shared_root
-        ctx.resources[_KV_READ_LOG_KEY] = []
+        # Stash in ctx.resources
+        ctx.resources[_SHARED_DIR_SNAPSHOT_KEY] = snapshot_dir
+        ctx.resources[_SHARED_DIR_STAGING_KEY] = staging_dir
+        ctx.resources[_SHARED_DIR_ROOT_KEY] = shared_root_path
+        ctx.resources[_SHARED_DIR_READ_LOG_KEY] = []
 
         logger.info(
-            f"KvCapability: shared_root={shared_root_path}, "
-            f"local_cache={local_cache_path}, snapshot_keys={snapshot_count}, "
-            f"snapshot_flush_seq={snapshot_flush_seq}"
+            f"SharedDirCapability: shared_root={shared_root_path}, "
+            f"snapshot_dir={snapshot_dir}, staging_dir={staging_dir}, "
+            f"snapshot_files={snapshot_count}, snapshot_flush_seq={snapshot_flush_seq}"
         )
-        return [EventData(type="kv.ready", data={
+        return [EventData(type="file.ready", data={
             "shared_root": str(shared_root_path),
-            "local_cache": str(local_cache_path),
-            "snapshot_keys": snapshot_count,
-            "snapshot_flush_seq": snapshot_flush_seq,  # Fix 3
+            "snapshot_dir": str(snapshot_dir),
+            "staging_dir": str(staging_dir),
+            "snapshot_flush_seq": snapshot_flush_seq,
         })]
 
     def tools(self, ctx: JobContext) -> list[Callable]:
-        """Return [kv_get, kv_put, kv_list] bound to local cache ONLY (§11.2).
+        """Return [read_file, write_file, list_files] routed by path prefix (§11.2).
 
-        All three tools touch only the local snapshot; agents never reach the
-        shared root directly.  kv_list is the stigmergic discovery affordance (§2).
+        All three tools route by prefix:
+        - shared/ -> snapshot_dir (reads) / staging_dir (writes) [§11.3]
+        - repo/ or bare -> live target_workspace
         """
-        backend: LocalFsKvBackend | None = ctx.resources.get(_KV_RESOURCE_KEY)
-        if backend is None:
-            logger.error("KvCapability.tools() called before setup() — no backend in ctx.resources")
+        snapshot_dir: Path | None = ctx.resources.get(_SHARED_DIR_SNAPSHOT_KEY)
+        staging_dir: Path | None = ctx.resources.get(_SHARED_DIR_STAGING_KEY)
+
+        if snapshot_dir is None or staging_dir is None:
+            logger.error(
+                "SharedDirCapability.tools() called before setup() — "
+                "no snapshot/staging dirs in ctx.resources"
+            )
             return []
-        read_log: list[dict] = ctx.resources.get(_KV_READ_LOG_KEY, [])
+
+        repo_root = Path(ctx.target_workspace) if ctx.target_workspace else Path(".")
+        read_log: list[dict] = ctx.resources.get(_SHARED_DIR_READ_LOG_KEY, [])
+
         return [
-            _make_kv_get(backend, read_log),
-            _make_kv_put(backend),
-            _make_kv_list(backend, read_log),
+            _make_read_file(snapshot_dir, staging_dir, repo_root, read_log),
+            _make_write_file(staging_dir, repo_root),
+            _make_list_files(snapshot_dir, staging_dir, repo_root),
         ]
 
     def finalize(self, ctx: JobContext) -> FinalizeResult:
-        """Merge-flush local cache to shared root; return kv.flushed event.
+        """Merge-flush local staging into shared_root; return file.flushed event.
 
         §11.2 red lines:
         - Flush happens BEFORE agent.job.completed (runner calls this first).
-        - MUST NOT swallow IOError — flush failure = round failure.
-        - Returns kv.flushed event in FinalizeResult.events; the runner loop
-          (runner.py) emits it via gateway.emit_data — no direct emit here.
-        - Uses VersionedLocalFsKvBackend.set_flush_context() to stamp version records.
-
-        Fix 1 (global-monotonic flush_seq):
-        - Per-key allocation from a shared-disk atomic counter under shared_root.
-        - Each flushed key gets its own unique seq number (per-key increment).
-        - fcntl.flock ensures cross-process safety.
-        - Fallback: when no shared_root, seqs start from 1 (single-job isolation).
-
-        Fix 2 (value in manifest):
-        - Values <= 4096 bytes: inlined as utf-8 text in `value` field.
-        - Values > 4096 bytes: sha256 hex in `value_sha256`, blob in
-          <shared_root>/.blobs/<sha256hex>.
+        - MUST NOT swallow IOError — flush failure propagates to runner.
+        - Returns file.flushed event in FinalizeResult.events.
+        - Uses per-file atomic temp+replace (same filesystem anchor).
         """
-        local_cache: LocalFsKvBackend | None = ctx.resources.get(_KV_RESOURCE_KEY)
-        shared_root: VersionedLocalFsKvBackend | None = ctx.resources.get(_KV_SHARED_ROOT_KEY)
+        staging_dir: Path | None = ctx.resources.get(_SHARED_DIR_STAGING_KEY)
+        shared_root_path: Path | None = ctx.resources.get(_SHARED_DIR_ROOT_KEY)
 
-        if local_cache is None or shared_root is None:
-            # setup() was never called (e.g. test harness skipped it) — treat as no-op
-            logger.warning("KvCapability.finalize(): no backends in ctx.resources, skipping flush")
+        if staging_dir is None or shared_root_path is None:
+            # setup() was never called — treat as no-op
+            logger.warning(
+                "SharedDirCapability.finalize(): no staging/root in ctx.resources, skipping flush"
+            )
             return FinalizeResult(events=[], success=True)
 
-        # Collect keys to flush first (before locking) to determine count
-        keys_to_flush = local_cache.list_keys()
-        key_values: list[tuple[str, bytes]] = []
-        for key in keys_to_flush:
-            value = local_cache.get(key)
-            if value is not None:
-                key_values.append((key, value))
+        # Collect all files under staging_dir/ recursively (sorted for determinism)
+        files: list[Path] = []
+        if staging_dir.exists():
+            files = sorted(staging_dir.rglob("*"), key=lambda p: str(p))
+            files = [f for f in files if f.is_file()]
 
-        # Fix 1: Allocate per-key monotonic seq numbers from shared disk counter.
-        # Each key gets its own unique seq so every distinct write is attributable.
-        shared_root_path: Path = shared_root._root
-        if key_values:
-            seqs = _allocate_flush_seqs(shared_root_path, len(key_values))
-        else:
-            # No keys to flush: allocate one seq for the event itself (marks the
-            # finalize boundary) so the event log has a monotonic position even for
-            # zero-write flushes.
-            seqs = _allocate_flush_seqs(shared_root_path, 1)
+        # Compute relative paths
+        relative_paths = [f.relative_to(staging_dir) for f in files]
 
-        # The "primary" flush_seq for the event header is the first allocated seq.
-        event_flush_seq = seqs[0]
-
-        # Stamp the shared root backend with current flush context (uses first seq
-        # for version sidecar; each key will update it below).
-        shared_root.set_flush_context(flush_seq=event_flush_seq, writer_id=ctx.job_id)
-
-        # Merge-flush: iterate local cache keys, write each to shared root
-        # IOError propagates to caller (runner sets all_success=False on exception)
+        # Allocate flush_seq numbers AND flush files under ONE lock, so that for
+        # concurrent sibling finalizes on the same filename the higher-seq write is
+        # also the later on-disk write (seq order == disk order, §11.2 last-flush-wins).
+        # At least 1 seq for the event boundary even when nothing was written.
+        n = max(len(files), 1)
         write_manifest: list[dict] = []
-        for (key, value_bytes), seq in zip(key_values, seqs):
-            # Update flush context to this key's unique seq before writing
-            shared_root.set_flush_context(flush_seq=seq, writer_id=ctx.job_id)
-            shared_root.put(key, value_bytes)  # may raise IOError — intentional
-            # Fix 2: include value or value_sha256 in manifest entry
-            entry = _value_to_manifest_entry(key, value_bytes, shared_root_path, seq)
-            write_manifest.append(entry)
+        with _flush_lock(shared_root_path):
+            seqs = _allocate_flush_seqs_locked(shared_root_path, n)
+            event_flush_seq = seqs[0]
 
-        # Collect the read manifest (get hit/miss records + list call records)
-        read_manifest: list[dict] = ctx.resources.get(_KV_READ_LOG_KEY, [])
+            # Merge-flush: for each file, atomic temp+replace to shared_root_path.
+            # IOError propagates upward — NOT caught (§11.2 happen-before).
+            for rel_path, seq in zip(relative_paths, seqs):
+                src = staging_dir / rel_path
+                value_bytes = src.read_bytes()
+                dest = shared_root_path / rel_path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                # Atomic write: mkstemp in shared_root_path (same fs), then os.replace
+                fd, tmp_name = tempfile.mkstemp(dir=str(shared_root_path))
+                try:
+                    with os.fdopen(fd, "wb") as fh:
+                        fh.write(value_bytes)
+                    os.replace(tmp_name, dest)  # POSIX-atomic; IOError propagates
+                except BaseException:
+                    try:
+                        os.unlink(tmp_name)
+                    except OSError:
+                        pass
+                    raise  # Do NOT swallow
 
-        # Build kv.flushed event — returned in FinalizeResult.events so the
-        # runner's existing emit loop (runner.py) handles emission exactly once.
+                entry = _value_to_manifest_entry(str(rel_path), value_bytes, shared_root_path, seq)
+                write_manifest.append(entry)
+
+        # Collect read manifest
+        read_manifest: list[dict] = ctx.resources.get(_SHARED_DIR_READ_LOG_KEY, [])
+
         flush_event = EventData(
-            type="kv.flushed",
+            type="file.flushed",
             data={
                 "job_id": ctx.job_id,
                 "flush_seq": event_flush_seq,
                 "write_manifest": write_manifest,
-                "keys_flushed": len(write_manifest),
+                "files_flushed": len(write_manifest),
                 "read_manifest": read_manifest,
             },
         )
 
         logger.info(
-            f"KvCapability: flushed {len(write_manifest)} keys to shared root "
+            f"SharedDirCapability: flushed {len(write_manifest)} files to shared root "
             f"(flush_seq={event_flush_seq}, job_id={ctx.job_id})"
         )
         return FinalizeResult(events=[flush_event], success=True)
@@ -764,7 +892,7 @@ class KvCapability:
 BUILTIN_CAPABILITIES: dict[str, Capability] = {
     "git_workspace": GitWorkspaceCapability(),
     "cleanup": CleanupCapability(),
-    "kv": KvCapability(),
+    "shared_dir": SharedDirCapability(),
 }
 
 

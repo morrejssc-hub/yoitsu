@@ -22,13 +22,14 @@ def _agent_context():
     recommended_cost=0.40,
     max_cost=0.50,
     min_capability="reasoning_medium",
-    needs=["kv"],
+    needs=["shared_dir"],
 )
 def agent_role(**params) -> JobSpec:
-    # ADR-0016: needs=["kv"] wires the KV board (kv_get/kv_put/kv_list injected by
-    # KvCapability).  The per-spawn-tree kv_root (§11.1) reaches this role via the
-    # YOITSU_KV_ROOT env var set by the orchestrator; KvCapability.setup() reads it
-    # from ctx.resources["kv_root"] as priority-1 shared-root path.
+    # ADR-0016: needs=["shared_dir"] wires the unified file tools (read_file/write_file/
+    # list_files) injected by SharedDirCapability.  The per-spawn-tree shared_root (§11.1)
+    # reaches this role via the YOITSU_SHARED_ROOT env var set by the orchestrator;
+    # SharedDirCapability.setup() reads it from ctx.resources["shared_root"] as the
+    # priority-1 shared-root path.
     #
     # §2.5 / §11.4: a single role handles the initial scriptio (spawns sub-agents),
     # the leaf scriptio (solves and writes answer), and the reentrant scriptio
@@ -37,14 +38,8 @@ def agent_role(**params) -> JobSpec:
     # child outcomes without branching on a mode param.
     return JobSpec(
         context_fn=_agent_context(),
-        # Repoless task: the corpus lives in the task_description, not on a
-        # filesystem.  No read_file/list_files — those are SE-repo tools with no
-        # referent here, and a real reasoning model burns iterations poking them.
-        tools=[
-            "spawn",
-            "kv_get",
-            "kv_put",
-            "kv_list",
-            "write_file",
-        ],
+        # read_file, write_file, list_files are injected by SharedDirCapability (needs=["shared_dir"])
+        # and are prefix-aware (shared/ vs repo/).  Do NOT list them here as bundle tools —
+        # the capability provides the authoritative, routing-capable versions.
+        tools=["spawn"],
     )

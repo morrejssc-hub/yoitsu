@@ -1,16 +1,16 @@
-"""§8 Metrics pipeline: offline analysis over one run's KV write/read history.
+"""§8 Metrics pipeline: offline analysis over one run's file write/read history.
 
 This module is PURELY OFFLINE — no LLM calls, no network, no imports from
 trenni/palimpsest runtime.  It imports only ``harness.forensic.ForensicCase``
 for the GT subproblem type.
 
 Data sources (§11.2, §11.3):
-  - ``VersionHistory``: list of dicts matching the VersionedLocalFsKvBackend
-    sidecar schema ``{key, value_sha256, flush_seq, writer_id, ts_ns}`` —
-    sourced from ``backend.list_version_records(key)`` iterated over all keys.
-  - ``ReadManifest``: list of dicts from KvCapability's ``kv.flushed`` event
-    ``read_manifest`` field — each entry is ``{type: 'get', key, hit}`` or
-    ``{type: 'list', prefix, keys_returned}``.
+  - ``VersionHistory``: list of dicts from SharedDirCapability's ``file.flushed``
+    write_manifest entries — each entry has ``{key (relative path), flush_seq,
+    writer_id}`` and optionally ``value`` (inline) or ``value_sha256`` (blob).
+    Sourced by parsing file.flushed events from the event log.
+  - ``ReadManifest``: list of dicts from SharedDirCapability's ``file.flushed`` event
+    ``read_manifest`` field — each entry is ``{type: 'read', path, hit}``.
   - ``ForensicCase`` (from ``harness.forensic``) for GT subproblem list and
     entity table; supplies canonical AtomicFact tuples for machine-matching.
 
@@ -21,7 +21,7 @@ Data sources (§11.2, §11.3):
 
 Public API:
     compute_metrics(
-        version_history,   # list[dict]  — all sidecar records across all keys
+        version_history,   # list[dict]  — all write_manifest records across all file.flushed events
         read_manifests,    # list[list[dict]]  — one list per flush event
         case,              # ForensicCase | None
         writer_values=None # dict[(writer_id, flush_seq, key) -> str] | None
@@ -62,7 +62,7 @@ class MetricsResult:
         (different subproblems mapped to the same key = overwrite contention).
         NaN when no subproblem-matched writes.
     cross_writer_hit_rate
-        Fraction of kv_get *hits* (across all read manifests) where the
+        Fraction of read_file *hits* (across all read manifests) where the
         value in the shared root at read time was written by a DIFFERENT
         writer_id than the reader's own job_id.  Requires
         ``writer_values`` to resolve.  0.0 when there are no hits at all.
@@ -339,7 +339,7 @@ def compute_metrics(
     # -----------------------------------------------------------------------
     # 4. Cross-writer hit rate
     # -----------------------------------------------------------------------
-    # For each kv_get hit, find the most recent version record written BEFORE
+    # For each read_file hit, find the most recent version record written BEFORE
     # the reader's flush_seq and by a DIFFERENT writer_id.
     #
     # Build: key → list of (flush_seq, writer_id) sorted by flush_seq

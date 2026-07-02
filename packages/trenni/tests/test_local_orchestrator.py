@@ -220,9 +220,9 @@ async def test_failed_actor_still_triggers_parent_relaunch(tmp_path):
     assert len(failed) == 1
 
 
-async def test_all_jobs_carry_same_kv_root(tmp_path):
+async def test_all_jobs_carry_same_shared_root(tmp_path):
     """§11.1: every job in the spawn-tree (root, actors, reentrant parent) must carry the
-    same non-empty kv_root, generated once at the root spawn."""
+    same non-empty shared_root, generated once at the root spawn."""
     log = tmp_path / "events.jsonl"
     bus = EventBus(JsonlSink(log))
 
@@ -241,14 +241,14 @@ async def test_all_jobs_carry_same_kv_root(tmp_path):
     await orch.run_round(task_id="t5", goal="g", role="planner", timeout=10.0)
     await bus.stop()
 
-    # 4 jobs total (root + 2 actors + reentrant parent) — each must expose YOITSU_KV_ROOT
+    # 4 jobs total (root + 2 actors + reentrant parent) — each must expose YOITSU_SHARED_ROOT
     assert len(captured_envs) == 4, f"Expected 4 job envs, got {len(captured_envs)}"
-    kv_roots = [env.get("YOITSU_KV_ROOT", "") for env in captured_envs]
-    assert all(r for r in kv_roots), f"Some jobs have empty YOITSU_KV_ROOT: {kv_roots}"
-    assert len(set(kv_roots)) == 1, f"Jobs have different kv_root values: {kv_roots}"
+    shared_roots = [env.get("YOITSU_SHARED_ROOT", "") for env in captured_envs]
+    assert all(r for r in shared_roots), f"Some jobs have empty YOITSU_SHARED_ROOT: {shared_roots}"
+    assert len(set(shared_roots)) == 1, f"Jobs have different shared_root values: {shared_roots}"
 
     # The orchestrator's internal state must also reflect the same root
     all_jobs = list(orch.state.jobs_by_id.values())
-    job_kv_roots = [j.kv_root for j in all_jobs]
-    assert all(r for r in job_kv_roots), f"Some SpawnedJobs have empty kv_root: {job_kv_roots}"
-    assert len(set(job_kv_roots)) == 1, f"SpawnedJobs have different kv_root: {job_kv_roots}"
+    job_shared_roots = [j.shared_root for j in all_jobs]
+    assert all(r for r in job_shared_roots), f"Some SpawnedJobs have empty shared_root: {job_shared_roots}"
+    assert len(set(job_shared_roots)) == 1, f"SpawnedJobs have different shared_root: {job_shared_roots}"

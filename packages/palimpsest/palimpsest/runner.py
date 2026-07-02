@@ -189,13 +189,13 @@ def _run_job_from_spec(
         role=config.role,
     )
 
-    # §11.1: if the orchestrator injected a per-spawn-tree KV root via env, load
-    # it into resources so KvCapability.setup() picks it up at priority 1 and all
-    # jobs in the same spawn tree share one KV namespace.
+    # §11.1: if the orchestrator injected a per-spawn-tree shared root via env, load
+    # it into resources so SharedDirCapability.setup() picks it up at priority 1 and
+    # all jobs in the same spawn tree share one shared directory namespace.
     _initial_resources: dict = {}
-    _kv_root_env = os.environ.get("YOITSU_KV_ROOT", "")
-    if _kv_root_env:
-        _initial_resources["kv_root"] = _kv_root_env
+    _shared_root_env = os.environ.get("YOITSU_SHARED_ROOT", "")
+    if _shared_root_env:
+        _initial_resources["shared_root"] = _shared_root_env
 
     # Create JobContext for capabilities (ADR-0016)
     cap_ctx = JobContext(
@@ -206,7 +206,7 @@ def _run_job_from_spec(
         goal=config.goal,
         bundle_workspace=bundle_workspace,
         target_workspace=target_workspace,
-        resources=_initial_resources,  # Populated by capabilities; kv_root pre-seeded if env set
+        resources=_initial_resources,  # Populated by capabilities; shared_root pre-seeded if env set
         analyzer_version=config.analyzer_version,  # ADR-0017
         target_source=config.target_source,  # For artifact URI
     )
