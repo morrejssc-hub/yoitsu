@@ -18,7 +18,7 @@ def _agent_context():
     name="agent",
     description="General agent: solves tasks directly, decomposes by spawning sub-agents, or aggregates child outcomes in a reentrant scriptio",
     role_type="worker",
-    min_cost=0.005,  # 2026-07-03: aligned to real price; child minimum wage ~15 docs @ flash rate, down from full-task price
+    min_cost=0.002,  # 2026-07-03 restart point: 0.005 starved the writer layer (P4 pilot; leaf true cost $0.002-0.004 under the 25%/level reserve tax); ~6 docs @ flash rate
     recommended_cost=0.40,
     max_cost=0.50,
     min_capability="reasoning_medium",

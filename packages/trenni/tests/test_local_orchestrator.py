@@ -116,7 +116,7 @@ def test_bundle_workspace_wires_role_reader_floor(tmp_path):
     reader = orch.spawn_handler._role_reader
     assert reader is not None, "bundle_workspace must wire a role_reader"
     meta = reader.get_definition("agent")
-    assert meta is not None and meta.min_cost == 0.005 and meta.max_cost == 0.50  # 2026-07-03: min_cost reduced 0.05→0.005
+    assert meta is not None and meta.min_cost == 0.002 and meta.max_cost == 0.50  # 2026-07-03: restart-point floor (writer-layer starvation fix)
 
 
 def test_no_bundle_workspace_leaves_role_reader_none(tmp_path):

@@ -20,6 +20,12 @@ class LLMRequestData(BaseEvent):
     tools_count: int
     iteration: int
     iter_hard_cap: int = 0  # hard iteration ceiling (0 = disabled); verifies fuel gauge active
+    # Fuel-gauge audit trail: the cumulative cost the agent was last shown (the
+    # gauge line appended to the previous turn's tool results) and its denominator.
+    # Auditable invariant: gauge_spent_cost at request N == Σ cost(llm.response 1..N-1)
+    # recomputed offline from per-call tokens × price. -1.0 = cost tracking inactive.
+    gauge_spent_cost: float = -1.0
+    gauge_budget_cost: float = -1.0
 
 
 class LLMResponseData(BaseEvent):

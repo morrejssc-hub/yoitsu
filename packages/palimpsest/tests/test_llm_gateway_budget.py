@@ -170,3 +170,43 @@ def test_credit_gate_unset_falls_back_to_hard_backstop():
     llm.total_iterations = 3
 
     assert llm.budget_exhausted() == "max_iterations_hard"
+
+
+class _CapturingGateway:
+    def __init__(self):
+        self.events = []
+
+    def emit(self, event):
+        self.events.append(event)
+
+
+def test_llm_request_carries_gauge_audit_fields():
+    """agent.llm.request must record the gauge reading (fuel-gauge audit trail)."""
+    gw = _CapturingGateway()
+    with patch.dict(os.environ, {"OPENAI_API_KEY": ""}, clear=False):
+        llm = UnifiedLLMGateway(
+            LLMConfig(model="gpt-4o-mini", max_total_cost=0.5),
+            gw,
+        )
+        llm.total_cost = 0.123456
+        llm.call([{"role": "user", "content": "hi"}], [])
+
+    requests = [e for e in gw.events if e.event_type == "agent.llm.request"]
+    assert requests, "no llm.request emitted"
+    assert requests[0].gauge_spent_cost == 0.123456
+    assert requests[0].gauge_budget_cost == 0.5
+
+
+def test_llm_request_gauge_negative_when_cost_tracking_off():
+    gw = _CapturingGateway()
+    with patch.dict(os.environ, {"OPENAI_API_KEY": ""}, clear=False):
+        llm = UnifiedLLMGateway(
+            LLMConfig(model="gpt-4o-mini", max_total_cost=0),
+            gw,
+        )
+        llm.call([{"role": "user", "content": "hi"}], [])
+
+    requests = [e for e in gw.events if e.event_type == "agent.llm.request"]
+    assert requests
+    assert requests[0].gauge_spent_cost == -1.0
+    assert requests[0].gauge_budget_cost == -1.0

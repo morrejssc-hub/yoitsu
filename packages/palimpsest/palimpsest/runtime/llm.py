@@ -131,6 +131,12 @@ class UnifiedLLMGateway(LLMGateway):
                 tools_count=len(tools_schema),
                 iteration=next_iteration,
                 iter_hard_cap=self._config.max_iterations_hard,
+                gauge_spent_cost=(
+                    self.total_cost if self._config.max_total_cost > 0 else -1.0
+                ),
+                gauge_budget_cost=(
+                    self._config.max_total_cost if self._config.max_total_cost > 0 else -1.0
+                ),
             )
         )
 
