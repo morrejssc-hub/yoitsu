@@ -1,0 +1,110 @@
+{
+  "child_budget": 0.11499999999999999,
+  "reentry_goals": {
+    "forensic-seed11-root-cymso": "Read all documents in corpus/ and find all lines containing 'at' and 'during t03' to find who was where at t03. Report the exact text and doc_id.\n\n[system] Spawn rejected: insufficient delegation budget to spawn 5 sub-tasks (child_share=$0.0072 < floor=$0.0500); solve directly. The requested sub-tasks were NOT created and will not run.\n The rejected sub-task goals were:\n 1. Read corpus files d001.txt through d030.txt from repo/corpus/. Find all lines that contain BOTH 'at' AND 'during t03'. For each matching line, report the doc_id and the exact text of the line. Write results to shared/batch1.json.\n 2. Read corpus files d031.txt through d060.txt from repo/corpus/. Find all lines that contain BOTH 'at' AND 'during t03'. For each matching line, report the doc_id and the exact text of the line. Write results to shared/batch2.json.\n 3. Read corpus files d061.txt through d090.txt from repo/corpus/. Find all lines that contain BOTH 'at' AND 'during t03'. For each matching line, report the doc_id and the exact text of the line. Write results to shared/batch3.json.\n 4. Read corpus files d091.txt through d120.txt from repo/corpus/. Find all lines that contain BOTH 'at' AND 'during t03'. For each matching line, report the doc_id and the exact text of the line. Write results to shared/batch4.json.\n 5. Read corpus files d121.txt through d150.txt from repo/corpus/. Find all lines that contain BOTH 'at' AND 'during t03'. For each matching line, report the doc_id and the exact text of the line. Write results to shared/batch5.json.",
+    "forensic-seed11-root-c26en": "Read all documents in corpus/ and find all lines containing 'at' and 'during t10' to find who was where at t10. Report the exact text and doc_id.\n\n[system] Spawn rejected: insufficient delegation budget to spawn 5 sub-tasks (child_share=$0.0072 < floor=$0.0500); solve directly. The requested sub-tasks were NOT created and will not run.\n The rejected sub-task goals were:\n 1. Read corpus/d001.txt through corpus/d030.txt. Find all lines that contain BOTH 'at' AND 'during t10'. For each matching line, report the exact text and the doc_id (e.g., 'd001', 'd002', etc.). Write results to 'shared/batch1.txt'.\n 2. Read corpus/d031.txt through corpus/d060.txt. Find all lines that contain BOTH 'at' AND 'during t10'. For each matching line, report the exact text and the doc_id (e.g., 'd031', 'd032', etc.). Write results to 'shared/batch2.txt'.\n 3. Read corpus/d061.txt through corpus/d090.txt. Find all lines that contain BOTH 'at' AND 'during t10'. For each matching line, report the exact text and the doc_id (e.g., 'd061', 'd062', etc.). Write results to 'shared/batch3.txt'.\n 4. Read corpus/d091.txt through corpus/d120.txt. Find all lines that contain BOTH 'at' AND 'during t10'. For each matching line, report the exact text and the doc_id (e.g., 'd091', 'd092', etc.). Write results to 'shared/batch4.txt'.\n 5. Read corpus/d121.txt through corpus/d150.txt. Find all lines that contain BOTH 'at' AND 'during t10'. For each matching line, report the exact text and the doc_id (e.g., 'd121', 'd122', etc.). Write results to 'shared/batch5.txt'."
+  },
+  "rejection_reasons": {
+    "forensic-seed11-root-cymso": "insufficient delegation budget to spawn 5 sub-tasks (child_share=$0.0072 < floor=$0.0500); solve directly",
+    "forensic-seed11-root-c26en": "insufficient delegation budget to spawn 5 sub-tasks (child_share=$0.0072 < floor=$0.0500); solve directly"
+  },
+  "total_tokens": 546948,
+  "total_cost_usd": 0.1093896,
+  "primary_count": 0,
+  "runs_total": 6,
+  "judgment": "INFORMATIVE_NULL (0 primary \u2014 notice layer not sufficient)",
+  "cost_ceiling_hit": false,
+  "halted_after": 6,
+  "runs": [
+    {
+      "child_id": "forensic-seed11-root-cymso",
+      "rep": 1,
+      "run_dir": "/tmp/yoitsu-probe-replay-p2b/cymso-rep01",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 91077,
+      "cost_usd_estimate": 0.018215400000000003,
+      "completed": true,
+      "elapsed_s": 62.560789823532104
+    },
+    {
+      "child_id": "forensic-seed11-root-c26en",
+      "rep": 1,
+      "run_dir": "/tmp/yoitsu-probe-replay-p2b/c26en-rep01",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 84949,
+      "cost_usd_estimate": 0.016989800000000003,
+      "completed": true,
+      "elapsed_s": 54.79663395881653
+    },
+    {
+      "child_id": "forensic-seed11-root-cymso",
+      "rep": 2,
+      "run_dir": "/tmp/yoitsu-probe-replay-p2b/cymso-rep02",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 80247,
+      "cost_usd_estimate": 0.016049400000000002,
+      "completed": true,
+      "elapsed_s": 46.06036043167114
+    },
+    {
+      "child_id": "forensic-seed11-root-c26en",
+      "rep": 2,
+      "run_dir": "/tmp/yoitsu-probe-replay-p2b/c26en-rep02",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 99422,
+      "cost_usd_estimate": 0.019884400000000003,
+      "completed": true,
+      "elapsed_s": 56.19146656990051
+    },
+    {
+      "child_id": "forensic-seed11-root-cymso",
+      "rep": 3,
+      "run_dir": "/tmp/yoitsu-probe-replay-p2b/cymso-rep03",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 92873,
+      "cost_usd_estimate": 0.0185746,
+      "completed": true,
+      "elapsed_s": 69.90394687652588
+    },
+    {
+      "child_id": "forensic-seed11-root-c26en",
+      "rep": 3,
+      "run_dir": "/tmp/yoitsu-probe-replay-p2b/c26en-rep03",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 98380,
+      "cost_usd_estimate": 0.019676000000000003,
+      "completed": true,
+      "elapsed_s": 54.04792261123657
+    }
+  ]
+}

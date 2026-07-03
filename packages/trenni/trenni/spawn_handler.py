@@ -79,8 +79,7 @@ class SpawnHandler:
             raise ValueError(
                 f"parent cannot afford to spawn {k} sub-tasks: "
                 f"distributable=${distributable:.4f} <= 0 "
-                f"(budget=${parent_budget:.4f}, self_reserve={rho}, spawn_cost={sc}); "
-                f"solve directly"
+                f"(budget=${parent_budget:.4f}, self_reserve={rho}, spawn_cost={sc})."
             )
 
         child_share = distributable / k if k > 0 else 0.0
@@ -109,15 +108,15 @@ class SpawnHandler:
         if child_share < floor:
             raise ValueError(
                 f"insufficient delegation budget to spawn {k} sub-tasks "
-                f"(child_share=${child_share:.4f} < floor=${floor:.4f}); solve directly"
+                f"(child_share=${child_share:.4f} < floor=${floor:.4f})."
             )
 
         # CEILING CHECK: child_share must not exceed role's max_cost.
         if self._role_reader and floor_role_meta is not None:
             if child_share > floor_role_meta.max_cost:
                 raise ValueError(
-                    f"Spawn budget ${child_share:.2f} exceeds role '{child_role_for_floor}' "
-                    f"max_cost ${floor_role_meta.max_cost:.2f}. Decompose into smaller tasks."
+                    f"spawn budget ${child_share:.2f} exceeds role '{child_role_for_floor}' "
+                    f"max_cost ${floor_role_meta.max_cost:.2f}."
                 )
 
         # Phase 1: allocation conservation — sum(children) + rho*B <= B is

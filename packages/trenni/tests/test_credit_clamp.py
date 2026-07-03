@@ -98,7 +98,7 @@ def test_child_share_divides_equally_among_k_children():
 
 
 def test_floor_rejection_when_share_below_min_cost():
-    """Budget too small for k children -> ValueError with 'insufficient delegation budget'."""
+    """Budget too small for k children -> ValueError with 'insufficient delegation budget' (no advice)."""
     # B=0.10, k=3, rho=0.25, sc=0.01:
     # child_share = (0.10*0.75 - 0.03)/3 = (0.075-0.03)/3 = 0.045/3 = 0.015 < 0.05
     B = 0.10
@@ -112,8 +112,11 @@ def test_floor_rejection_when_share_below_min_cost():
     handler = SpawnHandler(state, role_reader=reader, config=config)
 
     ev = _event(_make_spawn_payload(k, role=role_name))
-    with pytest.raises(ValueError, match="insufficient delegation budget"):
+    with pytest.raises(ValueError, match="insufficient delegation budget") as exc_info:
         handler.expand(ev)
+    # Must not contain policy advice
+    assert "solve directly" not in str(exc_info.value)
+    assert "Decompose" not in str(exc_info.value)
 
 
 def test_floor_passes_when_share_above_min_cost():
@@ -186,7 +189,7 @@ def test_conservation_invariant():
 
 
 def test_max_cost_ceiling_still_honored():
-    """child_share > role.max_cost -> ValueError containing 'max_cost'."""
+    """child_share > role.max_cost -> ValueError containing 'max_cost' (no advice)."""
     # B=10.0, k=1, rho=0.25, sc=0.01:
     # child_share = (10.0 * 0.75 - 0.01) / 1 = 7.49 >> max_cost=0.10
     B = 10.0
@@ -200,8 +203,11 @@ def test_max_cost_ceiling_still_honored():
     handler = SpawnHandler(state, role_reader=reader, config=config)
 
     ev = _event(_make_spawn_payload(k, role=role_name))
-    with pytest.raises(ValueError, match="max_cost"):
+    with pytest.raises(ValueError, match="max_cost") as exc_info:
         handler.expand(ev)
+    # Must not contain policy advice
+    assert "Decompose" not in str(exc_info.value)
+    assert "solve directly" not in str(exc_info.value)
 
 
 def test_shallow_mock_tree_survives_floor_check():

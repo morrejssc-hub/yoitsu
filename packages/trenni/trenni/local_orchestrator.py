@@ -200,8 +200,10 @@ class LocalOrchestrator:
         except ValueError as exc:
             # Credit clamp rejected the spawn (can't fund children at this depth).
             # Surface it instead of silently dropping (the requester thinks it
-            # succeeded) and re-enter the parent so it can solve directly.
-            await self._handle_spawn_rejected(parent_job_id, len(data.get("tasks", []) or []), str(exc))
+            # succeeded) and re-enter the parent with the facts; how to proceed
+            # is the agent's call (§6).
+            tasks = data.get("tasks", []) or []
+            await self._handle_spawn_rejected(parent_job_id, tasks, str(exc))
             return
 
         # §11.1: propagate the spawn-tree shared root to all jobs produced by this
@@ -248,14 +250,52 @@ class LocalOrchestrator:
     # directly") — that is policy, and steering the agent's response would leak a
     # decomposition heuristic into the dependent variable (§6 mechanism-not-policy).
     # Like any tool-error, it reports the consequence; the agent decides what to do.
-    _SPAWN_REJECTED_NOTICE = (
-        "\n\n[system] Spawn rejected: insufficient delegation budget at this depth "
-        "(the credit clamp cannot fund sub-tasks here). The requested sub-tasks were "
-        "NOT created and will not run."
-    )
+    #
+    # The notice is now dynamic (includes the rejection reason verbatim and the
+    # full list of rejected sub-task goals), so it is built by _build_spawn_rejected_notice()
+    # rather than stored as a class constant.  _SPAWN_REJECTED_NOTICE_PREFIX is kept
+    # as a stable marker string for tests that need to detect notice presence.
+    _SPAWN_REJECTED_NOTICE_PREFIX = "\n\n[system] Spawn rejected:"
+
+    # Per-goal character cap: large and mechanical (not a summarisation judgment).
+    # Goals exceeding this are truncated with "(truncated)" appended so the model
+    # still sees the bulk of the plan.
+    _SPAWN_REJECTED_GOAL_CAP = 4000
+
     _MAX_SPAWN_REJECTION_REENTRIES = 2
 
-    async def _handle_spawn_rejected(self, parent_job_id: str, k: int, reason: str) -> None:
+    @classmethod
+    def _build_spawn_rejected_notice(cls, reason: str, tasks: list) -> str:
+        """Build the factual spawn-rejection notice (no advice, no policy).
+
+        Includes:
+          - the rejection reason verbatim (contains child_share/floor numbers)
+          - the full goal text of every rejected sub-task (verbatim, up to the
+            per-goal cap; truncated goals are marked "(truncated)" — no editorial
+            selection is made)
+
+        Tasks may be dicts (raw spawn_request data) or objects with a .goal attr.
+        """
+        reason_text = reason.rstrip()
+        if not reason_text.endswith("."):
+            reason_text += "."
+        lines: list[str] = [
+            f"{cls._SPAWN_REJECTED_NOTICE_PREFIX} {reason_text}"
+            f" The requested sub-tasks were NOT created and will not run."
+        ]
+        if tasks:
+            lines.append(" The rejected sub-task goals were:")
+            for i, t in enumerate(tasks, 1):
+                goal: str = (
+                    t.get("goal", "") if isinstance(t, dict)
+                    else str(getattr(t, "goal", t))
+                )
+                if len(goal) > cls._SPAWN_REJECTED_GOAL_CAP:
+                    goal = goal[: cls._SPAWN_REJECTED_GOAL_CAP] + " (truncated)"
+                lines.append(f" {i}. {goal}")
+        return "\n".join(lines)
+
+    async def _handle_spawn_rejected(self, parent_job_id: str, tasks: list, reason: str) -> None:
         """Surface a credit-clamp spawn rejection and re-enter the parent (bounded).
 
         expand() raised, so no child mapping was installed and (unlike a normal
@@ -265,6 +305,8 @@ class LocalOrchestrator:
         kill) and relaunch the parent's scriptio with the rejection folded into its
         goal, capped by ``_MAX_SPAWN_REJECTION_REENTRIES`` to bound re-spawn loops.
         """
+        k = len(tasks)
+        notice = self._build_spawn_rejected_notice(reason, tasks)
         self.bus.publish(
             {
                 "source_id": "orchestrator",
@@ -312,7 +354,7 @@ class LocalOrchestrator:
         continuation = SpawnedJob(
             job_id=f"{parent_job_id}-r{seq}",
             source_event_id=f"spawn_rejected:{parent_job_id}:r{seq}",
-            goal=parent_summary + self._SPAWN_REJECTED_NOTICE,
+            goal=parent_summary + notice,
             role=parent_job.role,
             role_params={},
             repo=parent_job.repo,

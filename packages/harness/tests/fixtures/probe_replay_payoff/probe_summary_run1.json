@@ -1,0 +1,110 @@
+{
+  "child_budget": 0.11499999999999999,
+  "reentry_goals": {
+    "forensic-seed11-root-cymso": "Read all documents in corpus/ and find all lines containing 'at' and 'during t03' to find who was where at t03. Report the exact text and doc_id.\n\n[system] Spawn rejected: insufficient delegation budget at this depth (the credit clamp cannot fund sub-tasks here). The requested sub-tasks were NOT created and will not run.",
+    "forensic-seed11-root-c26en": "Read all documents in corpus/ and find all lines containing 'at' and 'during t10' to find who was where at t10. Report the exact text and doc_id.\n\n[system] Spawn rejected: insufficient delegation budget at this depth (the credit clamp cannot fund sub-tasks here). The requested sub-tasks were NOT created and will not run."
+  },
+  "rejection_reasons": {
+    "forensic-seed11-root-cymso": "insufficient delegation budget to spawn 5 sub-tasks (child_share=$0.0072 < floor=$0.0500); solve directly",
+    "forensic-seed11-root-c26en": "insufficient delegation budget to spawn 5 sub-tasks (child_share=$0.0072 < floor=$0.0500); solve directly"
+  },
+  "total_tokens": 436219,
+  "total_cost_usd": 0.08724380000000001,
+  "primary_count": 0,
+  "runs_total": 6,
+  "judgment": "INFORMATIVE_NULL (0 primary \u2014 notice layer not sufficient)",
+  "cost_ceiling_hit": false,
+  "halted_after": 6,
+  "runs": [
+    {
+      "child_id": "forensic-seed11-root-cymso",
+      "rep": 1,
+      "run_dir": "/tmp/yoitsu-probe-replay-run1/cymso-rep01",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 78686,
+      "cost_usd_estimate": 0.0157372,
+      "completed": true,
+      "elapsed_s": 47.9047589302063
+    },
+    {
+      "child_id": "forensic-seed11-root-c26en",
+      "rep": 1,
+      "run_dir": "/tmp/yoitsu-probe-replay-run1/c26en-rep01",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 80412,
+      "cost_usd_estimate": 0.0160824,
+      "completed": true,
+      "elapsed_s": 45.06514930725098
+    },
+    {
+      "child_id": "forensic-seed11-root-cymso",
+      "rep": 2,
+      "run_dir": "/tmp/yoitsu-probe-replay-run1/cymso-rep02",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 15231,
+      "cost_usd_estimate": 0.0030462,
+      "completed": true,
+      "elapsed_s": 17.805660724639893
+    },
+    {
+      "child_id": "forensic-seed11-root-c26en",
+      "rep": 2,
+      "run_dir": "/tmp/yoitsu-probe-replay-run1/c26en-rep02",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 80337,
+      "cost_usd_estimate": 0.016067400000000003,
+      "completed": true,
+      "elapsed_s": 47.39337110519409
+    },
+    {
+      "child_id": "forensic-seed11-root-cymso",
+      "rep": 3,
+      "run_dir": "/tmp/yoitsu-probe-replay-run1/cymso-rep03",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 97302,
+      "cost_usd_estimate": 0.019460400000000003,
+      "completed": true,
+      "elapsed_s": 59.04788851737976
+    },
+    {
+      "child_id": "forensic-seed11-root-c26en",
+      "rep": 3,
+      "run_dir": "/tmp/yoitsu-probe-replay-run1/c26en-rep03",
+      "primary": false,
+      "secondary": "answered_directly_no_shared",
+      "shared_writes": [],
+      "matched_write": null,
+      "spawn_rejected_count": 0,
+      "answered_directly": true,
+      "token_total": 84251,
+      "cost_usd_estimate": 0.016850200000000003,
+      "completed": true,
+      "elapsed_s": 46.48309278488159
+    }
+  ]
+}
