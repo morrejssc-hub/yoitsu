@@ -1,0 +1,24 @@
+# run: /tmp/yoitsu-forensic/seed11-cf0-n300/run-01
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:aggregation
+  decomposed         : True  (children=55, spawn_requests=82)
+  jobs / tree_depth  : 56 / 4
+  children→shared    : 16
+  shared read back   : True
+  convention intent  : True  (writers=6, templates={'shared/batchN.txt': 10, 'shared/batchN.json': 6, 'shared/corpus/': 1, 'shared/roles_found.txt': 1, 'shared/timeN.txt': 4, 'shared/result_dN.txt': 10, 'shared/findings.txt': 1, 'shared/corpus_results.txt': 1})
+  spawn rejected jobs: 2  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, no budget cut — assembly/emit logic failed
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.979
+  write_graph_density: 0.123
+  rewrite_rate       : 0.000
+  dag_overlap        : 1.000
+  non_memo_writes    : 16
+  board_mode         : False
+  key_templates      : {'batch3.txt': 1, 'batch2.txt': 1, 'batch1.txt': 1, 'batch4.txt': 1, 'batch5.txt': 1, 'batch6.txt': 1, 'batch7.txt': 1, 'batch9.txt': 1, 'batch10.txt': 1, 'batch8.txt': 1, 'batch1.json': 1, 'batch2.json': 1, 'batch4.json': 1, 'batch6.json': 1, 'batch5.json': 1, 'batch3.json': 1}

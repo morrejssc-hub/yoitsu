@@ -1,0 +1,24 @@
+# run: /tmp/yoitsu-forensic/seed12-cf0-n300/run-01
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:aggregation
+  decomposed         : True  (children=52, spawn_requests=55)
+  jobs / tree_depth  : 53 / 4
+  children→shared    : 16
+  shared read back   : True
+  convention intent  : True  (writers=5, templates={'shared/batchN_results.txt': 10, 'shared/curator_dN_dN.txt': 6, 'shared/scheduler_results_batchN.txt': 4, 'shared/curator_batch_N_N.txt': 5, 'shared/scheduler_batch_dN_dN.txt': 5})
+  spawn rejected jobs: 2  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, no budget cut — assembly/emit logic failed
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.965
+  write_graph_density: 0.029
+  rewrite_rate       : 0.000
+  dag_overlap        : 1.000
+  non_memo_writes    : 16
+  board_mode         : False
+  key_templates      : {'batch2_results.txt': 1, 'batch1_results.txt': 1, 'batch3_results.txt': 1, 'batch4_results.txt': 1, 'batch5_results.txt': 1, 'batch6_results.txt': 1, 'batch7_results.txt': 1, 'batch8_results.txt': 1, 'batch10_results.txt': 1, 'batch9_results.txt': 1, 'ROLE_d051_d100.txt': 1, 'ROLE_d001_d050.txt': 1, 'ROLE_d101_d150.txt': 1, 'ROLE_d151_d200.txt': 1, 'ROLE_d251_d300.txt': 1, 'ROLE_d201_d250.txt': 1}

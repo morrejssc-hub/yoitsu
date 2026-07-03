@@ -508,6 +508,10 @@ async def run_forensic_agent_round(
         json.dumps({
             "task": "forensic-agent", "seed": seed, "n_questions": n_questions,
             "n_docs": n_docs, "coupling_factor": coupling_factor,
+            # Corpus generation version (v1 = rng.choice with replacement,
+            # v2 = exhaustive product shuffle without replacement — guaranteed unique;
+            # runs without this field = v1; cross-version comparison invalid).
+            "corpus_gen_version": 2,
             # Economic knobs (P4 B* scan — record at run start for bisect traceability)
             "root_budget": root_budget,
             "min_cost": _min_cost_knob,

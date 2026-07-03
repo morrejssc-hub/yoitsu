@@ -40,6 +40,7 @@ Corpus structure per case:
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass, field
 from pathlib import Path
 from random import Random
@@ -101,6 +102,17 @@ _DISTRACTOR_VERBS = [
     "inspected", "joined", "kept", "logged", "managed", "noted",
     "opened", "processed", "queued", "reviewed", "signed", "tagged",
     "updated", "verified",
+]
+
+# Sentence templates for distractor docs (v2 pool expansion).
+# Each template uses positional slots: {0}=name, {1}=verb, {2}=place, {3}=time.
+# Multiple templates multiply the unique-text space so that n_docs ≤ 1000 stays
+# well below the exhaustion threshold (pool_size × n_templates = 64000 × 4 ≫ 1000).
+_DISTRACTOR_TEMPLATES = [
+    "{0} {1} a report at {2} during {3}.",
+    "{0} {1} a file at {2} during {3}.",
+    "{0} {1} a record at {2} during {3}.",
+    "{0} {1} a document at {2} during {3}.",
 ]
 
 
@@ -396,22 +408,44 @@ def gen_forensic_case(
     }
 
     # --- Pad with distractor docs to reach n_docs ---------------------------
+    # v2 pool expansion: enumerate all (name × verb × place × time × template)
+    # combinations, shuffle deterministically, then take first n_distractors.
+    # This guarantees text uniqueness for n_docs ≤ 1000 without breaking
+    # determinism (same seed → same distractor sequence).
     n_planted = len(planted_docs)
     n_distractors = n_docs - n_planted
 
-    d_names = rng.sample(_DISTRACTOR_NAMES, k=min(10, len(_DISTRACTOR_NAMES)))
-    d_places = rng.sample(_DISTRACTOR_PLACES, k=min(10, len(_DISTRACTOR_PLACES)))
-    d_times = _DISTRACTOR_TIMES[:]
-    d_verbs = _DISTRACTOR_VERBS[:]
+    if n_distractors > 0:
+        # Build the full Cartesian product pool (lazy via itertools; materialise
+        # only what we need after shuffle to keep memory bounded).
+        _pool_entries = list(itertools.product(
+            _DISTRACTOR_NAMES,
+            _DISTRACTOR_VERBS,
+            _DISTRACTOR_PLACES,
+            _DISTRACTOR_TIMES,
+            range(len(_DISTRACTOR_TEMPLATES)),
+        ))
+        rng.shuffle(_pool_entries)
+        if n_distractors > len(_pool_entries):
+            raise ValueError(
+                f"n_distractors ({n_distractors}) exceeds the distractor pool "
+                f"size ({len(_pool_entries)}); reduce n_docs or expand the pool."
+            )
+        for dn, dv, dp, dt, tmpl_idx in _pool_entries[:n_distractors]:
+            dist_text = _DISTRACTOR_TEMPLATES[tmpl_idx].format(dn, dv, dp, dt)
+            dist_id = new_doc_id()
+            planted_docs.append((dist_id, dist_text))
 
-    for i in range(max(0, n_distractors)):
-        dn = rng.choice(d_names)
-        dp = rng.choice(d_places)
-        dt = rng.choice(d_times)
-        dv = rng.choice(d_verbs)
-        dist_text = f"{dn} {dv} a report at {dp} during {dt}."
-        dist_id = new_doc_id()
-        planted_docs.append((dist_id, dist_text))
+    # Uniqueness guard: distractor texts must be (essentially) unique.
+    all_texts = [text for _, text in planted_docs]
+    n_unique = len(set(all_texts))
+    dup_rate = (len(all_texts) - n_unique) / max(1, len(all_texts))
+    if dup_rate >= 0.01:
+        raise AssertionError(
+            f"corpus_gen_version=2 uniqueness guard: {len(all_texts) - n_unique} "
+            f"duplicate texts out of {len(all_texts)} docs (dup_rate={dup_rate:.2%} "
+            f"≥ 1% threshold). Expand the distractor pool."
+        )
 
     # --- Shuffle corpus, THEN assign doc_ids by final position ---------------
     # doc_ids are handed out at creation time, and planted (answer-bearing) docs

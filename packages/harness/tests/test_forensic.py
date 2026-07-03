@@ -197,3 +197,64 @@ def test_write_corpus_files(tmp_path):
 
     # Returned list is sorted
     assert written == sorted(written)
+
+
+# ---------------------------------------------------------------------------
+# v2 distractor pool expansion tests
+# ---------------------------------------------------------------------------
+
+def test_distractor_uniqueness_at_300():
+    """At n_docs=300, all doc texts must be unique (dup_rate < 1%)."""
+    case = gen_forensic_case(seed=11, n_questions=4, n_docs=300, coupling_factor=0)
+    texts = list(case.doc_map.values())
+    n_unique = len(set(texts))
+    dup_rate = (len(texts) - n_unique) / len(texts)
+    assert dup_rate < 0.01, (
+        f"dup_rate={dup_rate:.2%} at n_docs=300 (v2 pool should guarantee uniqueness)"
+    )
+
+
+def test_distractor_uniqueness_at_600():
+    """At n_docs=600, all doc texts must be unique (dup_rate < 1%)."""
+    case = gen_forensic_case(seed=11, n_questions=4, n_docs=600, coupling_factor=0)
+    texts = list(case.doc_map.values())
+    n_unique = len(set(texts))
+    dup_rate = (len(texts) - n_unique) / len(texts)
+    assert dup_rate < 0.01, (
+        f"dup_rate={dup_rate:.2%} at n_docs=600 (v2 pool should guarantee uniqueness)"
+    )
+
+
+def test_distractor_uniqueness_at_1000():
+    """At n_docs=1000, all doc texts must be unique (dup_rate < 1%)."""
+    case = gen_forensic_case(seed=11, n_questions=4, n_docs=1000, coupling_factor=0)
+    texts = list(case.doc_map.values())
+    n_unique = len(set(texts))
+    dup_rate = (len(texts) - n_unique) / len(texts)
+    assert dup_rate < 0.01, (
+        f"dup_rate={dup_rate:.2%} at n_docs=1000 (v2 pool should guarantee uniqueness)"
+    )
+
+
+def test_determinism_large_corpus():
+    """Two calls with n_docs=600, same seed produce identical docs (v2 pool)."""
+    a = gen_forensic_case(seed=11, n_questions=4, n_docs=600, coupling_factor=0)
+    b = gen_forensic_case(seed=11, n_questions=4, n_docs=600, coupling_factor=0)
+    assert a.docs == b.docs, "v2 large corpus: same seed must produce identical output"
+    assert a.ground_truth == b.ground_truth
+
+
+def test_needle_facts_findable_at_300():
+    """At n_docs=300 all planted fact entities remain recoverable from their docs."""
+    case = gen_forensic_case(seed=11, n_questions=4, n_docs=300, coupling_factor=0)
+    doc_id_set = set(case.doc_map.keys())
+    for q in case.questions:
+        for fact in q.fact_chain:
+            assert fact.doc_id in doc_id_set, (
+                f"fact {fact.canonical} claims doc {fact.doc_id!r} not in corpus"
+            )
+            doc_text = case.doc_map[fact.doc_id].lower()
+            for entity in fact.canonical:
+                assert entity.lower() in doc_text, (
+                    f"entity {entity!r} not found in doc {fact.doc_id!r}: {doc_text!r}"
+                )

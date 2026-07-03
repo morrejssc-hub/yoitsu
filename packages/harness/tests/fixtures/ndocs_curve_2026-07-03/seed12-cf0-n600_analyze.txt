@@ -1,0 +1,24 @@
+# run: /tmp/yoitsu-forensic/seed12-cf0-n600/run-01
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=82, spawn_requests=167)
+  jobs / tree_depth  : 83 / 3
+  children→shared    : 15
+  shared read back   : True
+  convention intent  : True  (writers=17, templates={'shared/curator_docs.txt': 1, 'shared/archivist_docs.txt': 1, 'shared/scheduler_docs.txt': 1, 'shared/auditor_docs.txt': 1, 'shared/roles_docs.txt': 1, 'shared/scheduler_batch_N_N.txt': 12, 'shared/batch_N_N.txt': 62, 'shared/curator_batch_N.txt': 12, 'shared/archivist_N_N.txt': 4, 'shared/batch_archivist_N_N.txt': 4, 'shared/dN_result.txt': 30, 'shared/temp_dN.txt': 20, 'shared/batch_partN.txt': 2})
+  spawn rejected jobs: 13  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.962
+  write_graph_density: 0.026
+  rewrite_rate       : 0.000
+  dag_overlap        : 1.000
+  non_memo_writes    : 15
+  board_mode         : False
+  key_templates      : {'batch_ROLE_101_200.txt': 1, 'batch_ROLE_201_300.txt': 1, 'ROLE_batch_001_050.txt': 1, 'ROLE_batch_051_100.txt': 1, 'batch_ROLE_401_500.txt': 1, 'ROLE_batch_151_200.txt': 1, 'ROLE_batch_201_250.txt': 1, 'ROLE_batch_251_300.txt': 1, 'ROLE_batch_351_400.txt': 1, 'ROLE_batch_301_350.txt': 1, 'ROLE_batch_501_550.txt': 1, 'ROLE_batch_451_500.txt': 1, 'ROLE_batch_401_450.txt': 1, 'ROLE_batch_551_600.txt': 1, 'batch_1_50.txt': 1}
