@@ -38,6 +38,12 @@ class LLMResponse:
     input_tokens: int
     output_tokens: int
     raw_message: dict
+    # Provider context-cache split (observability ONLY — the in-experiment
+    # currency is deterministic total-input × table price, cache-independent by
+    # design; these enable exact real-wallet accounting post-hoc). 0 when the
+    # provider does not report a split.
+    cache_hit_tokens: int = 0
+    cache_miss_tokens: int = 0
 
 
 class LLMGateway(ABC):
@@ -158,6 +164,8 @@ class UnifiedLLMGateway(LLMGateway):
                 input_tokens=response.input_tokens,
                 output_tokens=response.output_tokens,
                 duration_ms=duration_ms,
+                cache_hit_tokens=response.cache_hit_tokens,
+                cache_miss_tokens=response.cache_miss_tokens,
             )
         )
 
@@ -403,6 +411,9 @@ class UnifiedLLMGateway(LLMGateway):
             input_tokens=getattr(raw_response.usage, "prompt_tokens", 0) or 0,
             output_tokens=getattr(raw_response.usage, "completion_tokens", 0) or 0,
             raw_message=raw_message,
+            # DeepSeek(-compatible) providers report the context-cache split.
+            cache_hit_tokens=getattr(raw_response.usage, "prompt_cache_hit_tokens", 0) or 0,
+            cache_miss_tokens=getattr(raw_response.usage, "prompt_cache_miss_tokens", 0) or 0,
         )
 
     def _call_anthropic(self, messages: list[dict], tools_schema: list[dict]) -> LLMResponse:

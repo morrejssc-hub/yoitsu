@@ -29,6 +29,11 @@ class LLMResponseData(BaseEvent):
     input_tokens: int
     output_tokens: int
     duration_ms: int
+    # Provider context-cache split (observability only; 0 when unreported).
+    # In-experiment cost stays deterministic total×price — these enable exact
+    # real-wallet accounting post-hoc.
+    cache_hit_tokens: int = 0
+    cache_miss_tokens: int = 0
 
 
 class ToolExecData(BaseEvent):
