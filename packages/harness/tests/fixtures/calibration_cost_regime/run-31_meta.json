@@ -1,0 +1,14 @@
+{
+  "task": "forensic-agent",
+  "seed": 11,
+  "n_questions": 4,
+  "n_docs": 150,
+  "coupling_factor": 0,
+  "prompt_sha256": "cdfdfa780987afb4",
+  "bundle_git_sha": "23a2d32c9f880763f316c0275c406e4afbe12d1f",
+  "prompt_dirty": false,
+  "solved": true,
+  "chain_recall": 1.0,
+  "citation_validity": 0.875,
+  "precision": 1.0
+}

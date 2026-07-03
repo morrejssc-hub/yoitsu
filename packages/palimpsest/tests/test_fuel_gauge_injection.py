@@ -212,3 +212,87 @@ def test_fuel_gauge_no_advice_words():
             assert not _ADVICE_WORDS.search(line), (
                 f"Advice word found in fuel gauge line: {line!r}"
             )
+
+
+# ---------------------------------------------------------------------------
+# Cost-path gauge (primary dimension after the cost-repair round)
+# ---------------------------------------------------------------------------
+
+_COST_FUEL_RE = re.compile(
+    r"\[system\] resources: spent \$(\d+\.\d{6})/\$(\d+\.\d{6}); iteration (\d+)$"
+)
+
+
+class _CostGaugeLLM(_FuelGaugeLLM):
+    """Fake LLM with ACTIVE cost tracking: budget_remaining()['cost'] is limited.
+
+    Spend advances $0.01 per iteration so the gauge numbers move.
+    """
+
+    def __init__(self, *, limit: float = 0.115, hard_cap: int = 0, turns_with_tools: int = 2):
+        super().__init__(hard_cap=hard_cap, turns_with_tools=turns_with_tools)
+        self._cost_limit = limit
+
+    def budget_remaining(self) -> dict:
+        snap = super().budget_remaining()
+        used = self.call_count * 0.01
+        snap["cost"] = {
+            "used": used, "limit": self._cost_limit,
+            "remaining": max(0.0, self._cost_limit - used), "limited": True,
+        }
+        return snap
+
+
+def test_cost_gauge_line_present_and_formatted():
+    """Cost-active path injects ``spent $A/$B; iteration N`` with 6-decimal money."""
+    llm = _CostGaugeLLM(limit=0.115, turns_with_tools=2)
+    tools = FakeTools()
+    result = run_interaction_loop(
+        "job-c1", {"system": "agent", "task": "t"}, "/tmp", llm, tools
+    )
+    tool_msgs = [m for m in result["messages"] if m.get("role") == "tool"]
+    assert tool_msgs
+    for msg in tool_msgs:
+        m = _COST_FUEL_RE.search(msg["content"])
+        assert m, f"cost gauge missing/malformed: {msg['content']!r}"
+        assert m.group(2) == "0.115000"  # limit = job's clamped share, 6 decimals
+
+
+def test_cost_gauge_spent_advances():
+    """spent $A advances across turns (uses live total_cost)."""
+    llm = _CostGaugeLLM(limit=1.0, turns_with_tools=2)
+    tools = FakeTools()
+    result = run_interaction_loop(
+        "job-c2", {"system": "agent", "task": "t"}, "/tmp", llm, tools
+    )
+    spents = [
+        float(_COST_FUEL_RE.search(m["content"]).group(1))
+        for m in result["messages"] if m.get("role") == "tool"
+    ]
+    assert len(spents) >= 2 and spents[0] < spents[-1]
+
+
+def test_cost_gauge_takes_priority_over_iter_cap():
+    """When BOTH cost tracking and a hard iter cap are active, cost gauge wins
+    and the iteration count appears WITHOUT a cap (iteration is soft now)."""
+    llm = _CostGaugeLLM(limit=1.0, hard_cap=200, turns_with_tools=1)
+    tools = FakeTools()
+    result = run_interaction_loop(
+        "job-c3", {"system": "agent", "task": "t"}, "/tmp", llm, tools
+    )
+    tool_msgs = [m for m in result["messages"] if m.get("role") == "tool"]
+    assert tool_msgs
+    for msg in tool_msgs:
+        assert _COST_FUEL_RE.search(msg["content"])
+        assert "/200" not in msg["content"]  # no iter cap displayed on cost path
+
+
+def test_cost_gauge_no_advice_words():
+    llm = _CostGaugeLLM(limit=0.115, turns_with_tools=2)
+    tools = FakeTools()
+    result = run_interaction_loop(
+        "job-c4", {"system": "agent", "task": "t"}, "/tmp", llm, tools
+    )
+    for msg in result["messages"]:
+        if msg.get("role") == "tool":
+            assert not _ADVICE_WORDS.search(msg["content"])

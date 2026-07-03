@@ -629,11 +629,35 @@ async def _main() -> int:
         # opportunity. v1-roadmap §2 calibration runs coupling=0 vs 1 as the A/B,
         # so it must be reachable from the CLI (was hardcoded to 0 before).
         coupling_factor = int(argv[3]) if len(argv) > 3 else 0
-        _hard = int(os.environ.get("HARNESS_MAX_ITER", "200"))
-        # soft limit: scale proportionally to hard cap (was 12/15 = 0.8 ratio)
-        _soft = max(1, int(_hard * 0.8))
+        # max_iterations_hard=0 disables the hard iteration cap; cost gate is the
+        # primary runaway-loop bound (each iter resends history → tokens grow).
+        # Re-enable via HARNESS_MAX_ITER env (any positive int).
+        _hard_env = os.environ.get("HARNESS_MAX_ITER", "0")
+        _hard = int(_hard_env) if _hard_env.strip() else 0
+        # soft limit: scale proportionally when hard cap is set; 0 when disabled
+        _soft = max(1, int(_hard * 0.8)) if _hard > 0 else 0
+
+        # Fail-loud cost-tracking guard: if cost budget is in play (root budget
+        # will be set via trenni → max_total_cost) and the model has no pricing
+        # entry AND no env override, the run would silently degrade to unconstrained.
+        _model = os.environ.get("LLM_MODEL", "")
+        _price_in_env = os.environ.get("LLM_PRICE_INPUT_PER_M")
+        _price_out_env = os.environ.get("LLM_PRICE_OUTPUT_PER_M")
+        if _price_in_env is None or _price_out_env is None:
+            # Check if built-in table has an entry for this model
+            from palimpsest.runtime.llm import UnifiedLLMGateway
+            _table_pricing = UnifiedLLMGateway._lookup_model_pricing(_model)
+            if _table_pricing is None:
+                raise RuntimeError(
+                    f"run_forensic_agent_round: model {_model!r} has no pricing entry in the "
+                    "built-in table and no env override is set. Cost tracking would be degraded "
+                    "(total_cost always 0 → cost gate disabled → no runaway-loop bound). "
+                    "Fix: add pricing to _MODEL_PRICING_PER_MILLION, or set env vars: "
+                    "LLM_PRICE_INPUT_PER_M=<$/M> LLM_PRICE_OUTPUT_PER_M=<$/M>"
+                )
+
         llm = {
-            "model": os.environ.get("LLM_MODEL", ""),
+            "model": _model,
             "api_base": os.environ.get("LLM_API_BASE", ""),
             "max_iterations": _soft,
             "max_iterations_hard": _hard,

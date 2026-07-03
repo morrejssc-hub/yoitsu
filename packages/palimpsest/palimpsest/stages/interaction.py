@@ -332,19 +332,31 @@ def run_interaction_loop(
         candidate_summary = None
         spawned = False
 
-        # Compute fuel-gauge line once per turn (uses hard cap from budget snapshot).
-        # Injected as a suffix on every tool-result message so the model sees current
-        # iteration count as pure fact. Zero advice — only numbers.
-        # cap=0 means hard cap is disabled; skip injection entirely.
+        # Compute fuel-gauge line once per turn.
+        # Primary: cost-based gauge (active when cost tracking is active).
+        #   Format: [system] resources: spent $A/$B; iteration N
+        #   A = total_cost (6 decimal places), B = max_total_cost, N = iteration count (no upper limit)
+        # Fallback: iteration-only gauge when cost tracking not active but hard cap set.
+        #   Format: [system] resources: iteration N/M
+        # Neither: no injection (mock paths / cost+iter both disabled).
+        # Zero advice — only numbers.
         _budget_snap = llm.budget_remaining()
+        _cost_dim = _budget_snap.get("cost", {})
         _iter_dim = _budget_snap.get("iterations_hard", {})
         _iter_used = _iter_dim.get("used", 0)
         _iter_hard_cap = _iter_dim.get("limit")  # None when cap disabled
-        _fuel_line = (
-            f"\n[system] resources: iteration {_iter_used}/{_iter_hard_cap}"
-            if _iter_hard_cap
-            else ""
-        )
+        _cost_active = _cost_dim.get("limited") and _cost_dim.get("limit") is not None
+        if _cost_active:
+            _spent = _cost_dim.get("used", 0.0)
+            _budget_total = _cost_dim.get("limit", 0.0)
+            # N = total_iterations after this call (used already incremented by _record_usage)
+            _fuel_line = (
+                f"\n[system] resources: spent ${_spent:.6f}/${_budget_total:.6f}; iteration {_iter_used}"
+            )
+        elif _iter_hard_cap:
+            _fuel_line = f"\n[system] resources: iteration {_iter_used}/{_iter_hard_cap}"
+        else:
+            _fuel_line = ""
 
         for tc in response.tool_calls:
             # Block spawn and write_file during endgame (§2.8). This path handles the

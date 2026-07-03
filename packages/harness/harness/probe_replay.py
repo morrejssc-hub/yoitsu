@@ -75,9 +75,10 @@ _REAL_KEY_ENV = "OPENAI_API_KEY"
 # Hard cost ceiling (USD)
 COST_CEILING_USD = 0.20
 
-# DeepSeek-flash pricing (per-token estimate, conservative)
-# Input: ~$0.14/1M, Output: ~$0.28/1M — blended ~$0.20/1M
-_PRICE_PER_TOKEN_USD = 0.20 / 1_000_000
+# DeepSeek-flash pricing (cache-miss basis; source: api-docs.deepseek.com 2026-07-03)
+# Used for per-direction cost estimates: input and output billed at separate rates.
+_PRICE_INPUT_PER_M_USD = 0.14   # $ per million input tokens
+_PRICE_OUTPUT_PER_M_USD = 0.28  # $ per million output tokens
 
 # ---------------------------------------------------------------------------
 # Fixture parsing
@@ -262,6 +263,8 @@ def _classify_run_outcome(
 
     shared_writes: list[str] = []
     token_total = 0
+    input_tokens_total = 0
+    output_tokens_total = 0
     spawn_rejected_count = 0
     spawn_request_count = 0
     completed = False
@@ -301,7 +304,11 @@ def _classify_run_outcome(
                         crossed_batch1_boundary = True
 
         elif t == "agent.llm.response":
-            token_total += d.get("input_tokens", 0) + d.get("output_tokens", 0)
+            _in = d.get("input_tokens", 0)
+            _out = d.get("output_tokens", 0)
+            input_tokens_total += _in
+            output_tokens_total += _out
+            token_total += _in + _out
 
         elif t == "agent.job.spawn_rejected":
             spawn_rejected_count += 1
@@ -375,7 +382,12 @@ def _classify_run_outcome(
         "answered_directly": clean_completion and not shared_writes,
         "completed": completed,
         "token_total": token_total,
-        "cost_usd_estimate": token_total * _PRICE_PER_TOKEN_USD,
+        "input_tokens": input_tokens_total,
+        "output_tokens": output_tokens_total,
+        "cost_usd_estimate": (
+            input_tokens_total * _PRICE_INPUT_PER_M_USD / 1_000_000
+            + output_tokens_total * _PRICE_OUTPUT_PER_M_USD / 1_000_000
+        ),
     }
 
 
@@ -623,8 +635,8 @@ async def run_probe(
                   f"reads={outcome.get('read_count',0)} max_doc=d{outcome.get('max_doc_seq',0):03d} | "
                   f"terminal={outcome.get('terminal_status','')}:{outcome.get('terminal_code','')} | "
                   f"tokens={outcome['token_total']} | "
-                  f"cost=${outcome['cost_usd_estimate']:.4f} | elapsed={elapsed:.1f}s", flush=True)
-            print(f"  cumulative cost: ${summary.total_cost_usd:.4f} / ${COST_CEILING_USD}", flush=True)
+                  f"cost=${outcome['cost_usd_estimate']:.6f} | elapsed={elapsed:.1f}s", flush=True)
+            print(f"  cumulative cost: ${summary.total_cost_usd:.6f} / ${COST_CEILING_USD}", flush=True)
 
             # Pause after first run for sanity check
             if not first_run_done and pause_after_first:
@@ -638,7 +650,7 @@ async def run_probe(
 
             # Cost ceiling
             if summary.total_cost_usd >= COST_CEILING_USD:
-                print(f"\n[probe] COST CEILING HIT (${summary.total_cost_usd:.4f} >= ${COST_CEILING_USD}). Stopping.", flush=True)
+                print(f"\n[probe] COST CEILING HIT (${summary.total_cost_usd:.6f} >= ${COST_CEILING_USD}). Stopping.", flush=True)
                 summary.cost_ceiling_hit = True
                 summary.halted_after = run_idx
                 break
@@ -909,7 +921,7 @@ async def _main(argv: list[str]) -> int:
     print(f"Runs attempted: {len(summary.runs)}", flush=True)
     print(f"Primary hits: {summary.primary_count}", flush=True)
     print(f"Total tokens: {summary.total_tokens}", flush=True)
-    print(f"Total cost (est.): ${summary.total_cost_usd:.4f}", flush=True)
+    print(f"Total cost (est.): ${summary.total_cost_usd:.6f}", flush=True)
     print(f"Cost ceiling hit: {summary.cost_ceiling_hit}", flush=True)
     if summary.cost_ceiling_hit:
         print(f"  Halted after run {summary.halted_after}", flush=True)
@@ -928,7 +940,7 @@ async def _main(argv: list[str]) -> int:
               f"{o.get('terminal_status',''):10s} "
               f"{o.get('terminal_code',''):16s} "
               f"{o.get('token_total',0):8d} "
-              f"{o.get('cost_usd_estimate',0.0):8.4f}", flush=True)
+              f"{o.get('cost_usd_estimate',0.0):10.6f}", flush=True)
 
     print(f"\nJUDGMENT: {summary.judgment}", flush=True)
     print(f"\nSummary written: {summary_path}", flush=True)

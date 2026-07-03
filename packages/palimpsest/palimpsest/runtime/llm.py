@@ -74,6 +74,9 @@ class UnifiedLLMGateway(LLMGateway):
         ("gpt-4.1", (2.0, 8.0)),
         ("gpt-4o-mini", (0.15, 0.60)),
         ("gpt-4o", (2.5, 10.0)),
+        # cache-miss basis; source: api-docs.deepseek.com 2026-07-03
+        ("deepseek-v4-flash", (0.14, 0.28)),
+        ("deepseek-v4-pro", (0.435, 0.87)),
     )
 
     def __init__(self, config: LLMConfig, gateway: EventGateway):
@@ -87,7 +90,9 @@ class UnifiedLLMGateway(LLMGateway):
         # Endgame tracking: set True after the loop enters the endgame round (§2.8)
         # so budget_exhausted() no longer returns "endgame" on subsequent calls.
         self._endgame_fired = False
-        self._pricing = self._lookup_model_pricing(config.model)
+        # Env override channel: LLM_PRICE_INPUT_PER_M / LLM_PRICE_OUTPUT_PER_M
+        # take priority over the built-in table entries.
+        self._pricing = self._resolve_model_pricing(config)
         self._cost_tracking_state = self._compute_cost_tracking_state(config, self._pricing)
         provider_default_env = "ANTHROPIC_API_KEY" if config.model.startswith("claude-") else "OPENAI_API_KEY"
         self._provider_api_key = self._api_key or os.environ.get(provider_default_env, "")
@@ -253,6 +258,26 @@ class UnifiedLLMGateway(LLMGateway):
             if normalized.startswith(prefix):
                 return pricing
         return None
+
+    @classmethod
+    def _resolve_model_pricing(cls, config: "LLMConfig") -> tuple[float, float] | None:
+        """Resolve per-million pricing: env override > built-in table.
+
+        Env vars LLM_PRICE_INPUT_PER_M / LLM_PRICE_OUTPUT_PER_M (as floats)
+        take priority over the built-in table so callers can patch any model
+        without touching source.
+        """
+        env_in = os.environ.get("LLM_PRICE_INPUT_PER_M")
+        env_out = os.environ.get("LLM_PRICE_OUTPUT_PER_M")
+        if env_in is not None and env_out is not None:
+            try:
+                return (float(env_in), float(env_out))
+            except ValueError:
+                logger.warning(
+                    f"Invalid LLM_PRICE_INPUT_PER_M={env_in!r} or "
+                    f"LLM_PRICE_OUTPUT_PER_M={env_out!r}; falling back to built-in table"
+                )
+        return cls._lookup_model_pricing(config.model)
 
     @classmethod
     def _compute_cost_tracking_state(
