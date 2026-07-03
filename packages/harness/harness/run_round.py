@@ -252,6 +252,27 @@ class ForensicRoundResult:
     score_result: ForensicScoreResult
     run_dir: Path | None = None
     log_path: Path | None = None
+    harness_token_ceiling_hit: bool = False  # set when round tokens exceed HARNESS_TOKEN_CEILING
+
+
+def _tally_round_tokens(log_path: Path) -> tuple[int, int]:
+    """Return (total_input_tokens, total_output_tokens) across all agent.job.completed events."""
+    if not log_path or not log_path.exists():
+        return 0, 0
+    total_in = total_out = 0
+    for line in log_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if ev.get("type") == "agent.job.completed":
+            d = ev.get("data", {}) or {}
+            total_in += int(d.get("input_tokens", 0) or 0)
+            total_out += int(d.get("output_tokens", 0) or 0)
+    return total_in, total_out
 
 
 def _allocate_forensic_run_dir(seed: int, coupling_factor: int, n_docs: int) -> Path:
@@ -483,6 +504,32 @@ async def run_forensic_agent_round(
     )
     bus.set_control(orch.control_types, orch.on_event)
     bus.start()
+
+    # --- Online token guardrail (Defect 1 fix) --------------------------------
+    # The event log is per-batch flushed (JsonlSink._write_sync calls fh.flush()
+    # after every batch write), so _tally_round_tokens can safely read a live log.
+    # We poll every 10 s and abort the round if the running total exceeds the
+    # ceiling BEFORE the round ends naturally — preventing 4x+ cost overruns.
+    # This is harness-side only; the agent never sees it (no event, no signal).
+    _token_ceiling = int(os.environ.get("HARNESS_TOKEN_CEILING", "2000000"))
+    _ceiling_hit_online = False
+
+    async def _token_watcher() -> None:
+        nonlocal _ceiling_hit_online
+        if _token_ceiling <= 0:
+            return
+        while True:
+            await asyncio.sleep(10)
+            _in, _out = _tally_round_tokens(log_path)
+            if _in + _out > _token_ceiling:
+                _ceiling_hit_online = True
+                # Signal the orchestrator that the round is done so run_round()
+                # returns; record-then-act invariant is preserved (existing events
+                # are already on disk via the JsonlSink flush).
+                orch._done.set()
+                return
+
+    _watcher_task = asyncio.create_task(_token_watcher())
     try:
         await orch.run_round(
             task_id=case.task_id,
@@ -500,13 +547,46 @@ async def run_forensic_agent_round(
         if not deliverable:
             deliverable = _recover_forensic_deliverable(log_path, case.answer_keys)
     finally:
+        _watcher_task.cancel()
+        try:
+            await _watcher_task
+        except asyncio.CancelledError:
+            pass
         await bus.stop()
         await backend.close()
 
     score_result = score_forensic(deliverable, case)
+
+    # Final tally (the watcher has 10 s granularity; run the definitive count
+    # at round end to complement it — the final tally may catch the last batch).
+    _total_in, _total_out = _tally_round_tokens(log_path)
+    _total_tokens = _total_in + _total_out
+    _ceiling_hit = _ceiling_hit_online or bool(_token_ceiling > 0 and _total_tokens > _token_ceiling)
+
+    # Persist token ceiling flag + score results to run_meta.json so the offline
+    # analyzer (harness.analyze) can use them as authoritative sources.
+    _meta_path = run_dir / "run_meta.json"
+    try:
+        _meta = json.loads(_meta_path.read_text(encoding="utf-8")) if _meta_path.exists() else {}
+        if _ceiling_hit:
+            _meta["harness_token_ceiling_hit"] = True
+            _meta["total_input_tokens"] = _total_in
+            _meta["total_output_tokens"] = _total_out
+        # Defect 2 fix: write score results back so classify_run can use them
+        # as the authoritative source for answers_produced (workspace deliverable
+        # lives in work_root, not the event log, so event inference can't see it).
+        _meta["solved"] = score_result.solved
+        _meta["chain_recall"] = score_result.chain_recall
+        _meta["citation_validity"] = score_result.citation_validity
+        _meta["precision"] = score_result.precision
+        _meta_path.write_text(json.dumps(_meta, indent=2), encoding="utf-8")
+    except OSError:
+        pass
+
     return ForensicRoundResult(
         case=case, deliverable=deliverable, score_result=score_result,
         run_dir=run_dir, log_path=log_path,
+        harness_token_ceiling_hit=_ceiling_hit,
     )
 
 
@@ -549,11 +629,14 @@ async def _main() -> int:
         # opportunity. v1-roadmap §2 calibration runs coupling=0 vs 1 as the A/B,
         # so it must be reachable from the CLI (was hardcoded to 0 before).
         coupling_factor = int(argv[3]) if len(argv) > 3 else 0
+        _hard = int(os.environ.get("HARNESS_MAX_ITER", "200"))
+        # soft limit: scale proportionally to hard cap (was 12/15 = 0.8 ratio)
+        _soft = max(1, int(_hard * 0.8))
         llm = {
             "model": os.environ.get("LLM_MODEL", ""),
             "api_base": os.environ.get("LLM_API_BASE", ""),
-            "max_iterations": 12,
-            "max_iterations_hard": 15,
+            "max_iterations": _soft,
+            "max_iterations_hard": _hard,
         }
         res_fa = await run_forensic_agent_round(
             seed=seed, n_questions=n_questions, n_docs=n_docs,
@@ -568,6 +651,9 @@ async def _main() -> int:
         )
         print(f"run_dir={res_fa.run_dir}")
         print(f"analyze: uv run python -m harness.analyze {res_fa.run_dir}")
+        if res_fa.harness_token_ceiling_hit:
+            print("HARNESS: harness_token_ceiling_hit — round token budget exceeded; stopping.")
+            return 1
         print("RESULT:", "PASS" if sr.solved else "FAIL")
         return 0
 
@@ -597,14 +683,16 @@ async def _main() -> int:
     n = int(argv[1]) if len(argv) > 1 else 3
 
     if real:
+        _hard_r = int(os.environ.get("HARNESS_MAX_ITER", "200"))
+        _soft_r = max(1, int(_hard_r * 0.8))
         llm = {
             "model": os.environ.get("LLM_MODEL", ""),
             "api_base": os.environ.get("LLM_API_BASE", ""),
             # Bound each job's loop: a single leaf computes its count in a handful of
             # calls, so a tight ceiling lets a runaway worker (one that over-decomposes
             # or bash-loops every candidate) die fast instead of blowing the wall clock.
-            "max_iterations": 12,
-            "max_iterations_hard": 15,
+            "max_iterations": _soft_r,
+            "max_iterations_hard": _hard_r,
         }
         # Real models are far slower than the mock (tens of seconds per call across
         # 5 jobs), so the round needs a generous wall-clock ceiling.

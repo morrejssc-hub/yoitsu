@@ -19,6 +19,7 @@ class LLMRequestData(BaseEvent):
     messages_count: int
     tools_count: int
     iteration: int
+    iter_hard_cap: int = 0  # hard iteration ceiling (0 = disabled); verifies fuel gauge active
 
 
 class LLMResponseData(BaseEvent):
@@ -198,6 +199,8 @@ class JobCompletedData(BaseEvent):
     budget_dim: str = ""
     cost_tracking_degraded: bool = False
     cost: float = 0.0  # ADR-0010: actual cost for budget_variance observation
+    input_tokens: int = 0   # cumulative input tokens consumed by this job
+    output_tokens: int = 0  # cumulative output tokens consumed by this job
     artifact_bindings: list[ArtifactBinding] = Field(default_factory=list)  # ADR-0013
     # ADR-0017: raw data for observation analysis
     tool_call_history: list[dict] = Field(default_factory=list)  # Tool call history for analyzer

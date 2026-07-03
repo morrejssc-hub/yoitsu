@@ -1,0 +1,23 @@
+# run: /tmp/yoitsu-forensic/seed11-cf0-n150/run-29
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=87, spawn_requests=324)
+  jobs / tree_depth  : 88 / 9
+  children→shared    : 12
+  shared read back   : True
+  convention intent  : True  (writers=32, templates={'shared/batchN_results.txt': 32, 'shared/technician_results.txt': 2, 'shared/oscar_results_batchN.txt': 5, 'shared/xenia_batchN.txt': 10, 'shared/surveyor_results.txt': 2, 'shared/batch_N_results.txt': 35, 'shared/results_batch_N.txt': 15, 'shared/batch_N.txt': 36, 'shared/batchN_tN.txt': 30, 'shared/rashida_batchN.txt': 5, 'shared/tN_batchN.txt': 11, 'shared/results_tN_N_N.txt': 15, 'shared/navigator_batch_N.txt': 10, 'shared/batch_N_N.txt': 21, 'shared/oscar_results.txt': 1, 'shared/tN_results.txt': 5, 'shared/technician_batch_N.txt': 15, 'shared/surveyor_batch_N.txt': 15, 'shared/validator_results.txt': 2, 'shared/xenia_results.txt': 1})
+  spawn rejected jobs: 33  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.958
+  write_graph_density: 0.016
+  rewrite_rate       : 0.333
+  dag_overlap        : 1.000
+  non_memo_writes    : 12
+  board_mode         : False
+  key_templates      : {'ROLE_results.txt': 5, 'NAME_results.txt': 2, 'TIME_results.txt': 5}

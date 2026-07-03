@@ -220,12 +220,22 @@ def _root_id(nodes: dict[str, JobNode]) -> str | None:
     return None
 
 
-def classify_run(events: list[dict], case: ForensicCase | None = None) -> RunDiagnosis:
+def classify_run(
+    events: list[dict],
+    case: ForensicCase | None = None,
+    run_meta: dict | None = None,
+) -> RunDiagnosis:
     """Classify one run's decomposition + assembly outcome from event structure.
 
     ``case`` is optional — when supplied, ``answers_produced`` is confirmed by
     checking the recovered deliverable covers the answer keys; otherwise it falls
     back to the root's terminal status and any ``evaluation.score`` event.
+
+    ``run_meta`` is optional — when it contains a ``solved`` key, that value is
+    used as the authoritative source for ``answers_produced`` (the deliverable
+    lives in workspace files, not the event log, so event-based inference is
+    blind to it; Defect 2 fix: write score results to run_meta.json after scoring
+    so the offline analyzer can trust it).
     """
     nodes = _build_job_tree(events)
     root_id = _root_id(nodes)
@@ -263,22 +273,28 @@ def classify_run(events: list[dict], case: ForensicCase | None = None) -> RunDia
     convention_templates, convention_writers = _convention_intent(events)
     convention_intent = bool(convention_templates)
 
-    # answers produced? evaluation.score is only published for the primecount
-    # path; the forensic path recovers the deliverable post-round (not logged),
-    # so fall back to the root's terminal status / summary.
-    score_events = _by_type(events, "evaluation.score")
-    answers_produced = False
+    # answers produced?
+    # Priority 1: run_meta.json "solved" field (written by run_forensic_agent_round
+    #   after scoring workspace deliverable — authoritative, never blind to workspace).
+    # Priority 2: evaluation.score event (primecount path only).
+    # Priority 3: deliverable recovered from event log (forensic, case required).
+    # Priority 4: root terminal-ok heuristic (best-effort without case or meta).
     notes: list[str] = []
-    if score_events:
-        answers_produced = any((s.get("correct", 0) or 0) > 0 or s.get("score") for s in score_events)
-    if case is not None:
-        deliv = _recover_deliverable(events, case.answer_keys)
-        if deliv:
+    if run_meta is not None and "solved" in run_meta:
+        answers_produced = bool(run_meta["solved"])
+    else:
+        score_events = _by_type(events, "evaluation.score")
+        answers_produced = False
+        if score_events:
+            answers_produced = any((s.get("correct", 0) or 0) > 0 or s.get("score") for s in score_events)
+        if not answers_produced and case is not None:
+            deliv = _recover_deliverable(events, case.answer_keys)
+            if deliv:
+                answers_produced = True
+        if not answers_produced and root and (root.status in _TERMINAL_OK) and root.code not in _BUDGET_CODES:
+            # terminal-ok root with no budget cutoff: treat any structured completion
+            # summary as a produced deliverable (best-effort without a case).
             answers_produced = True
-    if not answers_produced and root and (root.status in _TERMINAL_OK) and root.code not in _BUDGET_CODES:
-        # terminal-ok root with no budget cutoff: treat any structured completion
-        # summary as a produced deliverable (best-effort without a case).
-        answers_produced = True
 
     # ---- failure-mode decision tree (v1-next-plan §1) ----
     if answers_produced:
@@ -476,11 +492,23 @@ def _fmt(x: Any) -> str:
     return str(x)
 
 
+def _load_run_meta(run_dir: Path) -> dict | None:
+    """Load run_meta.json from a run_dir, or None if absent/invalid."""
+    meta_path = run_dir / "run_meta.json"
+    if not meta_path.exists():
+        return None
+    try:
+        return json.loads(meta_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, ValueError, OSError):
+        return None
+
+
 def _render(source: Path) -> str:
     run_dir = source if source.is_dir() else source.parent
     events = load_events(source)
     case = _load_case(run_dir)
-    diag = classify_run(events, case)
+    run_meta = _load_run_meta(run_dir)
+    diag = classify_run(events, case, run_meta=run_meta)
 
     lines = [f"# run: {run_dir}", ""]
     lines.append("## P1 — decomposition & assembly")

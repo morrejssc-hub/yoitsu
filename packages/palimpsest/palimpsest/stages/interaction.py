@@ -331,6 +331,21 @@ def run_interaction_loop(
         idle_confirmation_pending = False
         candidate_summary = None
         spawned = False
+
+        # Compute fuel-gauge line once per turn (uses hard cap from budget snapshot).
+        # Injected as a suffix on every tool-result message so the model sees current
+        # iteration count as pure fact. Zero advice — only numbers.
+        # cap=0 means hard cap is disabled; skip injection entirely.
+        _budget_snap = llm.budget_remaining()
+        _iter_dim = _budget_snap.get("iterations_hard", {})
+        _iter_used = _iter_dim.get("used", 0)
+        _iter_hard_cap = _iter_dim.get("limit")  # None when cap disabled
+        _fuel_line = (
+            f"\n[system] resources: iteration {_iter_used}/{_iter_hard_cap}"
+            if _iter_hard_cap
+            else ""
+        )
+
         for tc in response.tool_calls:
             # Block spawn and write_file during endgame (§2.8). This path handles the
             # case where tools were supplied despite _in_endgame (defence-in-depth).
@@ -343,11 +358,11 @@ def run_interaction_loop(
                     output=f"Endgame: {tc.name} is not allowed during the endgame round.",
                 )
                 messages.append(
-                    {"role": "tool", "tool_call_id": tc.id, "content": blocked_result.output}
+                    {"role": "tool", "tool_call_id": tc.id, "content": blocked_result.output + _fuel_line}
                 )
                 continue
             result = tools.execute(tc.name, tc.id, tc.arguments, workspace_path, runtime_context=runtime_context)
-            messages.append({"role": "tool", "tool_call_id": tc.id, "content": result.output})
+            messages.append({"role": "tool", "tool_call_id": tc.id, "content": result.output + _fuel_line})
             if tc.name == "spawn" and result.success:
                 spawned = True
 

@@ -1,0 +1,18 @@
+{
+  "task": "forensic-agent",
+  "seed": 11,
+  "n_questions": 4,
+  "n_docs": 150,
+  "coupling_factor": 0,
+  "prompt_sha256": "cdfdfa780987afb4",
+  "bundle_git_sha": "4477566725a6f911a161c49664d6ac4ea7c78384",
+  "prompt_dirty": false,
+  "harness_token_ceiling_hit": true,
+  "total_input_tokens": 8108738,
+  "total_output_tokens": 358284,
+  "solved": true,
+  "chain_recall": 1.0,
+  "citation_validity": 1.0,
+  "precision": 1.0,
+  "_backfill_note": "score fields backfilled offline from workspace deliverable (pre-defect2-fix run)"
+}

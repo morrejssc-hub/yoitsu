@@ -1,0 +1,13 @@
+{
+  "task": "forensic-agent",
+  "seed": 11,
+  "n_questions": 4,
+  "n_docs": 150,
+  "coupling_factor": 2,
+  "prompt_sha256": "cdfdfa780987afb4",
+  "bundle_git_sha": "4477566725a6f911a161c49664d6ac4ea7c78384",
+  "prompt_dirty": false,
+  "harness_token_ceiling_hit": true,
+  "total_input_tokens": 676262,
+  "total_output_tokens": 14823
+}

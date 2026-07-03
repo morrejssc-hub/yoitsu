@@ -119,6 +119,7 @@ class UnifiedLLMGateway(LLMGateway):
                 messages_count=len(messages),
                 tools_count=len(tools_schema),
                 iteration=next_iteration,
+                iter_hard_cap=self._config.max_iterations_hard,
             )
         )
 
