@@ -244,6 +244,59 @@ async def test_failed_actor_still_triggers_parent_relaunch(tmp_path):
     assert len(failed) == 1
 
 
+async def test_spawn_rejection_surfaces_and_reenters_parent(tmp_path):
+    """A spawn the credit clamp can't fund must NOT be silently dropped: the
+    orchestrator emits agent.job.spawn_rejected and re-enters the parent so it can
+    solve directly (bounded by the re-entry cap)."""
+    log = tmp_path / "events.jsonl"
+    bus = EventBus(JsonlSink(log))
+    # budget 0.02, k=2 children: distributable = 0.02*0.75 - 0.01*2 = -0.005 <= 0
+    # → expand() raises the affordability ValueError on every spawn.
+    backend = FakeBackend(bus, n_children=2)
+    orch = LocalOrchestrator(config=_local_config(), backend=backend, bus=bus)
+    bus.set_control(orch.control_types, orch.on_event)
+    bus.start()
+    await orch.run_round(task_id="tr", goal="g", role="planner", budget=0.02, timeout=10.0)
+    await bus.stop()
+
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line]
+    rejected = [r for r in rows if r["type"] == "agent.job.spawn_rejected"]
+    launched = [r["data"] for r in rows if r["type"] == "supervisor.job.launched"]
+
+    # The rejection is visible (no silent kill) and carries the reason.
+    assert rejected, "spawn rejection must be published, not swallowed"
+    assert all("reason" in r["data"] and r["data"]["k"] == 2 for r in rejected)
+
+    # The parent was re-entered — but the loop is bounded: the whole 'tr' lineage
+    # re-enters at most _MAX_SPAWN_REJECTION_REENTRIES times.
+    reentries = [d for d in launched if d["job_id"] != "tr-root"]
+    assert 1 <= len(reentries) <= orch._MAX_SPAWN_REJECTION_REENTRIES
+    # The re-entered goal carries the factual rejection notice.
+    assert all("[system]" in d["goal"] and "rejected" in d["goal"] for d in reentries)
+
+    # Round terminates (no hang) and doesn't loop forever.
+    assert orch._done.is_set()
+
+
+async def test_spawn_rejection_reentry_is_capped(tmp_path):
+    """A parent that keeps re-spawning (FakeBackend always spawns) must stop at the
+    cap, not loop forever — the guard keys on task lineage, not per-job_id."""
+    log = tmp_path / "events.jsonl"
+    bus = EventBus(JsonlSink(log))
+    backend = FakeBackend(bus, n_children=2)
+    orch = LocalOrchestrator(config=_local_config(), backend=backend, bus=bus)
+    bus.set_control(orch.control_types, orch.on_event)
+    bus.start()
+    await orch.run_round(task_id="tc", goal="g", role="planner", budget=0.02, timeout=10.0)
+    await bus.stop()
+
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line]
+    rejected = [r for r in rows if r["type"] == "agent.job.spawn_rejected"]
+    # Root spawn + up to cap re-entries each re-spawn → at most cap+1 rejections.
+    assert len(rejected) <= orch._MAX_SPAWN_REJECTION_REENTRIES + 1
+    assert orch._spawn_rejections.get("tc") == orch._MAX_SPAWN_REJECTION_REENTRIES
+
+
 async def test_all_jobs_carry_same_shared_root(tmp_path):
     """§11.1: every job in the spawn-tree (root, actors, reentrant parent) must carry the
     same non-empty shared_root, generated once at the root spawn."""

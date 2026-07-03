@@ -250,6 +250,56 @@ class ForensicRoundResult:
     case: ForensicCase
     deliverable: dict
     score_result: ForensicScoreResult
+    run_dir: Path | None = None
+    log_path: Path | None = None
+
+
+def _allocate_forensic_run_dir(seed: int, coupling_factor: int, n_docs: int) -> Path:
+    """A fresh, non-clobbering persisted run_dir for one forensic-agent round.
+
+    The old default (``yoitsu-forensic/seed{seed}``) put every repetition of the
+    same seed on the SAME path and unlinked the log at start, so N reps clobbered
+    down to one survivor (v1-next-plan threat 8: without per-run persistence the
+    放量 logs are lost and nothing is bisectable). Namespace by the knobs that
+    define the cell, then auto-increment a ``run-NN`` leaf so reps coexist."""
+    base = Path(tempfile.gettempdir()) / "yoitsu-forensic" / f"seed{seed}-cf{coupling_factor}-n{n_docs}"
+    base.mkdir(parents=True, exist_ok=True)
+    existing = [int(p.name[4:]) for p in base.glob("run-*") if p.name[4:].isdigit()]
+    return base / f"run-{(max(existing) + 1) if existing else 1:02d}"
+
+
+def _bundle_provenance() -> dict:
+    """Fingerprint the experiment-evo bundle so each run self-describes its arm.
+
+    A run's behaviour depends on the prompt it was given, but the four case ints
+    don't capture it — P2's old-vs-washed arms differ ONLY by prompts/agent.md.
+    Record the prompt's content hash + the repo git SHA (dirty-flagged) so an
+    analyzer never has to guess which arm a run belongs to (v1-next-plan threat 8:
+    engineering-level attribution is the prerequisite for statistical attribution)."""
+    import hashlib
+    import subprocess
+
+    prov: dict = {}
+    prompt_path = EVO_WORKSPACE / "prompts" / "agent.md"
+    try:
+        prov["prompt_sha256"] = hashlib.sha256(prompt_path.read_bytes()).hexdigest()[:16]
+    except OSError:
+        prov["prompt_sha256"] = ""
+    try:
+        sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=str(EVO_WORKSPACE),
+            capture_output=True, text=True, timeout=5,
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--", "prompts/agent.md"], cwd=str(EVO_WORKSPACE),
+            capture_output=True, text=True, timeout=5,
+        ).stdout.strip()
+        prov["bundle_git_sha"] = sha
+        prov["prompt_dirty"] = bool(dirty)
+    except (OSError, subprocess.SubprocessError):
+        prov["bundle_git_sha"] = ""
+        prov["prompt_dirty"] = None
+    return prov
 
 
 def run_forensic_round(
@@ -389,11 +439,23 @@ async def run_forensic_agent_round(
         seed=seed, n_questions=n_questions, n_docs=n_docs, coupling_factor=coupling_factor
     )
 
-    run_dir = run_dir or (Path(tempfile.gettempdir()) / "yoitsu-forensic" / f"seed{seed}")
+    run_dir = run_dir or _allocate_forensic_run_dir(seed, coupling_factor, n_docs)
     run_dir.mkdir(parents=True, exist_ok=True)
     log_path = run_dir / "events.jsonl"
     log_path.unlink(missing_ok=True)
     work_root = run_dir / "work"
+
+    # Persist the four ints that deterministically reconstruct the ForensicCase
+    # (gen_forensic_case is pure), so the offline analyzer (harness.analyze) can
+    # rebuild the GT for §8 machine-matching without re-serialising the case.
+    (run_dir / "run_meta.json").write_text(
+        json.dumps({
+            "task": "forensic-agent", "seed": seed, "n_questions": n_questions,
+            "n_docs": n_docs, "coupling_factor": coupling_factor,
+            **_bundle_provenance(),
+        }, indent=2),
+        encoding="utf-8",
+    )
 
     # Materialize the corpus to a host dir; CorpusCapability copies it into each
     # agent's repo/corpus/ (inherited across the spawn-tree via YOITSU_CORPUS_ROOT).
@@ -442,7 +504,10 @@ async def run_forensic_agent_round(
         await backend.close()
 
     score_result = score_forensic(deliverable, case)
-    return ForensicRoundResult(case=case, deliverable=deliverable, score_result=score_result)
+    return ForensicRoundResult(
+        case=case, deliverable=deliverable, score_result=score_result,
+        run_dir=run_dir, log_path=log_path,
+    )
 
 
 def _summarise(res: RoundResult) -> str:
@@ -501,6 +566,8 @@ async def _main() -> int:
             f"chain_recall={sr.chain_recall:.3f}  citation_validity={sr.citation_validity:.3f}  "
             f"precision={sr.precision:.3f}  solved={sr.solved}"
         )
+        print(f"run_dir={res_fa.run_dir}")
+        print(f"analyze: uv run python -m harness.analyze {res_fa.run_dir}")
         print("RESULT:", "PASS" if sr.solved else "FAIL")
         return 0
 

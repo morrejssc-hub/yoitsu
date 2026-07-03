@@ -124,6 +124,13 @@ class LocalOrchestrator:
         # §11.4: parent_job_id -> continuation sequence number (incremented each
         # time a reentrant scriptio is launched for that parent).
         self._parent_continuation_seq: dict[str, int] = {}
+        # Spawn-rejection re-entries per parent (loop guard). When expand() rejects
+        # a spawn (credit clamp: parent can't fund children at this depth), the
+        # requester ALREADY got an optimistic "spawn emitted" tool response and
+        # ended its turn — a silent kill (its would-be shared/ writers never run).
+        # We re-enter the parent with the rejection surfaced so it can adapt (write
+        # directly), capped so a parent that keeps re-spawning can't loop forever.
+        self._spawn_rejections: dict[str, int] = {}
 
     # --- public API -------------------------------------------------------
     @property
@@ -188,7 +195,14 @@ class LocalOrchestrator:
         parent_job_id = data.get("job_id", "")
         self._spawn_seq += 1
         ev = _EventLike(id=f"{parent_job_id}:spawn:{self._spawn_seq}", data=data)
-        plan = self.spawn_handler.expand(ev)
+        try:
+            plan = self.spawn_handler.expand(ev)
+        except ValueError as exc:
+            # Credit clamp rejected the spawn (can't fund children at this depth).
+            # Surface it instead of silently dropping (the requester thinks it
+            # succeeded) and re-enter the parent so it can solve directly.
+            await self._handle_spawn_rejected(parent_job_id, len(data.get("tasks", []) or []), str(exc))
+            return
 
         # §11.1: propagate the spawn-tree shared root to all jobs produced by this
         # spawn event.  The parent job's shared_root is the authoritative value; if
@@ -227,6 +241,101 @@ class LocalOrchestrator:
             await self.scheduler.enqueue(job)
 
         await self._launch_ready()
+
+    # Factual mechanism notice folded into the re-entered parent's goal: it states
+    # ONLY what happened (spawn rejected, why, sub-tasks not created) and stops.
+    # It must NOT prescribe a recovery ("continue with the tools you have", "solve
+    # directly") — that is policy, and steering the agent's response would leak a
+    # decomposition heuristic into the dependent variable (§6 mechanism-not-policy).
+    # Like any tool-error, it reports the consequence; the agent decides what to do.
+    _SPAWN_REJECTED_NOTICE = (
+        "\n\n[system] Spawn rejected: insufficient delegation budget at this depth "
+        "(the credit clamp cannot fund sub-tasks here). The requested sub-tasks were "
+        "NOT created and will not run."
+    )
+    _MAX_SPAWN_REJECTION_REENTRIES = 2
+
+    async def _handle_spawn_rejected(self, parent_job_id: str, k: int, reason: str) -> None:
+        """Surface a credit-clamp spawn rejection and re-enter the parent (bounded).
+
+        expand() raised, so no child mapping was installed and (unlike a normal
+        fork) no children will ever complete to trigger the parent's continuation.
+        Without this the parent is silently orphaned. We publish a visible
+        ``agent.job.spawn_rejected`` lineage event (so the log/analyzer sees the
+        kill) and relaunch the parent's scriptio with the rejection folded into its
+        goal, capped by ``_MAX_SPAWN_REJECTION_REENTRIES`` to bound re-spawn loops.
+        """
+        self.bus.publish(
+            {
+                "source_id": "orchestrator",
+                "type": "agent.job.spawn_rejected",
+                "data": {"job_id": parent_job_id, "k": k, "reason": reason},
+            },
+            Plane.LINEAGE,
+        )
+        parent_job = self.state.jobs_by_id.get(parent_job_id)
+        if parent_job is None:
+            logger.warning("spawn-rejected parent %r not found in state", parent_job_id)
+            return
+
+        # Loop guard keyed on the TASK lineage, not the job_id: every re-entered
+        # scriptio (`{parent}-r{seq}`) gets a fresh job_id but keeps the parent's
+        # task_id, so a per-job_id cap would never trip (each re-entry re-spawns
+        # under a new id). Cap per task lineage instead.
+        lineage_key = parent_job.task_id or parent_job_id
+        seen = self._spawn_rejections.get(lineage_key, 0)
+        if seen >= self._MAX_SPAWN_REJECTION_REENTRIES:
+            logger.warning(
+                "task %s spawn rejected %d× (cap reached) — not re-entering again",
+                lineage_key, seen + 1,
+            )
+            return
+        self._spawn_rejections[lineage_key] = seen + 1
+
+        # KNOWN RACE (best-effort re-entry): if the rejected parent is a LEAF child
+        # in some grandparent's join set, the grandparent's continuation may already
+        # have fired on this parent's first completion — so this re-entry (which does
+        # the parent's real work, e.g. writing shared/) can run CONCURRENTLY with a
+        # grandparent join that reads before we write. We do NOT register this
+        # continuation into the grandparent's dependency set: making the join wait
+        # for it would serialize the read-after-write, and enforced serialization is
+        # exactly the coordination the experiment must observe emerge, not bake in
+        # (§6). Consequence: the re-entered write to shared/ is best-effort w.r.t. a
+        # racing reader. Whether to close this race is an open design decision.
+        seq = self._parent_continuation_seq.get(parent_job_id, 0) + 1
+        self._parent_continuation_seq[parent_job_id] = seq
+        parent_join = getattr(parent_job.job_context, "join", None) if parent_job.job_context else None
+        parent_summary = (
+            str(getattr(parent_join, "parent_summary", "") or "").strip()
+            or str(parent_job.goal or "")
+        )
+        continuation = SpawnedJob(
+            job_id=f"{parent_job_id}-r{seq}",
+            source_event_id=f"spawn_rejected:{parent_job_id}:r{seq}",
+            goal=parent_summary + self._SPAWN_REJECTED_NOTICE,
+            role=parent_job.role,
+            role_params={},
+            repo=parent_job.repo,
+            init_branch=parent_job.init_branch,
+            bundle_sha=parent_job.bundle_sha,
+            budget=parent_job.budget,       # full budget, like a normal continuation
+            task_id=parent_job.task_id or parent_job_id,
+            job_context=JobContextConfig(
+                join=JoinContextConfig(
+                    parent_job_id=parent_job_id,
+                    parent_task_id=parent_job.task_id or parent_job_id,
+                    parent_summary=parent_summary,
+                    child_task_ids=[],      # no children — nothing to rehydrate
+                )
+            ),
+            parent_job_id=parent_job_id,
+            bundle=parent_job.bundle,
+            shared_root=parent_job.shared_root,
+            corpus_root=parent_job.corpus_root,
+        )
+        self.state.jobs_by_id[continuation.job_id] = continuation
+        self._emit_lineage("supervisor.job.enqueued", continuation)
+        await self._launch_job(continuation)
 
     async def _handle_terminal(self, data: dict, term_state: str) -> None:
         job_id = data.get("job_id", "")
