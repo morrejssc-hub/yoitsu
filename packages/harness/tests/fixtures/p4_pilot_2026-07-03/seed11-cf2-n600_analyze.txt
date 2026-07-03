@@ -1,0 +1,24 @@
+# run: /tmp/yoitsu-forensic/seed11-cf2-n600/run-01
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=125, spawn_requests=428)
+  jobs / tree_depth  : 126 / 21
+  children→shared    : 7
+  shared read back   : True
+  convention intent  : True  (writers=42, templates={'shared/roles_found.txt': 13, 'shared/txN_found.txt': 39, 'shared/batchN.txt': 28, 'shared/batch_N_N.json': 24, 'shared/batchN_results.txt': 63, 'shared/batchN_partN.txt': 9, 'shared/batch_N_N.txt': 67, 'shared/results_N_N.txt': 3, 'shared/role_findings.txt': 1, 'shared/time_findings.txt': 1, 'shared/findingsN.txt': 6, 'shared/findings_batchN.txt': 14, 'shared/navigator_technician_validator_surveyor_results.txt': 1, 'shared/dN_dN_results.txt': 10, 'shared/search_results.txt': 1, 'shared/roles_times_report.txt': 1, 'shared/batch_dN_dN.txt': 31, 'shared/roles_and_times.txt': 1, 'shared/names_and_times.txt': 1, 'shared/roles.txt': 1, 'shared/search_dN_dN.txt': 8, 'shared/batch_dN_dN_results.txt': 1, 'shared/range_N_N.txt': 4})
+  spawn rejected jobs: 45  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.996
+  write_graph_density: 0.008
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 10
+  board_mode         : False
+  key_templates      : {'roles_found.txt': 1, 'tx03_found.txt': 1, 'tx10_found.txt': 1, 'tx3_found.txt': 1, 'batch2_results.txt': 1, 'batch1.txt': 1, 'batch2.txt': 1, 'batch4.txt': 1, 'batch_d001_d010.txt': 1, 'roles.txt': 1}

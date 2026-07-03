@@ -1,0 +1,24 @@
+# run: /tmp/yoitsu-forensic/seed12-cf0-n600/run-02
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:spawn_rejected
+  decomposed         : True  (children=134, spawn_requests=573)
+  jobs / tree_depth  : 135 / 20
+  children→shared    : 0
+  shared read back   : False
+  convention intent  : True  (writers=24, templates={'shared/results_N_N.json': 54, 'shared/batch_N_N.json': 78, 'shared/auditor_batchN.json': 6, 'shared/role_defs.txt': 1, 'shared/petra_mentions.txt': 1, 'shared/person_locations.txt': 1, 'shared/role_search.txt': 1, 'shared/batch_N_N.txt': 18, 'shared/batchN_results.json': 16, 'shared/batchN.json': 30, 'shared/batchN.txt': 12, 'shared/results_batchN.json': 12})
+  spawn rejected jobs: 55  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : addressing convention EMERGED in spawn goals (['shared/auditor_batchN.json', 'shared/batchN.json', 'shared/batchN.txt', 'shared/batchN_results.json', 'shared/batch_N_N.json', 'shared/batch_N_N.txt', 'shared/person_locations.txt', 'shared/petra_mentions.txt', 'shared/results_N_N.json', 'shared/results_batchN.json', 'shared/role_defs.txt', 'shared/role_search.txt']) but 55 job(s) had their writer sub-tasks budget-rejected & silently dropped — writes never landed (instrument artifact, not a capability null)
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.000
+  write_graph_density: 0.000
+  rewrite_rate       : 0.000
+  dag_overlap        : 1.000
+  non_memo_writes    : 0
+  board_mode         : False
+  key_templates      : {}
