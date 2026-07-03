@@ -413,8 +413,33 @@ def gen_forensic_case(
         dist_id = new_doc_id()
         planted_docs.append((dist_id, dist_text))
 
-    # --- Shuffle corpus for context-degradation (§3 superlinearity) ----------
+    # --- Shuffle corpus, THEN assign doc_ids by final position ---------------
+    # doc_ids are handed out at creation time, and planted (answer-bearing) docs
+    # are built first — so they got the low ids and distractors the high ids. The
+    # corpus reaches the agent as files named <doc_id>.txt, listed SORTED, so that
+    # ordering clustered every needle at the FRONT of the listing: a sequential
+    # reader finds all evidence in its first n_planted reads and the §3
+    # context-degradation pressure never materialized (empirically: planted=d001..
+    # d008 of 150; agent read d001,d002,... in order and solved). Shuffle first,
+    # then re-id by final position so needles are interleaved with distractors
+    # across the whole id range. Remap every doc_id reference to stay consistent
+    # (ground_truth / doc_to_facts / scorer all derive from fact_chain doc_ids).
     rng.shuffle(planted_docs)
+    remap = {old: f"d{i + 1:03d}" for i, (old, _) in enumerate(planted_docs)}
+    planted_docs = [(remap[old], text) for old, text in planted_docs]
+
+    questions = [
+        ForensicQuestion(
+            key=q.key,
+            text=q.text,
+            fact_chain=tuple(
+                AtomicFact(canonical=f.canonical, doc_id=remap[f.doc_id], text=f.text)
+                for f in q.fact_chain
+            ),
+            answer=q.answer,
+        )
+        for q in questions
+    ]
 
     doc_map: dict[str, str] = {did: text for did, text in planted_docs}
     docs_tuple: tuple[str, ...] = tuple(
