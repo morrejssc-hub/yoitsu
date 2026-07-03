@@ -52,6 +52,12 @@ from .state import SpawnedJob, SupervisorState
 
 logger = logging.getLogger(__name__)
 
+# Minimum budget granted to a reentrant continuation (epsilon floor).
+# Rationale: palimpsest treats max_total_cost=0 as "unlimited" (no gate).
+# A non-zero epsilon keeps the gate armed even when the parent is fully spent,
+# so the continuation sees honest scarcity and can reach endgame cleanly.
+_REENTRY_BUDGET_EPSILON = 0.0001
+
 # The lineage events the orchestrator reacts to (registered as the bus control set).
 CONTROL_EVENT_TYPES = frozenset({
     "agent.job.spawn_request",
@@ -132,6 +138,18 @@ class LocalOrchestrator:
         # directly), capped so a parent that keeps re-spawning can't loop forever.
         self._spawn_rejections: dict[str, int] = {}
 
+        # Lineage-conserved budget accounting (§ budget-lineage).
+        # _shares_granted[job_id]: cumulative sum of child budgets + spawn_cost the
+        #   named job committed across all its successful expand() calls.
+        #   = Σ(child_share * k + spawn_cost * k) per fork event.
+        # _own_spent[job_id]: the named job's OWN actual LLM cost, charged when its
+        #   agent.job.completed event lands (JobCompletedData.cost). Children's
+        #   actual spend is NOT charged here — their granted share already covers
+        #   it (charging both would double-count; unspent share is not refunded).
+        #   Reentry budget = max(job.budget - own_spent - shares_granted, epsilon).
+        self._shares_granted: dict[str, float] = {}
+        self._own_spent: dict[str, float] = {}
+
     # --- public API -------------------------------------------------------
     @property
     def control_types(self) -> frozenset[str]:
@@ -190,6 +208,33 @@ class LocalOrchestrator:
                 await self._handle_terminal(data, term)
             self._check_done()
 
+    def _lineage_conserved_budget(self, parent_job_id: str, parent_budget: float) -> float:
+        """Compute the remaining budget available for a reentrant continuation.
+
+        remaining = max(parent.budget − own_spent − shares_granted, epsilon)
+
+        own_spent:       the parent job's OWN actual LLM cost (from its
+                         agent.job.completed event). Children's spend is covered
+                         by their granted shares — not deducted again here.
+        shares_granted:  Σ (child budgets + spawn_cost * k) committed in successful
+                         expand() calls rooted at this parent.
+        epsilon:         _REENTRY_BUDGET_EPSILON — keeps palimpsest's budget gate
+                         armed even when the parent is fully exhausted.
+
+        Known bounded slack: the spawn-rejected reentry launches before the
+        parent's completed event lands, so that continuation misses the current
+        scriptio's own cost (≤ one scriptio; the next hop is charged normally).
+        """
+        spent = self._own_spent.get(parent_job_id, 0.0)
+        granted = self._shares_granted.get(parent_job_id, 0.0)
+        remaining = parent_budget - spent - granted
+        budget = max(remaining, _REENTRY_BUDGET_EPSILON)
+        logger.debug(
+            "lineage-conserved budget for reentry of %s: B=%.6f spent=%.6f granted=%.6f → %.6f",
+            parent_job_id, parent_budget, spent, granted, budget,
+        )
+        return budget
+
     # --- handlers ---------------------------------------------------------
     async def _handle_spawn(self, data: dict) -> None:
         parent_job_id = data.get("job_id", "")
@@ -205,6 +250,16 @@ class LocalOrchestrator:
             tasks = data.get("tasks", []) or []
             await self._handle_spawn_rejected(parent_job_id, tasks, str(exc))
             return
+
+        # Lineage-conserved budget accounting: record shares committed by this expand().
+        # Σ child budgets = k * child_share (all children get the same share).
+        # spawn_cost per child = sc from config (default 0.001).
+        # Together this is what expand() has deducted from the parent's pool.
+        sc = self.config.spawn_cost if self.config is not None else 0.001
+        k_spawned = len(plan.jobs)
+        shares_this_fork = sum(j.budget for j in plan.jobs) + sc * k_spawned
+        prev = self._shares_granted.get(parent_job_id, 0.0)
+        self._shares_granted[parent_job_id] = prev + shares_this_fork
 
         # §11.1: propagate the spawn-tree shared root to all jobs produced by this
         # spawn event.  The parent job's shared_root is the authoritative value; if
@@ -307,15 +362,32 @@ class LocalOrchestrator:
         """
         k = len(tasks)
         notice = self._build_spawn_rejected_notice(reason, tasks)
+        parent_job = self.state.jobs_by_id.get(parent_job_id)
+        # Compute lineage-conserved budget for the reentry BEFORE publishing the
+        # event so we can include the audit fields (§ budget-lineage).
+        # spawn-rejected: the share was NOT granted (expand() raised), so only
+        # deduct own_spent (this job's prior scriptio cost, if landed) + previously
+        # granted shares. Do NOT deduct the rejected spawn's share — never committed.
+        _parent_b = parent_job.budget if parent_job is not None else 0.0
+        budget_granted = self._lineage_conserved_budget(parent_job_id, _parent_b)
+        _own_spent_val = self._own_spent.get(parent_job_id, 0.0)
+        _shares_granted_val = self._shares_granted.get(parent_job_id, 0.0)
         self.bus.publish(
             {
                 "source_id": "orchestrator",
                 "type": "agent.job.spawn_rejected",
-                "data": {"job_id": parent_job_id, "k": k, "reason": reason},
+                "data": {
+                    "job_id": parent_job_id,
+                    "k": k,
+                    "reason": reason,
+                    # Audit trail for budget lineage (§ budget-lineage)
+                    "budget_granted": budget_granted,
+                    "own_spent": _own_spent_val,
+                    "shares_granted": _shares_granted_val,
+                },
             },
             Plane.LINEAGE,
         )
-        parent_job = self.state.jobs_by_id.get(parent_job_id)
         if parent_job is None:
             logger.warning("spawn-rejected parent %r not found in state", parent_job_id)
             return
@@ -360,7 +432,10 @@ class LocalOrchestrator:
             repo=parent_job.repo,
             init_branch=parent_job.init_branch,
             bundle_sha=parent_job.bundle_sha,
-            budget=parent_job.budget,       # full budget, like a normal continuation
+            # Lineage-conserved: remaining = max(B - own_spent - shares_granted, ε).
+            # spawn-rejected path: the rejected share was NOT granted (expand raised),
+            # so it is NOT deducted here — only actual spend + previously granted shares.
+            budget=budget_granted,
             task_id=parent_job.task_id or parent_job_id,
             job_context=JobContextConfig(
                 join=JoinContextConfig(
@@ -396,6 +471,15 @@ class LocalOrchestrator:
         task_id = job.task_id if job else data.get("task_id", "")
         if task_id in self._leaf_task_ids:
             await self.scheduler.mark_task_terminal(task_id=task_id, state=term_state)
+
+        # Lineage-conserved budget accounting: charge the completing job's OWN
+        # actual LLM cost to its OWN pool — this is what its reentrant continuation
+        # (keyed by this job_id) must have deducted. Do NOT charge it to the
+        # parent's pool: the parent already paid via the granted share.
+        # Only agent.job.completed carries a cost field (failed jobs have no cost).
+        if term_state == "completed" and job_id:
+            own_cost = float(data.get("cost", 0.0))
+            self._own_spent[job_id] = self._own_spent.get(job_id, 0.0) + own_cost
 
         # §11.4: after recording the terminal event, check if all children of the
         # parent's fork are now terminal (record-then-act invariant: the event is
@@ -483,6 +567,15 @@ class LocalOrchestrator:
             or str(parent_job.goal or "")
         )
 
+        # Lineage-conserved budget: remaining = max(B - own_spent - shares_granted, ε).
+        join_budget_granted = self._lineage_conserved_budget(parent_job_id, parent_job.budget)
+        join_own_spent = self._own_spent.get(parent_job_id, 0.0)
+        join_shares_granted = self._shares_granted.get(parent_job_id, 0.0)
+        logger.debug(
+            "join reentry %s: B=%.6f spent=%.6f granted=%.6f → budget=%.6f",
+            continuation_job_id, parent_job.budget, join_own_spent, join_shares_granted, join_budget_granted,
+        )
+
         continuation = SpawnedJob(
             job_id=continuation_job_id,
             source_event_id=f"join:{parent_job_id}:r{seq}",
@@ -492,12 +585,10 @@ class LocalOrchestrator:
             repo=parent_job.repo,
             init_branch=parent_job.init_branch,
             bundle_sha=parent_job.bundle_sha,
-            # Phase 1: the reentrant continuation inherits the parent's full
-            # budget (not rho*B) because it does NOT go through expand().
-            # In a future phase, if this continuation is routed through expand(),
-            # it would receive a child_share instead. The rho fraction reserved by
-            # expand() is an allocation-of-ceiling guarantee, not live-spend.
-            budget=parent_job.budget,
+            # Lineage-conserved: remaining = max(B - own_spent - shares_granted, ε).
+            # All children's actual spend and all granted child shares are deducted;
+            # the continuation receives only what the parent lineage has left.
+            budget=join_budget_granted,
             task_id=parent_job.task_id or parent_job_id,
             job_context=JobContextConfig(
                 join=JoinContextConfig(
@@ -514,6 +605,24 @@ class LocalOrchestrator:
         )
         self.state.jobs_by_id[continuation.job_id] = continuation
         self._emit_lineage("supervisor.job.enqueued", continuation)
+        # Emit budget audit trail for this join-reentry continuation (§ budget-lineage).
+        # Separate event so the standard enqueued payload is not altered.
+        self.bus.publish(
+            {
+                "source_id": "orchestrator",
+                "type": "agent.job.budget_lineage",
+                "data": {
+                    "job_id": continuation.job_id,
+                    "parent_job_id": parent_job_id,
+                    "reentry_kind": "join",
+                    "budget_granted": join_budget_granted,
+                    "own_spent": join_own_spent,
+                    "shares_granted": join_shares_granted,
+                    "parent_budget": parent_job.budget,
+                },
+            },
+            Plane.LINEAGE,
+        )
         # Rehydrate before launch so child outcomes are in job_context.join.child_states
         self._rehydrate_continuation(continuation)
         await self._launch_job(continuation)
