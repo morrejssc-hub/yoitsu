@@ -333,3 +333,15 @@ git 与文件 cap 操作**正常发事件**进 eventstore(架构 §3)——这�
 | 轮边界 | evo diff(role prompt、context fn) | validation 闸 + 一轮延迟 |
 
 约定传播因此只有三条路——**垂直**(spawn prompt)、**水平**(板面模仿)、**跨轮**(evo 提拔,仅 treatment)——各有可区分的度量签名:路径形沿子树聚集 vs 全树同形 vs 开局即有。"约定从哪来"的归因靠这个可枚举性,这也是 eventstore 不给读的深层理由(§11.3:多一条通道 = 归因搅浑)。control 臂 evo 冻结连带 context fn 冻结,清单整体被 clamp;treatment 里 context fn 演化是被测 policy 的一部分。
+
+### 11.9 标定与仪器修正日志(2026-07-03,融自 v1-roadmap)
+
+前身规划 `v1-roadmap.md` 的 §1 修复已全部落地、§2 标定已跑出首个真信号,结论折入此处;前向计划移至 `v1-next-plan.md`。
+
+**§1 scale-up 前修复(done)** — ① `SpawnHandler.expand` 无条件拒绝 `distributable=B·(1−ρ)−sc·k ≤ 0` 的 spawn(父付不起,与 role_reader/floor 解耦);② `LocalOrchestrator` 有 bundle_workspace 时接真 `RoleManager`,本地路生效 min_cost 地板**与 max_cost 天花板(0.50)**;③ `list_files` 改**递归**返回相对路径(消除对扁平寻址键的隐性偏袒,§6③ 因变量必须无此偏置)。
+
+**仪器 bug:needle 前置(critical,已修)** — `gen_forensic_case` 按创建顺序发 doc_id、planted(答案)doc 先建 → 全拿低号 d001..;语料以 `corpus/<doc_id>.txt` 排序暴露,`list_files` 排序返回,**needle 全堆在列表最前**(seed11:planted=d001..d008 of 150)。原 `rng.shuffle` 只洗内存 tuple、没洗 id→文件映射,§3「上下文退化超线性」压力**从未真正生效**。修:先 shuffle 再按最终位置发 id 并 remap 全部引用(fact_chain/doc_map/docs_tuple;ground_truth/scorer 自动跟随;subproblem_list/memo_dag 按 canonical 键、免疫 remap)。修后 planted 撒满 0..149。**教训**:凡是 agent 通过排序列表导航的语料,顺序即偏置——洗牌必须洗它真正看见的那个序。
+
+**首个真信号 = M2 基线(deepseek-v4-flash, seed11, n_q=4, n_docs=150, 无跨轮反馈)** — 修 bug + 纯机制 prompt 后,**分解与 `shared/` 寻址约定自发涌现**:agent 把语料按区间切(spawn k=5:d001–030…d121–150)、children 写 `shared/batchN.txt`(§6③ 约定结晶)、两层 spawn 树、credit clamp 把 30 个请求 children 夹到 12 个不爆炸;富分解时解对。n=8 统计:**自发分解 3/8≈38%,解对 1/8≈13%,寻址约定稳定出现 1/8;非分解轮 0/5 解出(分解已是成功必要条件)**。失败模式:`answers.json` 根本没写(搜索超时或分解后未走到组装),非「答案写错」。这是 control 臂「无结晶时涌现存在但不可靠」的经验锚。
+
+**coupling 语义修正** — `coupling_factor=1` 与 `=0` **等价**(n_groups=n_q,每题私有 hub、零共享);真正的记忆化 A/B 是 **0 vs ≥2**(cf=2:4 题共 2 hub)。前期「coupling 0 vs 1 无差异」系两臂本同所致,非阴性结果。§4.4 的 memo_dag 共享须以 cf≥2 生成。

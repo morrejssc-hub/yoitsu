@@ -1,3 +1,5 @@
+> **STATUS: 已作废 / 已融入正典(2026-07-03)。** §1 修复全部落地、§2 标定跑出首个真信号,结论折入 `experiment-v1-emergent-memoization.md` §11.9;前向计划见 `v1-next-plan.md`。本文留作日期化存档,勿据此行动。
+
 # v1 前向计划(2026-07-02)
 
 > 高层路线,不入实现细节。目标设计见 `experiment-v1-emergent-memoization.md` + `palimpsest-architecture.md`(衬底决策已并入其 §11 / §3–4);迁移状态见 `README.md`。本文只答"接下来做什么、为什么、什么顺序"。
