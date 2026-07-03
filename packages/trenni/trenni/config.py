@@ -197,17 +197,18 @@ class TrenniConfig:
     self_reserve_fraction: float = 0.25
     # spawn_cost: per-child spawn overhead — each child is one subprocess = one
     # round with a fixed cost (§11.7), so a k-child spawn deducts spawn_cost*k
-    # total from the distributable pool. $0.01 is non-zero (a real gate, not
-    # inert) but small enough that a shallow 3-child mock tree still produces
-    # child_share=0.24, well above the agent role min_cost=0.05 floor.
+    # total from the distributable pool. 2026-07-03: reduced 0.01→0.001 (÷10,
+    # same proportion as min_cost reduction) so spawn overhead does not eat the
+    # distributable pool at low root budgets (e.g. B=0.03, k=4: old sc=0.01
+    # left only 0.019/4=0.00475 per child, below new floor=0.005; new sc=0.001
+    # leaves 0.0245/4≈0.006, above floor). The gate is still non-zero (real
+    # barrier) but proportional to the new price regime.
     # WARNING: spawn_cost=0.0 removes the economic termination guarantee for
     # recursive k=1 spawn chains — with sc=0 the share decays as B*(1-rho)^n but
     # never crosses a floor of 0.0 (the mock/local path, where role_reader is
     # absent). Production is still bounded because floor=role.min_cost>0 there;
-    # keep sc>0 to bound the mock path too. If you raise it (e.g. 0.10), the
-    # shallow mock tree still survives ((0.75-0.30)/3=0.15 > 0.05) but
-    # intermediate fan-outs are blocked earlier.
-    spawn_cost: float = 0.01
+    # keep sc>0 to bound the mock path too.
+    spawn_cost: float = 0.001  # 2026-07-03: ÷10 from 0.01, aligned to real price regime
 
     # ADR-0017: Analyzer version env vars
     trenni_sha_env: str = "YOITSU_TRENNI_SHA"

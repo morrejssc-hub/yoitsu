@@ -80,8 +80,8 @@ def test_spawn_handler_accepts_budget_within_max_cost():
     """Phase 1: expand() ignores agent-supplied budget and computes child_share.
 
     Even if the agent supplies budget=1.5, the system-computed child_share is used.
-    With parent budget=1.0, k=1, rho=0.25, sc=0.01 (defaults):
-      child_share = (1.0 * 0.75 - 0.01) / 1 = 0.74
+    With parent budget=1.0, k=1, rho=0.25, sc=0.001 (defaults):
+      child_share = (1.0 * 0.75 - 0.001) / 1 = 0.749
     The role_reader here uses a tmpdir without a bundle subdir, so get_definition
     returns None and no floor/ceiling check fires. The plan succeeds.
     """
@@ -142,8 +142,8 @@ def implementer_role(**params):
 
         plan = handler.expand(event)
         assert len(plan.jobs) > 0
-        # System-computed child_share: (1.0 * 0.75 - 0.01) / 1 = 0.74 (not 1.5)
-        assert plan.jobs[0].budget == pytest.approx(0.74)
+        # System-computed child_share: (1.0 * 0.75 - 0.001) / 1 = 0.749 (not 1.5)
+        assert plan.jobs[0].budget == pytest.approx(0.749)
         assert plan.jobs[0].budget != 1.5
 
 

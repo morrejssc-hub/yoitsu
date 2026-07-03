@@ -146,13 +146,34 @@ def _build_rejection_reason(
     Uses the real SpawnHandler.expand() with a minimal synthetic state seeded
     from the fixture's spawn_request data. This is the canonical construction
     path — not a hand-written approximation.
+
+    FIXTURE-ERA CONSTANTS: the fixture was captured with spawn_cost=0.01 and
+    agent min_cost=0.05 (pre-2026-07-03 values). To replay the rejection faithfully
+    we must use those constants, not the current defaults (spawn_cost=0.001,
+    min_cost=0.005), because the new values make the same spawn affordable and
+    the rejection would not fire. The fixture is a historical record; its replay
+    preserves the historical economic regime.
     """
     from trenni.spawn_handler import SpawnHandler
     from trenni.state import SupervisorState, SpawnedJob
+    from yoitsu_contracts.role_metadata import RoleMetadata
 
-    config = TrenniConfig()
-    from palimpsest.runtime.roles import RoleManager
-    role_reader = RoleManager(str(EVO_WORKSPACE))
+    # Fixture-era economic constants (do NOT change to current defaults)
+    _FIXTURE_SPAWN_COST = 0.01
+    _FIXTURE_MIN_COST = 0.05
+    config = TrenniConfig(spawn_cost=_FIXTURE_SPAWN_COST)
+
+    class _FixtureRoleReader:
+        """Minimal role reader returning fixture-era RoleMetadata for 'agent'."""
+        def get_definition(self, name: str) -> RoleMetadata | None:
+            if name == "agent":
+                return RoleMetadata(name="agent", description="fixture-era agent",
+                                    min_cost=_FIXTURE_MIN_COST, max_cost=0.50)
+            return None
+        def list_definitions(self) -> list:
+            return []
+
+    role_reader = _FixtureRoleReader()
 
     state = SupervisorState()
     parent_job = SpawnedJob(

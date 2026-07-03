@@ -61,7 +61,7 @@ class SpawnHandler:
             sc = self._config.spawn_cost
         else:
             rho = 0.25
-            sc = 0.01
+            sc = 0.001  # 2026-07-03: matches TrenniConfig.spawn_cost default
 
         parent_budget = parent_job.budget if parent_job is not None else 0.0
         k = len(payload.tasks)

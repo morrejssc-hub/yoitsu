@@ -275,6 +275,31 @@ def _tally_round_tokens(log_path: Path) -> tuple[int, int]:
     return total_in, total_out
 
 
+def _tally_cache_tokens(log_path: Path) -> tuple[int, int]:
+    """Return (total_cache_hit_tokens, total_cache_miss_tokens) from agent.llm.response events.
+
+    These are the provider-side context-cache split fields (DeepSeek: prompt_cache_hit/miss_tokens).
+    Hit tokens are billed at ~1/10 rate; miss tokens at full input rate.  Used for post-hoc
+    real-wallet accounting: wallet_cost = hit×price_in×0.1 + miss×price_in + out×price_out.
+    Returns (0, 0) when the log is absent or the provider does not report cache splits."""
+    if not log_path or not log_path.exists():
+        return 0, 0
+    total_hit = total_miss = 0
+    for line in log_path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if ev.get("type") == "agent.llm.response":
+            d = ev.get("data", {}) or {}
+            total_hit += int(d.get("cache_hit_tokens", 0) or 0)
+            total_miss += int(d.get("cache_miss_tokens", 0) or 0)
+    return total_hit, total_miss
+
+
 def _allocate_forensic_run_dir(seed: int, coupling_factor: int, n_docs: int) -> Path:
     """A fresh, non-clobbering persisted run_dir for one forensic-agent round.
 
@@ -435,6 +460,7 @@ async def run_forensic_agent_round(
     timeout: float = 300.0,
     llm: dict | None = None,
     api_key: str | None = None,
+    root_budget: float = 1.0,
 ) -> ForensicRoundResult:
     """Drive one forensic round with REAL spawned agents (§4.4).
 
@@ -469,10 +495,23 @@ async def run_forensic_agent_round(
     # Persist the four ints that deterministically reconstruct the ForensicCase
     # (gen_forensic_case is pure), so the offline analyzer (harness.analyze) can
     # rebuild the GT for §8 machine-matching without re-serialising the case.
+    # Also record the three economic knobs (root_budget/min_cost/spawn_cost) so
+    # every run self-describes its arm — bisect and cross-arm comparison are only
+    # reliable when the knob values are in the log, not inferred from code state.
+    from palimpsest.runtime.roles import RoleManager as _RoleManager
+    _rm = _RoleManager(str(EVO_WORKSPACE))
+    _agent_meta = _rm.get_definition("agent")
+    _min_cost_knob = _agent_meta.min_cost if _agent_meta else None
+    from trenni.config import TrenniConfig as _TC
+    _spawn_cost_knob = _TC().spawn_cost
     (run_dir / "run_meta.json").write_text(
         json.dumps({
             "task": "forensic-agent", "seed": seed, "n_questions": n_questions,
             "n_docs": n_docs, "coupling_factor": coupling_factor,
+            # Economic knobs (P4 B* scan — record at run start for bisect traceability)
+            "root_budget": root_budget,
+            "min_cost": _min_cost_knob,
+            "spawn_cost": _spawn_cost_knob,
             **_bundle_provenance(),
         }, indent=2),
         encoding="utf-8",
@@ -537,6 +576,7 @@ async def run_forensic_agent_round(
             role="agent",
             bundle="",
             repo="",
+            budget=root_budget,
             corpus_root=corpus_root,
             timeout=timeout,
         )
@@ -562,16 +602,22 @@ async def run_forensic_agent_round(
     _total_in, _total_out = _tally_round_tokens(log_path)
     _total_tokens = _total_in + _total_out
     _ceiling_hit = _ceiling_hit_online or bool(_token_ceiling > 0 and _total_tokens > _token_ceiling)
+    # Cache split for real-wallet accounting: wallet ≈ hit×price_in×0.1 + miss×price_in + out×price_out
+    _cache_hit, _cache_miss = _tally_cache_tokens(log_path)
 
     # Persist token ceiling flag + score results to run_meta.json so the offline
     # analyzer (harness.analyze) can use them as authoritative sources.
     _meta_path = run_dir / "run_meta.json"
     try:
         _meta = json.loads(_meta_path.read_text(encoding="utf-8")) if _meta_path.exists() else {}
+        # Always record token totals (not just on ceiling hit) for post-hoc wallet accounting
+        _meta["total_input_tokens"] = _total_in
+        _meta["total_output_tokens"] = _total_out
+        # Cache split (provider context-cache; 0 when provider does not report)
+        _meta["cache_hit_tokens"] = _cache_hit
+        _meta["cache_miss_tokens"] = _cache_miss
         if _ceiling_hit:
             _meta["harness_token_ceiling_hit"] = True
-            _meta["total_input_tokens"] = _total_in
-            _meta["total_output_tokens"] = _total_out
         # Defect 2 fix: write score results back so classify_run can use them
         # as the authoritative source for answers_produced (workspace deliverable
         # lives in work_root, not the event log, so event inference can't see it).
@@ -662,10 +708,17 @@ async def _main() -> int:
             "max_iterations": _soft,
             "max_iterations_hard": _hard,
         }
+        # HARNESS_ROOT_BUDGET: root job budget (= max_total_cost for the root agent).
+        # Knob for P4 B* scan: vary budget to find the threshold where independent
+        # solving (wolf) becomes infeasible and decomposition becomes viable.
+        # Default 1.0 preserves prior behavior; set lower to manufacture scarcity.
+        _root_budget_env = os.environ.get("HARNESS_ROOT_BUDGET", "1.0")
+        _root_budget = float(_root_budget_env) if _root_budget_env.strip() else 1.0
         res_fa = await run_forensic_agent_round(
             seed=seed, n_questions=n_questions, n_docs=n_docs,
             coupling_factor=coupling_factor,
             llm=llm, api_key=os.environ.get("LLM_API_KEY", ""), timeout=1200.0,
+            root_budget=_root_budget,
         )
         sr = res_fa.score_result
         print(
@@ -674,6 +727,7 @@ async def _main() -> int:
             f"precision={sr.precision:.3f}  solved={sr.solved}"
         )
         print(f"run_dir={res_fa.run_dir}")
+        print(f"knobs: root_budget={_root_budget}  (min_cost/spawn_cost in run_meta.json)")
         print(f"analyze: uv run python -m harness.analyze {res_fa.run_dir}")
         if res_fa.harness_token_ceiling_hit:
             print("HARNESS: harness_token_ceiling_hit — round token budget exceeded; stopping.")

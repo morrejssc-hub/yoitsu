@@ -116,7 +116,7 @@ def test_bundle_workspace_wires_role_reader_floor(tmp_path):
     reader = orch.spawn_handler._role_reader
     assert reader is not None, "bundle_workspace must wire a role_reader"
     meta = reader.get_definition("agent")
-    assert meta is not None and meta.min_cost == 0.05 and meta.max_cost == 0.50
+    assert meta is not None and meta.min_cost == 0.005 and meta.max_cost == 0.50  # 2026-07-03: min_cost reduced 0.05→0.005
 
 
 def test_no_bundle_workspace_leaves_role_reader_none(tmp_path):
@@ -250,13 +250,14 @@ async def test_spawn_rejection_surfaces_and_reenters_parent(tmp_path):
     solve directly (bounded by the re-entry cap)."""
     log = tmp_path / "events.jsonl"
     bus = EventBus(JsonlSink(log))
-    # budget 0.02, k=2 children: distributable = 0.02*0.75 - 0.01*2 = -0.005 <= 0
+    # budget 0.002, k=2 children: distributable = 0.002*0.75 - 0.001*2 = -0.0005 <= 0
     # → expand() raises the affordability ValueError on every spawn.
+    # (2026-07-03: spawn_cost lowered 0.01→0.001, budget lowered 0.02→0.002 to stay in reject zone)
     backend = FakeBackend(bus, n_children=2)
     orch = LocalOrchestrator(config=_local_config(), backend=backend, bus=bus)
     bus.set_control(orch.control_types, orch.on_event)
     bus.start()
-    await orch.run_round(task_id="tr", goal="g", role="planner", budget=0.02, timeout=10.0)
+    await orch.run_round(task_id="tr", goal="g", role="planner", budget=0.002, timeout=10.0)
     await bus.stop()
 
     rows = [json.loads(line) for line in log.read_text().splitlines() if line]
@@ -283,11 +284,12 @@ async def test_spawn_rejection_reentry_is_capped(tmp_path):
     cap, not loop forever — the guard keys on task lineage, not per-job_id."""
     log = tmp_path / "events.jsonl"
     bus = EventBus(JsonlSink(log))
+    # 2026-07-03: spawn_cost lowered 0.01→0.001, budget lowered 0.02→0.002 to stay in reject zone
     backend = FakeBackend(bus, n_children=2)
     orch = LocalOrchestrator(config=_local_config(), backend=backend, bus=bus)
     bus.set_control(orch.control_types, orch.on_event)
     bus.start()
-    await orch.run_round(task_id="tc", goal="g", role="planner", budget=0.02, timeout=10.0)
+    await orch.run_round(task_id="tc", goal="g", role="planner", budget=0.002, timeout=10.0)
     await bus.stop()
 
     rows = [json.loads(line) for line in log.read_text().splitlines() if line]
