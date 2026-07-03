@@ -277,6 +277,7 @@ def spawn(
     gateway: EventGateway,
     bundle_workspace: str = "",
     bundle_sha: str = "",
+    runtime_context: RuntimeContext | None = None,
 ) -> ToolResult:
     """Request the Supervisor to spawn child tasks. Each child runs in an isolated git clone; the runtime auto-commits and pushes on success."""
     if not tasks:
@@ -297,9 +298,19 @@ def spawn(
     except ValueError as exc:
         return ToolResult(success=False, output=str(exc))
 
+    # Live-spend affordability: stamp the requester's cumulative LLM cost so the
+    # orchestrator distributes from (budget − spent), not the static grant.
+    # -1.0 = unknown (no llm in resources / cost tracking inactive) → legacy base.
+    _spent_cost = -1.0
+    if runtime_context is not None:
+        _llm = runtime_context.resources.get("llm")
+        if _llm is not None and getattr(_llm, "total_cost", None) is not None:
+            _spent_cost = float(_llm.total_cost)
+
     gateway.emit(
         SpawnRequestData(
             tasks=normalized_tasks,
+            spent_cost=_spent_cost,
         )
     )
 

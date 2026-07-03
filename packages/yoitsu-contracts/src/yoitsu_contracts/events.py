@@ -310,6 +310,11 @@ class SpawnRequestData(BaseEvent):
     # No join barrier parameter: fork closure is join-all by nature (a fork fires
     # when its inputs arrive), derived from the log by the reentrant parent — not a
     # declarative wait_for/quorum knob (mechanism-not-policy; §11.4).
+    # Requester's cumulative LLM cost at request time (live-spend affordability):
+    # expand() distributes from (budget − spent_cost), not the static grant —
+    # otherwise a job that spends then spawns overcommits and its own continuation
+    # starves at epsilon (observed: run-04 assembly death). -1.0 = unknown/legacy.
+    spent_cost: float = -1.0
 
 
 class SupervisorJobLaunchedData(BaseEvent):

@@ -201,3 +201,61 @@ class TestSpawn:
         assert child.goal == "Join and review"
         assert child.role == "planner"
         assert child.params == {"mode": "join"}
+
+
+class TestSpawnLiveSpendStamp:
+    """spawn stamps the requester's cumulative LLM cost into SpawnRequestData."""
+
+    def _repo(self, tmp_path):
+        repo = git.Repo.init(tmp_path)
+        with repo.config_writer() as writer:
+            writer.set_value("user", "name", "Test Agent")
+            writer.set_value("user", "email", "agent@example.com")
+        (tmp_path / "README.md").write_text("hello\n")
+        repo.index.add(["README.md"])
+        repo.index.commit("init")
+        repo.create_remote("origin", "https://github.com/example/repo.git")
+        return repo
+
+    def test_spawn_stamps_spent_cost_from_runtime_context_llm(self, tmp_path):
+        from palimpsest.runtime.context import RuntimeContext
+
+        self._repo(tmp_path)
+        emitted = []
+
+        class FakeGateway:
+            def emit(self, event):
+                emitted.append(event)
+
+        class FakeLLM:
+            total_cost = 0.012345
+
+        ctx = RuntimeContext(job_id="j1")
+        ctx.resources["llm"] = FakeLLM()
+
+        result = spawn(
+            tasks=[{"goal": "sub", "role": "default"}],
+            workspace=str(tmp_path),
+            gateway=FakeGateway(),
+            bundle_workspace=str(EVO_ROOT),
+            runtime_context=ctx,
+        )
+        assert result.success is True
+        assert emitted[0].spent_cost == 0.012345
+
+    def test_spawn_without_runtime_context_stamps_unknown(self, tmp_path):
+        self._repo(tmp_path)
+        emitted = []
+
+        class FakeGateway:
+            def emit(self, event):
+                emitted.append(event)
+
+        result = spawn(
+            tasks=[{"goal": "sub", "role": "default"}],
+            workspace=str(tmp_path),
+            gateway=FakeGateway(),
+            bundle_workspace=str(EVO_ROOT),
+        )
+        assert result.success is True
+        assert emitted[0].spent_cost == -1.0

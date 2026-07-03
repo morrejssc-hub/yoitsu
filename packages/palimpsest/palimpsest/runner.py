@@ -218,6 +218,10 @@ def _run_job_from_spec(
     scratch_workspace: str | None = None  # Tracks scratch dirs for cleanup
     llm = _setup_llm(config, gateway)
     cost_tracking_degraded = llm.cost_tracking_degraded()
+    # Expose the LLM runtime to tools (runtime_context injection) so spawn can stamp
+    # the requester's live spent-cost into SpawnRequestData — the orchestrator's
+    # affordability check then works on live remaining, not the static grant.
+    runtime_context.resources["llm"] = llm
     all_success = True  # Track capability finalize success
 
     try:

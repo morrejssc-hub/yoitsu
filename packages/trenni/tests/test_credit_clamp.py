@@ -295,3 +295,69 @@ def test_expand_ignores_agent_supplied_budget():
     assert len(plan.jobs) == 1
     assert plan.jobs[0].budget != 99.0
     assert plan.jobs[0].budget == pytest.approx(expected_share)
+
+
+# ---------------------------------------------------------------------------
+# Live-spend affordability (spent_cost on SpawnRequestData, 2026-07-04)
+# ---------------------------------------------------------------------------
+
+def _make_spawn_payload_with_spent(k: int, spent_cost: float, role: str = "agent") -> dict:
+    tasks = [{"goal": f"child goal {i}", "role": role} for i in range(k)]
+    return SpawnRequestData(job_id="parent-job", tasks=tasks, spent_cost=spent_cost).model_dump()
+
+
+def test_live_spend_shrinks_distributable():
+    """child_share is computed from (B - spent), not the static grant."""
+    k = 2
+    B = 1.0
+    spent = 0.4
+    rho = 0.25
+    sc = 0.01
+    expected = ((B - spent) * (1 - rho) - sc * k) / k
+
+    state, _ = _make_state_with_parent(budget=B)
+    handler = SpawnHandler(state, config=_make_config(rho=rho, sc=sc))
+    plan = handler.expand(_event(_make_spawn_payload_with_spent(k, spent)))
+
+    assert len(plan.jobs) == k
+    for job in plan.jobs:
+        assert job.budget == pytest.approx(expected)
+
+
+def test_live_spend_can_reject_what_static_grant_would_allow():
+    """A job that already spent (nearly) its whole budget cannot overcommit.
+
+    Regression for the run-04 assembly death: the join reentry had $0.0207,
+    spent $0.008, then granted $0.0155 in shares — the static-base check
+    approved it and the continuation starved at epsilon.
+    """
+    B = 0.0207
+    spent = 0.0080
+    k = 12
+
+    state, _ = _make_state_with_parent(budget=B)
+    handler = SpawnHandler(state, config=_make_config(rho=0.25, sc=0.001))
+
+    with pytest.raises(ValueError, match="cannot afford"):
+        handler.expand(_event(_make_spawn_payload_with_spent(k, spent)))
+    # The rejection message states the live spend (fact, no advice).
+    try:
+        handler.expand(_event(_make_spawn_payload_with_spent(k, spent)))
+    except ValueError as exc:
+        assert "spent=$0.008000" in str(exc)
+
+
+def test_legacy_spent_cost_unknown_uses_static_grant():
+    """spent_cost=-1.0 (legacy/unknown) keeps the pre-2026-07-04 behavior."""
+    k = 2
+    B = 1.0
+    rho = 0.25
+    sc = 0.01
+    expected = (B * (1 - rho) - sc * k) / k
+
+    state, _ = _make_state_with_parent(budget=B)
+    handler = SpawnHandler(state, config=_make_config(rho=rho, sc=sc))
+    plan = handler.expand(_event(_make_spawn_payload_with_spent(k, -1.0)))
+
+    for job in plan.jobs:
+        assert job.budget == pytest.approx(expected)

@@ -66,7 +66,15 @@ class SpawnHandler:
         parent_budget = parent_job.budget if parent_job is not None else 0.0
         k = len(payload.tasks)
 
-        distributable = parent_budget * (1.0 - rho) - sc * k
+        # Live-spend affordability: the requester stamps its cumulative LLM cost
+        # into the spawn_request (spent_cost; -1.0 = unknown/legacy). Distribute
+        # from live remaining, not the static grant — otherwise a job that spends
+        # then spawns overcommits and its own continuation starves at epsilon
+        # (observed: run-04 assembly death, 2026-07-04).
+        spent_cost = float(getattr(payload, "spent_cost", -1.0))
+        alloc_base = max(parent_budget - spent_cost, 0.0) if spent_cost >= 0.0 else parent_budget
+
+        distributable = alloc_base * (1.0 - rho) - sc * k
 
         # AFFORDABILITY CHECK (correctness, unconditional): the parent must be
         # able to fund the spawn at all. distributable can go <= 0 (tiny budget,
@@ -76,10 +84,11 @@ class SpawnHandler:
         # hand children a non-positive budget. Reject here, independent of
         # role_reader/floor: the parent simply cannot afford to delegate.
         if k > 0 and distributable <= 0.0:
+            _spent_note = f", spent=${spent_cost:.6f}" if spent_cost >= 0.0 else ""
             raise ValueError(
                 f"parent cannot afford to spawn {k} sub-tasks: "
                 f"distributable=${distributable:.6f} <= 0 "
-                f"(budget=${parent_budget:.6f}, self_reserve={rho}, spawn_cost={sc})."
+                f"(budget=${parent_budget:.6f}{_spent_note}, self_reserve={rho}, spawn_cost={sc})."
             )
 
         child_share = distributable / k if k > 0 else 0.0
@@ -119,13 +128,13 @@ class SpawnHandler:
                     f"max_cost ${floor_role_meta.max_cost:.6f}."
                 )
 
-        # Phase 1: allocation conservation — sum(children) + rho*B <= B is
-        # guaranteed by construction:
-        #   sum = k * child_share = k * (B*(1-rho) - sc*k) / k = B*(1-rho) - sc*k
-        #   sum + rho*B = B - sc*k <= B  (since sc*k >= 0)
-        # Live-spend conservation (cross-subprocess spend feedback) is
-        # explicitly DEFERRED past Phase 1 — tracking real token spend per
-        # subprocess requires out-of-band accounting not yet implemented.
+        # Allocation conservation — with R = alloc_base (live remaining when the
+        # requester stamped spent_cost, else the static grant):
+        #   sum = k * child_share = R*(1-rho) - sc*k
+        #   sum + rho*R = R - sc*k <= R
+        # Live-spend feedback: the requester's own cumulative cost is now folded
+        # in via spent_cost (2026-07-04); CHILD live spend still settles only at
+        # completion (lineage-conserved reentry accounting in the orchestrator).
 
         for index, child in enumerate(payload.tasks):
             goal = child.goal.strip()
