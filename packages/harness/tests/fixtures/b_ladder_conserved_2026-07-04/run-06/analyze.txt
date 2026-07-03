@@ -1,0 +1,24 @@
+# run: /tmp/yoitsu-forensic/seed11-cf2-n600/run-06
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=23, spawn_requests=63)
+  jobs / tree_depth  : 24 / 3
+  children→shared    : 2
+  shared read back   : True
+  convention intent  : True  (writers=2, templates={'shared/batchN.json': 4, 'shared/batch_dN_N.json': 3})
+  spawn rejected jobs: 5  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.800
+  write_graph_density: 0.007
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 2
+  board_mode         : False
+  key_templates      : {'batch1.json': 1, 'batch4.json': 1}
