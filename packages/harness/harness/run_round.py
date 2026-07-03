@@ -256,7 +256,14 @@ class ForensicRoundResult:
 
 
 def _tally_round_tokens(log_path: Path) -> tuple[int, int]:
-    """Return (total_input_tokens, total_output_tokens) across all agent.job.completed events."""
+    """Return (total_input_tokens, total_output_tokens) across all agent.llm.response events.
+
+    MUST read llm.response (per-call, immediate), NOT agent.job.completed: an
+    in-flight job's spend is invisible to completed-based tallies until it
+    terminates, so the live token watcher would systematically undercount and
+    fire late — P4 pilot thrash rounds overshot the ceiling ~2× this way
+    (rounds reported ~$0.65 were actually ~$1.2 on disk; 2026-07-03).
+    """
     if not log_path or not log_path.exists():
         return 0, 0
     total_in = total_out = 0
@@ -268,7 +275,7 @@ def _tally_round_tokens(log_path: Path) -> tuple[int, int]:
             ev = json.loads(line)
         except (json.JSONDecodeError, ValueError):
             continue
-        if ev.get("type") == "agent.job.completed":
+        if ev.get("type") == "agent.llm.response":
             d = ev.get("data", {}) or {}
             total_in += int(d.get("input_tokens", 0) or 0)
             total_out += int(d.get("output_tokens", 0) or 0)

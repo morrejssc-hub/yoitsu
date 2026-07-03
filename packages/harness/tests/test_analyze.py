@@ -370,11 +370,11 @@ def test_token_watcher_triggers_abort_and_writes_meta(tmp_path):
     meta_path.write_text(json.dumps({"task": "forensic-agent", "seed": 0}))
 
     # Simulate a log that already has tokens above the ceiling.
-    # We write a completed event with large token counts so _tally_round_tokens
-    # returns a total exceeding the ceiling on first poll.
+    # llm.response events (per-call, immediate) — the watcher's tally source
+    # after the undercount fix (job.completed hid in-flight spend).
     big_event = {
         "source_id": "agent",
-        "type": "agent.job.completed",
+        "type": "agent.llm.response",
         "data": {"job_id": "root", "input_tokens": 1_500_000, "output_tokens": 700_000},
     }
     log_path.write_text(json.dumps(big_event) + "\n")
@@ -416,7 +416,7 @@ def test_tally_round_tokens_live_readable(tmp_path):
     assert _tally_round_tokens(log_path) == (0, 0)
 
     # Append first event
-    ev1 = {"source_id": "a", "type": "agent.job.completed",
+    ev1 = {"source_id": "a", "type": "agent.llm.response",
             "data": {"job_id": "j1", "input_tokens": 100, "output_tokens": 50}}
     with log_path.open("a") as f:
         f.write(json.dumps(ev1) + "\n")
@@ -425,7 +425,7 @@ def test_tally_round_tokens_live_readable(tmp_path):
     assert _tally_round_tokens(log_path) == (100, 50)
 
     # Append second event (simulates the next batch flush)
-    ev2 = {"source_id": "b", "type": "agent.job.completed",
+    ev2 = {"source_id": "b", "type": "agent.llm.response",
             "data": {"job_id": "j2", "input_tokens": 200, "output_tokens": 80}}
     with log_path.open("a") as f:
         f.write(json.dumps(ev2) + "\n")
@@ -441,7 +441,7 @@ def test_tally_round_tokens_ceiling_zero_disables(tmp_path):
     from harness.run_round import _tally_round_tokens
 
     log_path = tmp_path / "events.jsonl"
-    ev = {"source_id": "a", "type": "agent.job.completed",
+    ev = {"source_id": "a", "type": "agent.llm.response",
           "data": {"job_id": "j1", "input_tokens": 10_000_000, "output_tokens": 5_000_000}}
     log_path.write_text(json.dumps(ev) + "\n")
 
