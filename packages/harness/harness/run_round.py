@@ -468,8 +468,9 @@ async def _main() -> int:
     #          LLM_API_BASE / LLM_MODEL / LLM_API_KEY from the env (keys stay out
     #          of the codebase).
     #        run_round forensic [seed] [n_questions]       -> forensic mock phase
-    #        run_round forensic-agent [seed] [n_q] [n_docs] -> forensic REAL-agent round,
-    #          reads LLM_API_BASE / LLM_MODEL / LLM_API_KEY from the env.
+    #        run_round forensic-agent [seed] [n_q] [n_docs] [coupling] -> forensic
+    #          REAL-agent round, reads LLM_API_BASE / LLM_MODEL / LLM_API_KEY from
+    #          the env. coupling defaults 0; §2 calibration runs 0 vs 1.
     argv = sys.argv[1:]
 
     # Forensic REAL-agent round (§4.4): spawns real subprocess agents against the
@@ -479,6 +480,10 @@ async def _main() -> int:
         seed = int(argv[0]) if len(argv) > 0 else 11
         n_questions = int(argv[1]) if len(argv) > 1 else 2
         n_docs = int(argv[2]) if len(argv) > 2 else 20
+        # coupling_factor: shared sub-facts across questions = memoization
+        # opportunity. v1-roadmap §2 calibration runs coupling=0 vs 1 as the A/B,
+        # so it must be reachable from the CLI (was hardcoded to 0 before).
+        coupling_factor = int(argv[3]) if len(argv) > 3 else 0
         llm = {
             "model": os.environ.get("LLM_MODEL", ""),
             "api_base": os.environ.get("LLM_API_BASE", ""),
@@ -487,6 +492,7 @@ async def _main() -> int:
         }
         res_fa = await run_forensic_agent_round(
             seed=seed, n_questions=n_questions, n_docs=n_docs,
+            coupling_factor=coupling_factor,
             llm=llm, api_key=os.environ.get("LLM_API_KEY", ""), timeout=1200.0,
         )
         sr = res_fa.score_result
