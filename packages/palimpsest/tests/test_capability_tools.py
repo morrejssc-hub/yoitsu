@@ -448,6 +448,29 @@ class TestSharedDirCapabilityTools:
             "Post-setup file in shared_root must NOT appear in list_files"
         )
 
+    def test_list_files_shared_recurses_into_subdirs(self, tmp_path):
+        """v1-roadmap §1.3: list_files recurses, returning nested files as relative
+        paths so hierarchical addressing keys are visible (no flat-key bias)."""
+        shared_root = tmp_path / "shared"
+        (shared_root / "notes").mkdir(parents=True)
+        (shared_root / "top.md").write_text("top")
+        (shared_root / "notes" / "hub.md").write_text("nested")
+        (shared_root / "notes" / "deep").mkdir()
+        (shared_root / "notes" / "deep" / "leaf.md").write_text("deep")
+
+        cap = SharedDirCapability()
+        ctx = JobContext(
+            job_id="j", task_id="t", bundle="b", role="r", goal="g",
+            resources={"shared_root": str(shared_root)},
+        )
+        cap.setup(ctx)
+
+        tools = {f.__name__: f for f in cap.tools(ctx)}
+        result = tools["list_files"](path="shared/")
+        assert "top.md" in result
+        assert "notes/hub.md" in result, "nested file must be visible with relative path"
+        assert "notes/deep/leaf.md" in result, "deeply nested file must be visible"
+
     def test_write_then_read_same_session_shared(self, tmp_path):
         """write_file('shared/k', 'v') then read_file('shared/k') returns 'v'."""
         cap, ctx = self._setup_cap(tmp_path)

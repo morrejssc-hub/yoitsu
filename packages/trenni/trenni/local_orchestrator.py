@@ -98,9 +98,18 @@ class LocalOrchestrator:
         self.state = SupervisorState()
         self.scheduler = Scheduler(self.state, max_workers=max_workers)
         # Pass config so expand() reads self_reserve_fraction and spawn_cost from
-        # the live config. role_reader stays None: no evo bundle in the local path,
-        # so floor checks use floor=0.0 (no enforcement here — intentional).
-        self.spawn_handler = SpawnHandler(self.state, config=config)
+        # the live config. When a bundle_workspace is supplied (the real forensic
+        # harness always passes EVO_WORKSPACE), wire a RoleManager over its flat
+        # ADR-0015 roles/ dir so expand() enforces the child role's min_cost floor
+        # (and max_cost ceiling) — the credit-clamp safety net against runaway
+        # decomposition depth (v1-roadmap §1.2). Without a bundle_workspace (bare
+        # orchestrator unit tests) role_reader stays None → floor=0.0, unchanged.
+        role_reader = None
+        if self._bundle_workspace:
+            from palimpsest.runtime.roles import RoleManager
+
+            role_reader = RoleManager(self._bundle_workspace)
+        self.spawn_handler = SpawnHandler(self.state, role_reader=role_reader, config=config)
 
         self._handles: dict[str, object] = {}      # job_id -> JobHandle
         self._leaf_task_ids: set[str] = set()       # child subtasks (1 job == 1 task)

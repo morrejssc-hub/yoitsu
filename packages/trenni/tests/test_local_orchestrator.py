@@ -102,6 +102,30 @@ def _local_config() -> TrenniConfig:
     return TrenniConfig(pasloe_url="", runtime=RuntimeConfig(kind="local"))
 
 
+def test_bundle_workspace_wires_role_reader_floor(tmp_path):
+    """v1-roadmap §1.2: with a bundle_workspace, the local path enforces the role
+    cost envelope — spawn_handler gets a role_reader reading the real agent floor."""
+    from pathlib import Path
+
+    evo = Path(__file__).resolve().parents[2] / "experiment-evo"
+    bus = EventBus(JsonlSink(tmp_path / "e.jsonl"))
+    orch = LocalOrchestrator(
+        config=_local_config(), backend=FakeBackend(bus), bus=bus,
+        bundle_workspace=str(evo),
+    )
+    reader = orch.spawn_handler._role_reader
+    assert reader is not None, "bundle_workspace must wire a role_reader"
+    meta = reader.get_definition("agent")
+    assert meta is not None and meta.min_cost == 0.05 and meta.max_cost == 0.50
+
+
+def test_no_bundle_workspace_leaves_role_reader_none(tmp_path):
+    """Bare orchestrator (no evo bundle) keeps floor=0.0 — unchanged behavior."""
+    bus = EventBus(JsonlSink(tmp_path / "e.jsonl"))
+    orch = LocalOrchestrator(config=_local_config(), backend=FakeBackend(bus), bus=bus)
+    assert orch.spawn_handler._role_reader is None
+
+
 async def test_planner_actor_round_builds_fork_join_dag(tmp_path):
     """§11.4: root planner -> N actors -> reentrant parent (4 jobs total for N=2).
 

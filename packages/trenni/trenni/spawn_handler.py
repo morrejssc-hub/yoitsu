@@ -20,11 +20,13 @@ class SpawnPlan:
 class SpawnHandler:
     """Fan-out expansion for spawn requests.
 
-    Allocation asymmetry note: when role_reader is None (LocalOrchestrator /
-    mock/local path), floor checks use floor=0.0 (no enforcement). Full
-    enforcement (floor=min_cost from RoleMetadata) requires a live role_reader,
-    which is wired only in the Supervisor (production) path. This asymmetry is
-    intentional — mock harness has no evo bundle to read role metadata from.
+    Allocation note: when role_reader is None, floor checks use floor=0.0 (no
+    min_cost/max_cost enforcement). A live role_reader (RoleMetadata floor/ceiling)
+    is wired by the Supervisor (production) and by the LocalOrchestrator whenever a
+    bundle_workspace is available (v1-roadmap §1.2). role_reader stays None only for
+    bare orchestrator unit tests with no evo bundle to read role metadata from.
+    Independent of role_reader, expand() unconditionally rejects a spawn the parent
+    cannot afford (distributable <= 0).
     """
 
     def __init__(
@@ -65,6 +67,22 @@ class SpawnHandler:
         k = len(payload.tasks)
 
         distributable = parent_budget * (1.0 - rho) - sc * k
+
+        # AFFORDABILITY CHECK (correctness, unconditional): the parent must be
+        # able to fund the spawn at all. distributable can go <= 0 (tiny budget,
+        # large k, or spawn_cost eating the pool). The floor check below is
+        # role-dependent — on the local path floor=0.0 and does NOT reject
+        # child_share==0 (0 < 0 is false), so a zero/negative pool would silently
+        # hand children a non-positive budget. Reject here, independent of
+        # role_reader/floor: the parent simply cannot afford to delegate.
+        if k > 0 and distributable <= 0.0:
+            raise ValueError(
+                f"parent cannot afford to spawn {k} sub-tasks: "
+                f"distributable=${distributable:.4f} <= 0 "
+                f"(budget=${parent_budget:.4f}, self_reserve={rho}, spawn_cost={sc}); "
+                f"solve directly"
+            )
+
         child_share = distributable / k if k > 0 else 0.0
 
         # Resolve floor from the child role's RoleMetadata.min_cost.

@@ -232,6 +232,40 @@ def test_shallow_mock_tree_survives_floor_check():
     assert expected >= 0.05
 
 
+def test_affordability_rejects_negative_distributable_no_reader():
+    """distributable < 0 is rejected unconditionally, even with floor=0 (no reader).
+
+    B=0.02, k=3, rho=0.25, sc=0.01:
+      distributable = 0.02*0.75 - 0.03 = 0.015 - 0.03 = -0.015 <= 0 -> reject.
+    This is the local/mock path (role_reader=None, floor=0.0); the affordability
+    check must fire independently of the floor.
+    """
+    state, _ = _make_state_with_parent(budget=0.02)
+    config = _make_config(rho=0.25, sc=0.01)
+    handler = SpawnHandler(state, config=config)  # no role_reader -> floor=0.0
+
+    ev = _event(_make_spawn_payload(3))
+    with pytest.raises(ValueError, match="cannot afford"):
+        handler.expand(ev)
+
+
+def test_affordability_rejects_zero_distributable_no_reader():
+    """distributable == 0 is rejected — the case that previously leaked past floor=0.
+
+    B=0.04, k=3, rho=0.25, sc=0.01:
+      distributable = 0.04*0.75 - 0.03 = 0.03 - 0.03 = 0.0 exactly.
+    Old behavior: child_share=0.0, floor check `0.0 < 0.0` is False -> children
+    spawned with $0 budget. New behavior: `distributable <= 0` -> reject.
+    """
+    state, _ = _make_state_with_parent(budget=0.04)
+    config = _make_config(rho=0.25, sc=0.01)
+    handler = SpawnHandler(state, config=config)  # no role_reader -> floor=0.0
+
+    ev = _event(_make_spawn_payload(3))
+    with pytest.raises(ValueError, match="cannot afford"):
+        handler.expand(ev)
+
+
 def test_expand_ignores_agent_supplied_budget():
     """Even if agent supplies budget=99.0 in the task, expand() uses child_share."""
     k = 1

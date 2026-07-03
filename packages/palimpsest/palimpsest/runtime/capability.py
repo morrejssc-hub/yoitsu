@@ -555,16 +555,18 @@ _FILE_TOOL_SCHEMA_LIST: dict = {
     "function": {
         "name": "list_files",
         "description": (
-            "List files in a workspace directory. Use 'shared/' to list the shared "
-            "directory (snapshot at your turn start), or 'repo/<path>' to list the "
-            "task repository workspace."
+            "List files in a workspace directory, recursively. Returns every file "
+            "below the given path as a relative path (e.g. 'notes/hub.md'), so nested "
+            "subdirectories are visible. Use 'shared/' to list the shared directory "
+            "(snapshot at your turn start), or 'repo/<path>' to list the task "
+            "repository workspace."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "path": {
                     "type": "string",
-                    "description": "Directory path to list (e.g. 'shared/' or 'repo/src/').",
+                    "description": "Directory path to list recursively (e.g. 'shared/' or 'repo/src/').",
                 },
             },
             "required": [],
@@ -658,11 +660,34 @@ def _make_write_file(staging_dir: Path, repo_root: Path) -> Callable:
     return write_file
 
 
+def _rel_files(base: Path) -> set[str]:
+    """Relative POSIX paths of every file under base, recursively.
+
+    Recursive by design (v1-roadmap §1.3): a top-level-only listing hides nested
+    files and so silently biases the agent toward flat addressing keys, suppressing
+    the emergence of hierarchical conventions — and the addressing convention is the
+    experiment's primary dependent variable, so this bias must not exist. Directory
+    entries are omitted (only leaf files are keys); `.git` metadata is pruned as
+    noise (and to bound cost if a real git-continuant workspace appears later).
+    """
+    if not base.is_dir():
+        return set()
+    out: set[str] = set()
+    for p in base.rglob("*"):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(base)
+        if ".git" in rel.parts:
+            continue
+        out.add(rel.as_posix())
+    return out
+
+
 def _make_list_files(snapshot_dir: Path, staging_dir: Path, repo_root: Path) -> Callable:
     """Return a list_files callable routing by path prefix."""
 
     def list_files(path: str = ".") -> list[str]:
-        """List files in a workspace directory (shared/ or repo/)."""
+        """List files in a workspace directory (shared/ or repo/), recursively."""
         if path == "shared" or path.startswith("shared/"):
             rest = path[len("shared/"):] if path.startswith("shared/") else ""
             try:
@@ -671,21 +696,14 @@ def _make_list_files(snapshot_dir: Path, staging_dir: Path, repo_root: Path) -> 
             except ValueError:
                 return []
             # Snapshot (frozen at setup) merged with within-session staging writes.
-            entries: set[str] = set()
-            if target.is_dir():
-                entries |= {p.name for p in target.iterdir()}
-            if staged_target.is_dir():
-                entries |= {p.name for p in staged_target.iterdir()}
-            return sorted(entries)
+            return sorted(_rel_files(target) | _rel_files(staged_target))
         else:
             # repo/ or bare path: live workspace
             try:
                 target = _confine(repo_root, path)
             except ValueError:
                 return []
-            if not target.is_dir():
-                return []
-            return sorted(p.name for p in target.iterdir())
+            return sorted(_rel_files(target))
 
     list_files.__is_tool__ = True  # type: ignore[attr-defined]
     list_files.__tool_schema__ = _FILE_TOOL_SCHEMA_LIST  # type: ignore[attr-defined]
