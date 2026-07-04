@@ -28,3 +28,18 @@ uv run python -m harness.run_round forensic-agent 11 4 150 2    # 4 题共 2 hub
 ```
 
 标定看三件事(v1-roadmap §2):① 是否真分解(spawn 树规模/深度)② 是否被 credit clamp 夹住不爆炸 ③ `shared/` 上是否自发记忆化。真测量档 `n_docs≈150–200`,标定确认成本后再上。花钱轮次先小案子、限额兜底。
+
+## 后备 LLM 渠道(第三方中转,官方限流/不可用时用)
+
+第三方合租代理,非官方直连;仅作**后备**,默认仍优先上面的官方 DeepSeek 渠道。
+
+- **Key**：`/root/novole/.wzw-deepseek.key`(仓库外,不入 git,权限 600)。
+- **Base**：`https://wzw.pp.ua/v1`(**含 `/v1`**,与官方 DeepSeek base 的拼法不同,别搞混)。
+- **Model**：`deepseek-ai/deepseek-v4-flash`(已验证可通,`"在的"` 回声测过)/ `deepseek-ai/deepseek-v4-pro`。
+- 该渠道上其他模型(如 `gpt-5.5`)对通用 API 客户端有指纹限制(`channel:client_restricted`,检测到 curl 即拒),不适用,勿尝试绕过。
+
+```bash
+export LLM_API_KEY=$(tr -d '\r\n' < /root/novole/.wzw-deepseek.key)
+export LLM_API_BASE=https://wzw.pp.ua/v1
+export LLM_MODEL=deepseek-ai/deepseek-v4-flash
+```
