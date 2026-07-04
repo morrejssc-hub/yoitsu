@@ -93,6 +93,10 @@ class UnifiedLLMGateway(LLMGateway):
         self.total_input_tokens = 0
         self.total_output_tokens = 0
         self.total_cost = 0.0
+        # Predictor for the credit gate: cost of the most recent call. History
+        # grows monotonically in the loop, so the last call is a lower bound on
+        # the next; gating on total + last closes the one-call overshoot.
+        self._last_call_cost = 0.0
         # Endgame tracking: set True after the loop enters the endgame round (§2.8)
         # so budget_exhausted() no longer returns "endgame" on subsequent calls.
         self._endgame_fired = False
@@ -187,16 +191,26 @@ class UnifiedLLMGateway(LLMGateway):
         Enforcement dimensions: max_total_cost (credit gate), max_iterations_hard
         (global safety backstop), input_tokens, output_tokens.
 
-        Returns "endgame" when cost reaches the reserve line (§2.8):
+        The credit gate is PREDICTIVE: it fires when the projected spend after
+        one more call (total_cost + last call's cost) would cross the line, not
+        only when the line is already crossed. A post-hoc-only gate lets the
+        final call land past the line — measured 4–9.5% of B per round
+        (m3-probe arc, "enforcement slack" debt); prediction bounds the
+        overshoot to the call-to-call growth increment instead of a whole call.
+        Before the first call the predictor is 0 and the gate degenerates to
+        the post-hoc check.
+
+        Returns "endgame" when projected cost reaches the reserve line (§2.8):
         max_total_cost * (1 - endgame_reserve_fraction). The caller (interaction
         loop) uses this to enter the endgame round before the hard "cost" kill.
         "endgame" fires ONLY once per gateway instance — after the endgame round
         the caller must call llm.call() with no tools; on the next budget_exhausted()
         call it will return "cost" to hard-kill.
         """
+        projected_cost = self.total_cost + self._last_call_cost
         if (
             self._config.max_total_cost > 0
-            and self.total_cost >= self._config.max_total_cost
+            and projected_cost >= self._config.max_total_cost
         ):
             return "cost"
         # Endgame reserve line (§2.8): fires before hard kill so the loop can
@@ -209,7 +223,7 @@ class UnifiedLLMGateway(LLMGateway):
             reserve_line = self._config.max_total_cost * (
                 1.0 - self._config.endgame_reserve_fraction
             )
-            if self.total_cost >= reserve_line:
+            if projected_cost >= reserve_line:
                 return "endgame"
         if self._config.max_iterations_hard > 0 and self.total_iterations >= self._config.max_iterations_hard:
             return "max_iterations_hard"
@@ -263,6 +277,7 @@ class UnifiedLLMGateway(LLMGateway):
         cost_estimate = self._estimate_cost(response.input_tokens, response.output_tokens)
         if cost_estimate is not None:
             self.total_cost += cost_estimate
+            self._last_call_cost = cost_estimate
 
     @classmethod
     def _lookup_model_pricing(cls, model: str) -> tuple[float, float] | None:

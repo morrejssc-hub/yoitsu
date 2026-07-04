@@ -172,6 +172,66 @@ def test_credit_gate_unset_falls_back_to_hard_backstop():
     assert llm.budget_exhausted() == "max_iterations_hard"
 
 
+def test_credit_gate_predictive_fires_before_crossing():
+    """Debt ① (enforcement slack, m3-probe arc): the gate projects the next call
+    at the last call's cost and fires when that projection would cross the line,
+    so the final call cannot land a whole call's cost (measured 4–9.5% of B per
+    round) past it. Overshoot is bounded by the call-to-call growth increment."""
+    llm = UnifiedLLMGateway(
+        LLMConfig(model="gpt-4o-mini", max_total_cost=0.5, endgame_reserve_fraction=0.0),
+        _GatewayStub(),
+    )
+    llm.total_cost = 0.45
+    llm._last_call_cost = 0.04
+    assert llm.budget_exhausted() is None  # projected 0.49 < 0.50
+    llm._last_call_cost = 0.06
+    assert llm.budget_exhausted() == "cost"  # projected 0.51 >= 0.50
+
+
+def test_endgame_reserve_line_is_predictive_too():
+    """The endgame line uses the same projection, so the reserve keeps room for
+    the endgame call instead of being eaten by the crossing call."""
+    llm = UnifiedLLMGateway(
+        LLMConfig(model="gpt-4o-mini", max_total_cost=1.0, endgame_reserve_fraction=0.1),
+        _GatewayStub(),
+    )
+    llm.total_cost = 0.87
+    llm._last_call_cost = 0.02
+    assert llm.budget_exhausted() is None  # projected 0.89 < 0.90
+    llm._last_call_cost = 0.05
+    assert llm.budget_exhausted() == "endgame"  # projected 0.92 >= 0.90
+
+
+def test_record_usage_updates_last_call_cost_predictor():
+    llm = UnifiedLLMGateway(
+        LLMConfig(model="gpt-4o-mini"),
+        _GatewayStub(),
+    )
+    llm._record_usage(
+        LLMResponse(
+            text="a",
+            tool_calls=[],
+            finish_reason="stop",
+            input_tokens=1_000_000,
+            output_tokens=0,
+            raw_message={},
+        )
+    )
+    # gpt-4o-mini input $0.15/M -> the predictor holds the last call's cost
+    assert abs(llm._last_call_cost - 0.15) < 1e-9
+    llm._record_usage(
+        LLMResponse(
+            text="b",
+            tool_calls=[],
+            finish_reason="stop",
+            input_tokens=2_000_000,
+            output_tokens=0,
+            raw_message={},
+        )
+    )
+    assert abs(llm._last_call_cost - 0.30) < 1e-9  # replaced, not accumulated
+
+
 class _CapturingGateway:
     def __init__(self):
         self.events = []

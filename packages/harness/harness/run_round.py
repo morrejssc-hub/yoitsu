@@ -524,6 +524,10 @@ async def run_forensic_agent_round(
             "root_budget": root_budget,
             "min_cost": _min_cost_knob,
             "spawn_cost": _spawn_cost_knob,
+            # Credit-gate semantics version: "predictive-v1" projects the next
+            # call at the last call's cost (debt ① slack 收紧, 2026-07-05).
+            # Runs without this field used the post-hoc gate (slack 4–9.5%).
+            "cost_gate": "predictive-v1",
             # Settle-reclaim switch state at run time (HARNESS_LEDGER_RECLAIM env,
             # default ON). OFF reproduces the stranded-share economy (control arm).
             # Replaces the removed HARNESS_SHARE_REFUND ("share_refund" in older
