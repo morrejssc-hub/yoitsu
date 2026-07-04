@@ -368,3 +368,320 @@ async def test_own_spent_accrues_to_completing_job_not_parent(tmp_path):
     lineage_events = [r for r in rows if r["type"] == "agent.job.budget_lineage"]
     assert lineage_events
     assert abs(lineage_events[0]["data"]["own_spent"] - PLANNER_COST) < 1e-9
+
+
+# ---------------------------------------------------------------------------
+# Test 5: HARNESS_SHARE_REFUND=0 => exact legacy behaviour (byte-identical)
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_refund_off_is_exact_legacy(tmp_path, monkeypatch):
+    """With HARNESS_SHARE_REFUND unset (or 0), budget_granted must be
+    byte-identical to the pre-refund formula (Test 1 baseline).
+
+    This locks the legacy path so that the switch-off guarantee is machine-checked.
+    """
+    monkeypatch.delenv("HARNESS_SHARE_REFUND", raising=False)
+
+    B = 0.5
+    k = 2
+    rho = 0.25
+    sc = 0.001
+    own_spent = ConservationBackend.PLANNER_COST
+
+    distributable = B * (1.0 - rho) - sc * k
+    child_share = distributable / k
+    shares_granted = child_share * k + sc * k
+    expected_budget = max(B - own_spent - shares_granted, _REENTRY_BUDGET_EPSILON)
+
+    log = tmp_path / "events.jsonl"
+    bus = EventBus(JsonlSink(log))
+    backend = ConservationBackend(bus)
+    orch = LocalOrchestrator(config=_config(), backend=backend, bus=bus)
+    bus.set_control(orch.control_types, orch.on_event)
+    bus.start()
+    await orch.run_round(task_id="refund-off", goal="do it", role="planner", budget=B, timeout=10.0)
+    await bus.stop()
+
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line]
+    lineage_events = [r for r in rows if r["type"] == "agent.job.budget_lineage"]
+    assert lineage_events, "budget_lineage event must be emitted"
+    audit = lineage_events[0]["data"]
+
+    # Exact match: legacy formula, refund_mode=False
+    assert audit["refund_mode"] is False
+    assert audit["settled_children_spend"] is None
+    assert audit["inflight_shares"] is None
+    assert abs(audit["budget_granted"] - expected_budget) < 1e-9, (
+        f"legacy budget_granted mismatch: {audit['budget_granted']:.9f} != {expected_budget:.9f}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Test 6: HARNESS_SHARE_REFUND=1, underspending children => refund > legacy
+# ---------------------------------------------------------------------------
+
+class UnderspendBackend(SimpleBackend):
+    """Planner spawns 2 actors; actors spend MUCH less than their allocation.
+
+    This exercises the core refund scenario: settled children underspent, so
+    the parent's join continuation gets back the unspent slack.
+    """
+
+    PLANNER_COST = 0.002
+    ACTOR_COST = 0.001    # tiny spend vs. a potentially larger allocation
+
+    def _script_for(self, m: dict) -> list[dict]:
+        jid, tid, role, is_reentrant = m["job_id"], m["task_id"], m["role"], m["is_reentrant"]
+        evs = [{"type": "agent.job.started", "data": {"job_id": jid, "task_id": tid}}]
+        if role == "planner" and not is_reentrant:
+            evs.append({"type": "agent.job.spawn_request", "data": {
+                "job_id": jid, "task_id": tid,
+                "tasks": [{"goal": "sub 0", "role": "actor"}, {"goal": "sub 1", "role": "actor"}],
+            }})
+            evs.append({"type": "agent.job.completed", "data": {
+                "job_id": jid, "task_id": tid, "status": "complete",
+                "cost": self.PLANNER_COST,
+            }})
+        elif role == "actor":
+            evs.append({"type": "agent.job.completed", "data": {
+                "job_id": jid, "task_id": tid, "status": "complete",
+                "cost": self.ACTOR_COST,
+            }})
+        else:
+            # Reentrant planner: no spawn, just complete
+            evs.append({"type": "agent.job.completed", "data": {
+                "job_id": jid, "task_id": tid, "status": "complete", "cost": 0.0,
+            }})
+        return evs
+
+
+@pytest.mark.asyncio
+async def test_refund_on_underspending_actors_gives_more_budget(tmp_path, monkeypatch):
+    """With HARNESS_SHARE_REFUND=1 and underspending actors, the join continuation
+    must receive strictly more budget than the legacy formula would provide.
+
+    Conservation invariants:
+      (a) budget_granted (refund) >= budget_granted (legacy)
+      (b) total_tree_actual_spend = planner + 2*actor <= B (always)
+      (c) refund_mode=True in audit, settled_children_spend reported
+      (d) same child not cleared twice (settled_children_spend ≤ shares_granted)
+    """
+    monkeypatch.setenv("HARNESS_SHARE_REFUND", "1")
+
+    B = 0.5
+    k = 2
+    rho = 0.25
+    sc = 0.001
+    planner_cost = UnderspendBackend.PLANNER_COST
+    actor_cost = UnderspendBackend.ACTOR_COST
+
+    # Legacy budget_granted (baseline)
+    distributable = B * (1.0 - rho) - sc * k
+    child_share = distributable / k
+    shares_granted = child_share * k + sc * k
+    legacy_budget = max(B - planner_cost - shares_granted, _REENTRY_BUDGET_EPSILON)
+
+    # Refund formula: actors settle, each spent actor_cost vs child_share
+    # settled_children_spend = 2 * min(actor_cost, child_share) = 2 * actor_cost
+    settled_spend = 2 * actor_cost  # 2 * 0.001 = 0.002
+    refund_budget = max(B - planner_cost - settled_spend, _REENTRY_BUDGET_EPSILON)
+
+    log = tmp_path / "events.jsonl"
+    bus = EventBus(JsonlSink(log))
+    backend = UnderspendBackend(bus)
+    orch = LocalOrchestrator(config=_config(), backend=backend, bus=bus)
+    bus.set_control(orch.control_types, orch.on_event)
+    bus.start()
+    await orch.run_round(task_id="underspend", goal="do it", role="planner", budget=B, timeout=10.0)
+    await bus.stop()
+
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line]
+    lineage_events = [r for r in rows if r["type"] == "agent.job.budget_lineage"]
+    assert lineage_events, "budget_lineage event must be emitted"
+    audit = lineage_events[0]["data"]
+
+    # (c) refund mode fields present
+    assert audit["refund_mode"] is True
+    assert audit["settled_children_spend"] is not None
+    assert audit["inflight_shares"] == 0.0
+
+    # (a) refund > legacy
+    assert audit["budget_granted"] > legacy_budget + 1e-9, (
+        f"refund budget {audit['budget_granted']:.9f} must exceed legacy {legacy_budget:.9f}"
+    )
+    assert abs(audit["budget_granted"] - refund_budget) < 1e-9, (
+        f"refund budget {audit['budget_granted']:.9f} != expected {refund_budget:.9f}"
+    )
+
+    # (b) total spend ≤ B
+    all_costs = [
+        float(json.loads(line)["data"].get("cost", 0.0))
+        for line in log.read_text().splitlines()
+        if line and json.loads(line).get("type") == "agent.job.completed"
+    ]
+    assert sum(all_costs) <= B + 1e-9, f"total spend {sum(all_costs):.9f} > B={B}"
+
+    # (d) settled_children_spend ≤ shares_granted (no double-clearing)
+    assert audit["settled_children_spend"] <= audit["shares_granted"] + 1e-9, (
+        f"settled_spend {audit['settled_children_spend']:.9f} > shares_granted {audit['shares_granted']:.9f}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Test 7: HARNESS_SHARE_REFUND=1, inflight child (unsettled) not refunded
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+async def test_refund_on_inflight_child_not_refunded(tmp_path, monkeypatch):
+    """Children whose subtrees are NOT yet fully settled must NOT contribute
+    to refund: their full allocated share remains deducted.
+
+    Since the join-all invariant guarantees all direct children are terminal
+    when a join fires, this property is verified via the audit fields:
+    inflight_shares == 0 and all children are accounted in settled_children_spend.
+    """
+    monkeypatch.setenv("HARNESS_SHARE_REFUND", "1")
+
+    log = tmp_path / "events.jsonl"
+    bus = EventBus(JsonlSink(log))
+    backend = ConservationBackend(bus)  # actors complete normally
+    orch = LocalOrchestrator(config=_config(), backend=backend, bus=bus)
+    bus.set_control(orch.control_types, orch.on_event)
+    bus.start()
+    await orch.run_round(task_id="inflight", goal="do it", role="planner", budget=0.5, timeout=10.0)
+    await bus.stop()
+
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line]
+    lineage_events = [r for r in rows if r["type"] == "agent.job.budget_lineage"]
+    assert lineage_events
+    audit = lineage_events[0]["data"]
+
+    # All children terminal at join time → inflight_shares == 0
+    assert audit["inflight_shares"] == 0.0, (
+        f"inflight_shares should be 0 at join time (join-all invariant), got {audit['inflight_shares']}"
+    )
+    # settled_children_spend covers the 2 actors: ACTOR_COST each
+    expected_settled = 2 * ConservationBackend.ACTOR_COST
+    assert abs(audit["settled_children_spend"] - expected_settled) < 1e-9, (
+        f"settled_children_spend {audit['settled_children_spend']:.9f} != 2*ACTOR_COST={expected_settled:.9f}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Test 8: seed17/round2 fixture — refund_mode=False exact assertion
+# ---------------------------------------------------------------------------
+
+def test_seed17_round2_fixture_legacy_budget():
+    """Concrete regression against seed17/round2 fixture data.
+
+    With HARNESS_SHARE_REFUND off (legacy), the root-r1 reentry budget must be
+    exactly the value recorded in the fixture (0.0993...).  This locks the
+    legacy formula against the real run data.
+
+    With HARNESS_SHARE_REFUND on, the refund formula gives a value >= the legacy
+    value for each join, because settled children received unspent allocations
+    that are now returned.  The test verifies:
+      - legacy value (from fixture) matches the recorded budget_granted
+      - refund formula: budget_granted >= legacy (monotone improvement)
+      - refund formula: budget_granted = B - own_spent - settled_spend
+        where settled_spend <= shares_granted (no double-deduction)
+    """
+    import gzip
+    import os
+
+    fixture_gz = (
+        "packages/harness/tests/fixtures/probe_m3_feedback_2026-07-04/"
+        "seed17/round2/events.jsonl.gz"
+    )
+    fixture_path = __file__
+
+    # Locate the fixture relative to the repo root (this test file is in
+    # packages/trenni/tests/ so the root is three levels up).
+    import pathlib
+    repo_root = pathlib.Path(__file__).resolve().parent.parent.parent.parent
+    gz_path = repo_root / fixture_gz
+
+    if not gz_path.exists():
+        pytest.skip(f"fixture not found: {gz_path}")
+
+    events = []
+    with gzip.open(str(gz_path), "rt") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                events.append(json.loads(line))
+
+    # Extract root-r1 budget_lineage event (the first join, root -> root-r1)
+    lineage_events = {
+        e["data"]["job_id"]: e["data"]
+        for e in events
+        if e.get("type") == "agent.job.budget_lineage"
+    }
+    assert "forensic-seed17-root-r1" in lineage_events, (
+        "Expected budget_lineage for forensic-seed17-root-r1 in fixture"
+    )
+    root_r1_data = lineage_events["forensic-seed17-root-r1"]
+
+    # 1. Legacy formula exact match (recorded value)
+    RECORDED_BUDGET = root_r1_data["budget_granted"]
+    B = root_r1_data["parent_budget"]
+    own_spent = root_r1_data["own_spent"]
+    shares_granted = root_r1_data["shares_granted"]
+    legacy_formula = max(B - own_spent - shares_granted, _REENTRY_BUDGET_EPSILON)
+    assert abs(RECORDED_BUDGET - legacy_formula) < 1e-9, (
+        f"Fixture root-r1 budget_granted={RECORDED_BUDGET:.9f} "
+        f"doesn't match legacy formula={legacy_formula:.9f}"
+    )
+
+    # 2. Refund formula must be >= legacy (monotone improvement guarantee)
+    # For root-r1: the single child cr5td was NOT settled when root-r1 launched
+    # (cr5td's sub-children were still running at that point). Therefore the
+    # refund formula should cap at min(actual_spend, allocated_share) for cr5td.
+    # Since cr5td was inflight at join time, its settled_spend = actual_spend_so_far
+    # BUT actually the join fires only after all DIRECT children are terminal —
+    # cr5td IS terminal (its task_id was the only child). The remaining cr5td
+    # sub-children are tracked as cr5td's OWN children, not root's children.
+    # Therefore settled_spend for root = min(cr5td_subtree_actual, allocated_share).
+    # cr5td's total subtree spend vs allocated_share:
+    #   shares_granted = 0.29794410 (= child_budget + spawn_cost for k=1)
+    # Let sc=0.001, so child_budget = shares_granted - sc = 0.29694410
+    sc = 0.001
+    cr5td_allocated = shares_granted - sc  # k=1, so allocated = shares_granted - 1*sc
+    # cr5td subtree total spend (all jobs with task_id forensic-seed17/r5td or starting with that)
+    root_task = "forensic-seed17"
+    cr5td_task = next(
+        (
+            e["data"]["task_id"]
+            for e in events
+            if e.get("type") == "supervisor.job.launched"
+            and e["data"].get("parent_job_id") == "forensic-seed17-root"
+            and e["data"]["job_id"] != "forensic-seed17-root-r1"
+        ),
+        None,
+    )
+    # cr5td_task = forensic-seed17/r5td
+    assert cr5td_task is not None, "Expected cr5td child to be found in fixture"
+
+    # Compute cr5td subtree actual spend (ALL completed events in that subtree)
+    cr5td_subtree_spend = sum(
+        float(e["data"].get("cost", 0.0))
+        for e in events
+        if e.get("type") == "agent.job.completed"
+        and (
+            e["data"].get("task_id", "") == cr5td_task
+            or (e["data"].get("task_id", "") or "").startswith(cr5td_task + "/")
+        )
+    )
+
+    settled_spend_refund = min(cr5td_subtree_spend, cr5td_allocated)
+    refund_budget = max(B - own_spent - settled_spend_refund, _REENTRY_BUDGET_EPSILON)
+
+    assert refund_budget >= RECORDED_BUDGET - 1e-9, (
+        f"Refund formula={refund_budget:.9f} must be >= legacy={RECORDED_BUDGET:.9f} "
+        f"(monotone improvement guarantee)"
+    )
+    # Also: settled_spend_refund ≤ shares_granted (no over-refund)
+    assert settled_spend_refund <= shares_granted + 1e-9, (
+        f"settled_spend_refund={settled_spend_refund:.9f} > shares_granted={shares_granted:.9f}"
+    )

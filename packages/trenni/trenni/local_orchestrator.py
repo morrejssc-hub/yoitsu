@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -57,6 +58,19 @@ logger = logging.getLogger(__name__)
 # A non-zero epsilon keeps the gate armed even when the parent is fully spent,
 # so the continuation sees honest scarcity and can reach endgame cleanly.
 _REENTRY_BUDGET_EPSILON = 0.0001
+
+# Env-var name for the "grant unspent return" refund switch.
+# When set to any non-empty, non-"0", non-"false" value, settled children's
+# unspent allocations are returned to the parent's pool at join time.
+# When unset or disabled: legacy behaviour (B − own_spent − shares_granted).
+_SHARE_REFUND_ENV = "HARNESS_SHARE_REFUND"
+
+
+def _share_refund_enabled() -> bool:
+    """Return True when HARNESS_SHARE_REFUND is set and truthy."""
+    val = os.environ.get(_SHARE_REFUND_ENV, "").strip().lower()
+    return bool(val) and val not in ("0", "false", "no", "off")
+
 
 # The lineage events the orchestrator reacts to (registered as the bus control set).
 CONTROL_EVENT_TYPES = frozenset({
@@ -150,6 +164,18 @@ class LocalOrchestrator:
         self._shares_granted: dict[str, float] = {}
         self._own_spent: dict[str, float] = {}
 
+        # Refund-mode tracking (HARNESS_SHARE_REFUND).
+        # _task_actual_spend[task_id]: cumulative actual LLM cost of ALL jobs
+        #   that carry this task_id (own scriptio + all its re-entry continuations).
+        #   Populated alongside _own_spent in _handle_terminal.
+        # _child_allocations[parent_job_id][child_task_id] = allocated child_share
+        #   (budget from expand(), NOT including the per-child spawn_cost).
+        #   Used to cap the refund: settled_contribution ≤ allocated_share so that
+        #   a child that overspent its budget (palimpsest enforcement slack) never
+        #   pushes the parent's remaining budget below current-formula levels.
+        self._task_actual_spend: dict[str, float] = {}
+        self._child_allocations: dict[str, dict[str, float]] = {}
+
     # --- public API -------------------------------------------------------
     @property
     def control_types(self) -> frozenset[str]:
@@ -208,18 +234,35 @@ class LocalOrchestrator:
                 await self._handle_terminal(data, term)
             self._check_done()
 
-    def _lineage_conserved_budget(self, parent_job_id: str, parent_budget: float) -> float:
+    def _lineage_conserved_budget(
+        self,
+        parent_job_id: str,
+        parent_budget: float,
+        *,
+        child_task_ids: list[str] | None = None,
+    ) -> tuple[float, dict]:
         """Compute the remaining budget available for a reentrant continuation.
 
-        remaining = max(parent.budget − own_spent − shares_granted, epsilon)
+        Returns (budget, audit_fields) where audit_fields carries extra columns
+        for the budget_lineage event (settled_children_spend, inflight_shares,
+        refund_mode).
 
-        own_spent:       the parent job's OWN actual LLM cost (from its
-                         agent.job.completed event). Children's spend is covered
-                         by their granted shares — not deducted again here.
-        shares_granted:  Σ (child budgets + spawn_cost * k) committed in successful
-                         expand() calls rooted at this parent.
-        epsilon:         _REENTRY_BUDGET_EPSILON — keeps palimpsest's budget gate
-                         armed even when the parent is fully exhausted.
+        Legacy formula (HARNESS_SHARE_REFUND unset or disabled):
+            remaining = B − own_spent − shares_granted
+
+        Refund formula (HARNESS_SHARE_REFUND set/truthy):
+            remaining = B − own_spent
+                          − Σ min(settled_subtree_spend, allocated_share)  [settled]
+                          − Σ allocated_share                              [inflight/unknown]
+
+            "settled" = all join-trigger child task_ids (and their subtrees) are
+            terminal, which is guaranteed by the join-all invariant at join time.
+            The min() cap ensures a child that overspent its allocation (palimpsest
+            enforcement slack) never pushes the parent's remaining below the
+            legacy-formula level (monotone improvement guarantee).
+
+            When child_task_ids is None (spawn-rejected path), there are no direct
+            children to account for, so the formula degrades to the legacy path.
 
         Known bounded slack: the spawn-rejected reentry launches before the
         parent's completed event lands, so that continuation misses the current
@@ -227,13 +270,58 @@ class LocalOrchestrator:
         """
         spent = self._own_spent.get(parent_job_id, 0.0)
         granted = self._shares_granted.get(parent_job_id, 0.0)
-        remaining = parent_budget - spent - granted
+        refund_mode = _share_refund_enabled()
+
+        audit_extra: dict = {"refund_mode": refund_mode}
+
+        if refund_mode and child_task_ids is not None:
+            # Refund formula: replace shares_granted with per-child settled accounting.
+            # child_allocations[parent_job_id] maps child_task_id -> allocated_share.
+            allocations = self._child_allocations.get(parent_job_id, {})
+            settled_spend = 0.0
+            inflight_shares = 0.0
+
+            for child_tid in child_task_ids:
+                allocated = allocations.get(child_tid, 0.0)
+                # Compute the actual subtree spend for this child task_id:
+                # sum _task_actual_spend for the child's own task_id and all
+                # descendant task_ids (those whose task_id starts with child_tid/).
+                subtree_spend = sum(
+                    v for tid, v in self._task_actual_spend.items()
+                    if tid == child_tid or tid.startswith(child_tid + "/")
+                )
+                # At join time the child IS terminal (join-all invariant), so it
+                # is settled.  Cap at allocated share to prevent negative deltas
+                # when palimpsest enforcement slack caused a child to overspend.
+                settled_spend += min(subtree_spend, allocated)
+
+            # At join time all registered children are terminal → inflight_shares = 0.
+            # We record it explicitly for auditability (non-zero only on
+            # spawn-rejected path or future partial-join extensions).
+            inflight_shares = 0.0
+
+            remaining = parent_budget - spent - settled_spend - inflight_shares
+            audit_extra["settled_children_spend"] = settled_spend
+            audit_extra["inflight_shares"] = inflight_shares
+            logger.debug(
+                "refund-mode budget for reentry of %s: B=%.6f spent=%.6f "
+                "settled_spend=%.6f inflight=%.6f → %.6f",
+                parent_job_id, parent_budget, spent, settled_spend, inflight_shares,
+                max(remaining, _REENTRY_BUDGET_EPSILON),
+            )
+        else:
+            # Legacy formula: B − own_spent − shares_granted.
+            remaining = parent_budget - spent - granted
+            audit_extra["settled_children_spend"] = None
+            audit_extra["inflight_shares"] = None
+            logger.debug(
+                "lineage-conserved budget for reentry of %s: B=%.6f spent=%.6f granted=%.6f → %.6f",
+                parent_job_id, parent_budget, spent, granted,
+                max(remaining, _REENTRY_BUDGET_EPSILON),
+            )
+
         budget = max(remaining, _REENTRY_BUDGET_EPSILON)
-        logger.debug(
-            "lineage-conserved budget for reentry of %s: B=%.6f spent=%.6f granted=%.6f → %.6f",
-            parent_job_id, parent_budget, spent, granted, budget,
-        )
-        return budget
+        return budget, audit_extra
 
     # --- handlers ---------------------------------------------------------
     async def _handle_spawn(self, data: dict) -> None:
@@ -260,6 +348,12 @@ class LocalOrchestrator:
         shares_this_fork = sum(j.budget for j in plan.jobs) + sc * k_spawned
         prev = self._shares_granted.get(parent_job_id, 0.0)
         self._shares_granted[parent_job_id] = prev + shares_this_fork
+
+        # Refund-mode tracking: record per-child allocated share keyed by child task_id.
+        # Budget per job is the child_share from expand(); task_id pairs each job.
+        child_alloc = self._child_allocations.setdefault(parent_job_id, {})
+        for job in plan.jobs:
+            child_alloc[job.task_id] = job.budget
 
         # §11.1: propagate the spawn-tree shared root to all jobs produced by this
         # spawn event.  The parent job's shared_root is the authoritative value; if
@@ -368,8 +462,11 @@ class LocalOrchestrator:
         # spawn-rejected: the share was NOT granted (expand() raised), so only
         # deduct own_spent (this job's prior scriptio cost, if landed) + previously
         # granted shares. Do NOT deduct the rejected spawn's share — never committed.
+        # For spawn-rejected path, child_task_ids=None: no children to settle.
         _parent_b = parent_job.budget if parent_job is not None else 0.0
-        budget_granted = self._lineage_conserved_budget(parent_job_id, _parent_b)
+        budget_granted, _audit_extra = self._lineage_conserved_budget(
+            parent_job_id, _parent_b, child_task_ids=None
+        )
         _own_spent_val = self._own_spent.get(parent_job_id, 0.0)
         _shares_granted_val = self._shares_granted.get(parent_job_id, 0.0)
         self.bus.publish(
@@ -384,6 +481,7 @@ class LocalOrchestrator:
                     "budget_granted": budget_granted,
                     "own_spent": _own_spent_val,
                     "shares_granted": _shares_granted_val,
+                    **_audit_extra,
                 },
             },
             Plane.LINEAGE,
@@ -432,9 +530,10 @@ class LocalOrchestrator:
             repo=parent_job.repo,
             init_branch=parent_job.init_branch,
             bundle_sha=parent_job.bundle_sha,
-            # Lineage-conserved: remaining = max(B - own_spent - shares_granted, ε).
-            # spawn-rejected path: the rejected share was NOT granted (expand raised),
-            # so it is NOT deducted here — only actual spend + previously granted shares.
+            # Lineage-conserved: budget from _lineage_conserved_budget (legacy or
+            # refund formula per HARNESS_SHARE_REFUND). Spawn-rejected path:
+            # child_task_ids=None → legacy formula, i.e. B - own_spent - shares_granted.
+            # The rejected share was NOT granted (expand raised), so it is NOT deducted.
             budget=budget_granted,
             task_id=parent_job.task_id or parent_job_id,
             job_context=JobContextConfig(
@@ -480,6 +579,12 @@ class LocalOrchestrator:
         if term_state == "completed" and job_id:
             own_cost = float(data.get("cost", 0.0))
             self._own_spent[job_id] = self._own_spent.get(job_id, 0.0) + own_cost
+            # Refund-mode tracking: accumulate per-task actual spend so that at join
+            # time we can compute the settled child subtree spend.
+            if task_id:
+                self._task_actual_spend[task_id] = (
+                    self._task_actual_spend.get(task_id, 0.0) + own_cost
+                )
 
         # §11.4: after recording the terminal event, check if all children of the
         # parent's fork are now terminal (record-then-act invariant: the event is
@@ -567,8 +672,11 @@ class LocalOrchestrator:
             or str(parent_job.goal or "")
         )
 
-        # Lineage-conserved budget: remaining = max(B - own_spent - shares_granted, ε).
-        join_budget_granted = self._lineage_conserved_budget(parent_job_id, parent_job.budget)
+        # Lineage-conserved budget: pass child_task_ids so refund-mode can compute
+        # settled subtree spend per direct child.
+        join_budget_granted, _join_audit = self._lineage_conserved_budget(
+            parent_job_id, parent_job.budget, child_task_ids=child_task_ids
+        )
         join_own_spent = self._own_spent.get(parent_job_id, 0.0)
         join_shares_granted = self._shares_granted.get(parent_job_id, 0.0)
         logger.debug(
@@ -585,9 +693,8 @@ class LocalOrchestrator:
             repo=parent_job.repo,
             init_branch=parent_job.init_branch,
             bundle_sha=parent_job.bundle_sha,
-            # Lineage-conserved: remaining = max(B - own_spent - shares_granted, ε).
-            # All children's actual spend and all granted child shares are deducted;
-            # the continuation receives only what the parent lineage has left.
+            # Lineage-conserved: remaining = max(B - own_spent - shares_granted, ε)
+            # (legacy) or refund formula (HARNESS_SHARE_REFUND enabled).
             budget=join_budget_granted,
             task_id=parent_job.task_id or parent_job_id,
             job_context=JobContextConfig(
@@ -607,6 +714,8 @@ class LocalOrchestrator:
         self._emit_lineage("supervisor.job.enqueued", continuation)
         # Emit budget audit trail for this join-reentry continuation (§ budget-lineage).
         # Separate event so the standard enqueued payload is not altered.
+        # Extra audit fields (settled_children_spend, inflight_shares, refund_mode)
+        # are appended from _join_audit without altering existing field semantics.
         self.bus.publish(
             {
                 "source_id": "orchestrator",
@@ -619,6 +728,7 @@ class LocalOrchestrator:
                     "own_spent": join_own_spent,
                     "shares_granted": join_shares_granted,
                     "parent_budget": parent_job.budget,
+                    **_join_audit,
                 },
             },
             Plane.LINEAGE,
