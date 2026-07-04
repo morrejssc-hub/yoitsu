@@ -79,33 +79,6 @@ class EventData(BaseModel):
     data: dict = Field(default_factory=dict)  # Event payload
 
 
-# ADR-0021: Control-plane context views. Back-ported to match trenni 7afb87c.
-# The local-process experiment never enters the control-plane path (roles use
-# needs=[]), so these are constructed only in dead branches; minimal faithful
-# fields are enough for import + type-checking.
-class HostPathView(BaseModel):
-    bundle_workspace: str = ""
-    target_workspace: str = ""
-    master_worktree: str = ""
-
-
-class ContainerPathView(BaseModel):
-    bundle_workspace: str = "/opt/yoitsu/palimpsest/bundle"
-    target_workspace: str = "/opt/yoitsu/palimpsest/target"
-    master_worktree: str = "/opt/yoitsu/palimpsest/master"
-
-
-class ControlPlaneContext(BaseModel):
-    job_id: str = ""
-    task_id: str = ""
-    bundle: str = ""
-    role: str = ""
-    goal: str = ""
-    job_config: dict = Field(default_factory=dict)
-    host_paths: HostPathView = Field(default_factory=HostPathView)
-    container_paths: ContainerPathView = Field(default_factory=ContainerPathView)
-
-
 class FinalizeResult(BaseModel):
     """Result returned by capability finalize.
 

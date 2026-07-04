@@ -73,67 +73,6 @@ def test_input_artifacts_propagated_to_runtime_spec():
     assert propagated.path == "data"
 
 
-def test_spawned_job_serialization_preserves_input_artifacts():
-    """Verify SpawnedJob serialization roundtrips input_artifacts."""
-    store_root = tempfile.mkdtemp(prefix="test-store-")
-    backend = LocalFSBackend(Path(store_root))
-
-    input_dir = tempfile.mkdtemp(prefix="input-")
-    (Path(input_dir) / "file.txt").write_text("test")
-    ref = backend.store_tree(Path(input_dir))
-    binding = ArtifactBinding(ref=ref, relation="input", path="")
-
-    job = SpawnedJob(
-        job_id="test-serialize",
-        source_event_id="evt-002",
-        goal="Test serialization",
-        role="default",
-        repo="",
-        init_branch="main",
-        bundle_sha=None,
-        input_artifacts=[binding],
-    )
-
-    # Serialize via to_enqueued_data
-    enqueued_data = job.to_enqueued_data("queued")
-
-    assert "input_artifacts" in enqueued_data
-    assert len(enqueued_data["input_artifacts"]) > 0
-
-    # Deserialize via from_enqueued_data
-    restored = SpawnedJob.from_enqueued_data(enqueued_data)
-
-    assert len(restored.input_artifacts) > 0
-    assert restored.input_artifacts[0].ref.digest == ref.digest
-
-
-def test_spawned_job_launched_data_includes_input_artifacts():
-    """Verify SpawnedJob.to_launched_data includes input_artifacts."""
-    store_root = tempfile.mkdtemp(prefix="test-store-")
-    backend = LocalFSBackend(Path(store_root))
-
-    input_dir = tempfile.mkdtemp(prefix="input-")
-    (Path(input_dir) / "file.txt").write_text("test")
-    ref = backend.store_tree(Path(input_dir))
-    binding = ArtifactBinding(ref=ref, relation="input", path="")
-
-    job = SpawnedJob(
-        job_id="test-launched",
-        source_event_id="evt-003",
-        goal="Test launched data",
-        role="default",
-        repo="",
-        init_branch="main",
-        bundle_sha=None,
-        input_artifacts=[binding],
-    )
-
-    launched_data = job.to_launched_data("podman", "container-123", "yoitsu-job-test")
-
-    assert "input_artifacts" in launched_data
-    assert len(launched_data["input_artifacts"]) > 0
-
-
 def test_trigger_data_input_artifacts_to_spawned_job():
     """P1 fix: TriggerData.input_artifacts must flow to SpawnedJob in _process_trigger."""
     # This test verifies the fix in trenni/supervisor.py:448

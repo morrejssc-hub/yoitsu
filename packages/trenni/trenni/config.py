@@ -160,34 +160,12 @@ class TrenniConfig:
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
     bundles: dict[str, BundleConfig] = field(default_factory=dict)
 
-    max_workers: int = 4
-    poll_interval: float = 2.0
-
     # Defaults injected into every JobConfig
     default_eventstore_url: str = ""  # defaults to pasloe_url if empty
     default_eventstore_source: str = "palimpsest-agent"
     default_llm: dict = field(default_factory=dict)
     default_workspace: dict = field(default_factory=dict)
     default_publication: dict = field(default_factory=dict)
-
-    api_host: str = "127.0.0.1"
-    api_port: int = 8100
-
-    # Webhook config — Trenni registers itself with Pasloe on startup
-    webhook_secret: str = ""          # HMAC secret; empty = unsigned (OK on localhost)
-    trenni_public_url: str = ""       # Override if not reachable at api_host:api_port
-    webhook_poll_interval: float = 30.0  # Fallback poll interval when webhook active
-
-    # Observation aggregation config (ADR-0010 extension for autonomous optimization)
-    observation_aggregation_interval: float = 300.0  # 5 minutes
-    observation_window_hours: int = 24
-    observation_thresholds: dict[str, float] = field(default_factory=lambda: {
-        "budget_variance": 0.3,
-        "preparation_failure": 0.1,
-        "tool_retry": 0.2,
-        "tool_repetition": 5.0,  # Absolute count, not ratio
-        "context_late_lookup": 3.0,
-    })
 
     # Phase 1 credit clamp: spawn allocation parameters.
     # self_reserve_fraction (rho): fraction of parent budget the parent keeps for
@@ -209,16 +187,6 @@ class TrenniConfig:
     # absent). Production is still bounded because floor=role.min_cost>0 there;
     # keep sc>0 to bound the mock path too.
     spawn_cost: float = 0.001  # 2026-07-03: ÷10 from 0.01, aligned to real price regime
-
-    # ADR-0017: Analyzer version env vars
-    trenni_sha_env: str = "YOITSU_TRENNI_SHA"
-    palimpsest_sha_env: str = "YOITSU_PALIMPSEST_SHA"
-    bundle_sha_env: str = "YOITSU_BUNDLE_SHA"  # Global fallback (per-bundle resolved_ref preferred)
-
-    @property
-    def trenni_webhook_url(self) -> str:
-        base = self.trenni_public_url or f"http://{self.api_host}:{self.api_port}"
-        return f"{base}/hooks/events"
 
     @classmethod
     def from_yaml(cls, path: str | Path) -> "TrenniConfig":

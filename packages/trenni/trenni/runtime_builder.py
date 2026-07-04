@@ -11,8 +11,6 @@ from yoitsu_contracts.env import build_git_auth_env
 from .config import BundleRuntimeConfig, TrenniConfig, _UNSET
 from .runtime_types import JobRuntimeSpec, RuntimeDefaults
 
-build_git_credential_env = build_git_auth_env
-
 
 def build_runtime_defaults(config: TrenniConfig) -> RuntimeDefaults:
     if config.runtime.kind not in ("podman", "local"):
