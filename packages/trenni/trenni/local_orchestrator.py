@@ -15,9 +15,11 @@ It is event-driven off the EventBus:
                                     stamp edges, enqueue, launch the ready ones.
                                     Records the parent->child task_id mapping.
   * ``agent.job.completed/failed`` -> reap the handle, mark the child's task
-                                    terminal, check if all siblings are terminal;
-                                    if yes, launch the PARENT's next scriptio
-                                    (reentrant parent = join, §11.4).
+                                    terminal, walk the ancestor chain and fire any
+                                    join whose direct children's SUBTREES have all
+                                    settled (task terminal + subtree quiescent) —
+                                    settle-join, the same predicate the ledger's
+                                    reclaim uses (reentrant parent = join, §11.4).
 
 Every launch publishes ``supervisor.job.launched`` (and ``supervisor.job.enqueued``)
 to the same bus carrying ``parent_job_id`` -- the spawn-DAG edge, recorded the
@@ -524,16 +526,14 @@ class LocalOrchestrator:
             return
         self._spawn_rejections[lineage_key] = seen + 1
 
-        # KNOWN RACE (best-effort re-entry): if the rejected parent is a LEAF child
-        # in some grandparent's join set, the grandparent's continuation may already
-        # have fired on this parent's first completion — so this re-entry (which does
-        # the parent's real work, e.g. writing shared/) can run CONCURRENTLY with a
-        # grandparent join that reads before we write. We do NOT register this
-        # continuation into the grandparent's dependency set: making the join wait
-        # for it would serialize the read-after-write, and enforced serialization is
-        # exactly the coordination the experiment must observe emerge, not bake in
-        # (§6). Consequence: the re-entered write to shared/ is best-effort w.r.t. a
-        # racing reader. Whether to close this race is an open design decision.
+        # Race CLOSED by settle-join (2026-07-05; was the "KNOWN RACE" open design
+        # decision): this continuation is an ordinary running job in the rejected
+        # parent's task lineage, so any grandparent join now waits for it via the
+        # quiescence predicate — no explicit dependency registration needed. The
+        # old §6 objection (don't bake in serialization the experiment should
+        # observe emerge) was re-judged: agents have no temporal primitives, so a
+        # coordination gap they cannot act on is scheduler noise in the DV, not an
+        # emergence opportunity. Ruling recorded in the settle-join commit.
         seq = self._parent_continuation_seq.get(parent_job_id, 0) + 1
         self._parent_continuation_seq[parent_job_id] = seq
         parent_join = getattr(parent_job.job_context, "join", None) if parent_job.job_context else None
@@ -601,14 +601,34 @@ class LocalOrchestrator:
             if own_cost:
                 self.ledger.charge(task_id or job_id, own_cost)
 
-        # §11.4: after recording the terminal event, check if all children of the
-        # parent's fork are now terminal (record-then-act invariant: the event is
-        # on disk before we react). If so, launch the parent's next scriptio.
-        parent_job_id = job.parent_job_id if job else ""
-        if parent_job_id and parent_job_id in self._children_by_parent:
-            await self._maybe_launch_parent_continuation(parent_job_id)
+        # §11.4 settle-join: after recording the terminal event (record-then-act:
+        # the event is on disk before we react), walk UP the ancestor chain and
+        # give every fork with an installed children mapping a chance to fire.
+        # A deep descendant's completion can settle its whole branch, which is
+        # what un-blocks an ANCESTOR's join — the direct parent alone is not
+        # enough (its own mapping may be long gone while the grandparent waits).
+        await self._settle_upward(job)
 
         await self._launch_ready()
+
+    async def _settle_upward(self, job: SpawnedJob | None) -> None:
+        """Walk the parent chain from a just-terminated job, firing any join
+        whose children subtrees have now settled. Each firing launches a
+        continuation (a running job), which naturally keeps ancestors above it
+        unsettled until it too completes — so at most the lowest eligible join
+        per branch fires per event, and settlement propagates one completion at
+        a time. Bounded by tree depth; cycles are impossible (tree structure).
+        """
+        seen: set[str] = set()
+        current = job
+        while current is not None:
+            parent_job_id = current.parent_job_id
+            if not parent_job_id or parent_job_id in seen:
+                return
+            seen.add(parent_job_id)
+            if parent_job_id in self._children_by_parent:
+                await self._maybe_launch_parent_continuation(parent_job_id)
+            current = self.state.jobs_by_id.get(parent_job_id)
 
     # --- launch -----------------------------------------------------------
     async def _launch_ready(self) -> None:
@@ -645,8 +665,21 @@ class LocalOrchestrator:
             )
 
     async def _maybe_launch_parent_continuation(self, parent_job_id: str) -> None:
-        """§11.4: if all children of parent_job_id's fork are terminal, launch the
-        parent's next scriptio.  v1 = join-all; no quorum or cancel.
+        """§11.4 settle-join: if every direct child's SUBTREE has settled
+        (task terminal AND subtree quiescent), launch the parent's next scriptio.
+        v1 = join-all; no quorum or cancel.
+
+        2026-07-05 semantics change ("done" unification): the old trigger was
+        task-terminal only, which marks on the child's FIRST scriptio completion
+        — so joins fired while grandchildren (and the child's own continuation)
+        were still running. That gap between the control-flow "done" and the
+        ledger's "done" (quiescence) was the bug attractor behind the refund
+        inflight leak (instrument-lie #9), delivered half-written shared/ boards
+        to joining parents (scheduler-timing noise in the DV), and stranded
+        subtree remainders the reclaim could not touch. Now control flow and
+        money settle on the SAME predicate: join fires ⟹ children subtrees
+        quiescent ⟹ reclaim is always whole. The continuation therefore reads a
+        finished board and inherits B − (whole subtree actual spend).
 
         Must be called after the child's terminal event has been recorded (record-
         then-act invariant holds; we read the log only at launch time below).
@@ -655,14 +688,18 @@ class LocalOrchestrator:
         if not child_task_ids:
             return
 
-        # Check whether all children are in a terminal task state.
+        # Task terminal (first scriptio done, failure counts) AND subtree
+        # quiescent (no descendant job running/pending/awaiting its own join).
+        # Liveness: every job terminates (budget gate + iteration caps + round
+        # timeout), spawn-rejected re-entries are capped, and continuations are
+        # ordinary jobs — so every subtree settles in finitely many events.
         task_states = self.state.task_states()
         _TERMINAL = {"completed", "failed", "cancelled", "eval_failed", "partial"}
-        all_terminal = all(
-            task_states.get(tid, "") in _TERMINAL
+        all_settled = all(
+            task_states.get(tid, "") in _TERMINAL and self._subtree_quiescent(tid)
             for tid in child_task_ids
         )
-        if not all_terminal:
+        if not all_settled:
             return
 
         # All children are terminal.  Retrieve the parent job and compute a fresh

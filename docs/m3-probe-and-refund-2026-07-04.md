@@ -73,6 +73,22 @@ root-r1-r1-r1: granted=0.2778   settled_spend=0.0024   ← 仍 ~0.28
    恢复/审计)。`HARNESS_SHARE_REFUND` 已删;`HARNESS_LEDGER_RECLAIM`(默认开)
    =0 时精确复现搁浅经济(对照臂)。守恒测试换成**真 inflight 场景**(孙代在飞时
    祖父 join → 断言不回收 + 全树守恒),取代旧合成树假不变式(inflight==0)。
+
+   **补切(2026-07-05,settle-join)**:诊断出系统里有**两个不一致的"done"**——
+   控制流的(child 首个 scriptio 完成即 join 可发)与钱的(子树静默才可回收),
+   缝隙即 bug 温床(谎报第 9 例的病根、读半成品板=时序噪声进 DV、部分回流)。
+   已统一到一个谓词:**join 触发 = 直接 children 子树全部静默**(task 终结 +
+   `_subtree_quiescent`,终结事件沿祖先链上溯检查)。join ⟹ 可全额回收 ⟹
+   续命拿 `B − 全树实花 − fees`(诚实最大值,结构性攻击组装饿死);同 seed 板内容
+   可复现;spawn-rejected 的 KNOWN RACE 顺带关闭(§6"不烤入串行化"的反对被
+   重新裁决:agent 无时间原语,它无法作用的协调缺口是调度噪声不是涌现空间)。
+   活性测试(拒绝重入深链下轮次必收尾)+ 等待顺序断言已加。
+
+   **候选变量(账本重跑之后,与挡位同窗口,勿与记账修复叠跑)**:spawn 显式
+   `inherit` 字段——至多一个继承 scriptio 继承(父余额+回收款+join context),
+   goal 由父撰写;缺省=父续命(今日语义),fire-and-forget 须显式 `inherit:none`
+   (谁选 none 本身是行为数据)。这把"谁组装"变成 agent 决策,正对组装病灶;
+   与挡位(给多少)同属"分配代理权归还"家族,一次 schema 变更一起进。
 2. **修完重跑 2×2**,B 作真硬约束:此时才有资格判读"refund 退还 vs 反馈规划"谁的功。
    预期:多数 refund 轮会重新落回饿死(因为 seed23/round1_refund 的 solve 靠的是超支);
    若某轮在 B 内仍 solve,那才是真信号。
@@ -91,7 +107,6 @@ root-r1-r1-r1: granted=0.2778   settled_spend=0.0024   ← 仍 ~0.28
 - 债清单:① ~~refund inflight 泄漏~~(**已由账本结构性关闭**,见 §2.1) ② enforcement
   slack(per-job `max_total_cost` 非紧;账本诚实记录 overdraft 不掩盖,P4 前收)
   ③ ~~守恒单测改用真重入 fixture~~(已换真 inflight 场景测试) ④ seed13 残余诊断
-  (重跑后) ⑤ 深链部分回流:祖父 join 时子树未静默 → 钱守恒但滞留子树账上,若祖父
-  无后续重入则不回流(诚实半退,严格 ≥ 搁浅经济;要不要加"子树静默触发祖先重入"
-  是开放设计题)。已修:injector spent 计价改机制口径 + depth off-by-one + 两仪器
+  (重跑后) ⑤ ~~深链部分回流~~(**已由 settle-join 关闭**:join 必等子树静默,
+  回收必全额,见 §2.1 补切)。已修:injector spent 计价改机制口径 + depth off-by-one + 两仪器
   交叉一致性测试 + spawn-rejected 重入漏计当前 scriptio 花费(spent_cost 盖戳关闭)。

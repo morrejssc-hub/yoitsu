@@ -404,16 +404,20 @@ async def test_reclaim_off_is_exact_stranded_legacy(tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Test 6: REAL inflight subtree at join time — NOT reclaimed, conservation holds
+# Test 6: settle-join — root's join WAITS for the inflight subtree, then
+#         reclaims the WHOLE remainder; conservation holds throughout
 # ---------------------------------------------------------------------------
 
 class GrandchildBackend(SimpleBackend):
     """root(planner) spawns mid; mid spawns a grandchild(actor).
 
     Bus ordering makes mid's task terminal (its first scriptio completes) while
-    the grandchild's completed event is still queued — so at root's join the mid
-    SUBTREE is genuinely inflight (grandchild in running_jobs). This is the real
-    runtime shape the old synthetic test wished away with inflight_shares==0.
+    the grandchild's completed event is still queued — the mid SUBTREE is
+    genuinely inflight at that moment. Under settle-join the root's join must
+    NOT fire there: it waits for mid-r1 (mid's own join continuation) to
+    complete, then launches with the whole subtree remainder reclaimed. (The
+    old task-terminal trigger fired early here — the real runtime shape the
+    pre-ledger synthetic test wished away with inflight_shares==0.)
     """
 
     ROOT_COST = 0.002
@@ -451,14 +455,15 @@ class GrandchildBackend(SimpleBackend):
 
 
 @pytest.mark.asyncio
-async def test_inflight_subtree_not_reclaimed_and_conserved(tmp_path, monkeypatch):
-    """The regression that killed HARNESS_SHARE_REFUND (instrument-lie #9):
+async def test_settle_join_waits_for_subtree_and_reclaims_whole(tmp_path, monkeypatch):
+    """Settle-join over the shape that produced instrument-lie #9:
 
-      - at root's join, mid's subtree is INFLIGHT (grandchild running) →
-        reclaimed must be 0 and root's budget must be the stranded value;
-      - at mid's later join, the grandchild HAS settled → its unspent share
-        is reclaimed into mid's account;
-      - tree-wide conservation holds at every point (checked at end).
+      - root's join must NOT fire while mid's subtree is inflight — it launches
+        only AFTER mid-r1 (mid's own continuation) completes (order asserted);
+      - mid's join reclaims the settled grandchild's unspent share;
+      - root's join then reclaims the WHOLE mid-subtree remainder:
+        budget = B − Σ all actual costs − Σ fees (the honest maximum);
+      - tree-wide conservation holds at every journal entry.
     """
     monkeypatch.delenv("HARNESS_LEDGER_RECLAIM", raising=False)
     B, rho, sc = 0.5, 0.25, 0.001
@@ -471,37 +476,124 @@ async def test_inflight_subtree_not_reclaimed_and_conserved(tmp_path, monkeypatc
     orch, rows = await _run(tmp_path, GrandchildBackend, budget=B, task_id="gc")
     audits = {a["job_id"]: a for a in _lineage_events(rows)}
 
-    # Root's join fired while the grandchild was inflight: nothing reclaimed.
     root_r1 = audits.get("gc-root-r1")
     assert root_r1 is not None, "root join continuation must exist"
-    assert root_r1["reclaimed"] == 0.0, (
-        f"inflight mid subtree must NOT be reclaimed: reclaimed={root_r1['reclaimed']}"
-    )
-    expected_root_budget = B - GrandchildBackend.ROOT_COST - (mid_share + sc)
-    assert abs(root_r1["budget_granted"] - expected_root_budget) < 1e-9
-
-    # Mid's join fired after the grandchild settled: its unspent share returned.
-    mid_r1 = next(
-        (a for jid, a in audits.items() if jid.endswith("-r1") and jid != "gc-root-r1"),
-        None,
+    mid_r1_jid, mid_r1 = next(
+        ((jid, a) for jid, a in audits.items() if jid.endswith("-r1") and jid != "gc-root-r1"),
+        (None, None),
     )
     assert mid_r1 is not None, "mid join continuation must exist"
-    expected_gc_reclaim = gc_share - GrandchildBackend.GC_COST
-    assert abs(mid_r1["reclaimed"] - expected_gc_reclaim) < 1e-9, (
-        f"settled grandchild unspent share must be reclaimed: {mid_r1['reclaimed']:.9f} "
-        f"!= {expected_gc_reclaim:.9f}"
+
+    # Order: root's join launched only after mid-r1 COMPLETED (settle-join).
+    positions = {
+        (r["type"], r["data"].get("job_id", "")): i for i, r in enumerate(rows)
+    }
+    root_r1_launch = positions[("supervisor.job.enqueued", "gc-root-r1")]
+    mid_r1_done = positions[("agent.job.completed", mid_r1_jid)]
+    assert mid_r1_done < root_r1_launch, (
+        "root join fired while mid subtree was inflight — settle-join broken"
     )
+
+    # Mid's join reclaimed the settled grandchild's unspent share.
+    expected_gc_reclaim = gc_share - GrandchildBackend.GC_COST
+    assert abs(mid_r1["reclaimed"] - expected_gc_reclaim) < 1e-9
+
+    # Root's join reclaimed the whole mid subtree remainder → honest maximum.
+    total_costs = (
+        GrandchildBackend.ROOT_COST + GrandchildBackend.MID_COST + GrandchildBackend.GC_COST
+    )
+    fees = 2 * sc  # root→mid, mid→gc
+    expected_root_budget = B - total_costs - fees
+    assert abs(root_r1["budget_granted"] - expected_root_budget) < 1e-9, (
+        f"root continuation must inherit B − subtree spend − fees: "
+        f"{root_r1['budget_granted']:.9f} != {expected_root_budget:.9f}"
+    )
+    expected_root_reclaim = (mid_share - GrandchildBackend.MID_COST - (gc_share + sc)) + (
+        gc_share - GrandchildBackend.GC_COST
+    )
+    assert abs(root_r1["reclaimed"] - expected_root_reclaim) < 1e-9
 
     # Conservation, tree-wide, exact: balances + spent + fees == B.
     cons = orch.ledger.conservation()
     assert abs(cons["delta"]) < 1e-9
-    total_costs = (
-        GrandchildBackend.ROOT_COST + GrandchildBackend.MID_COST + GrandchildBackend.GC_COST
-    )
     assert abs(cons["spent"] - total_costs) < 1e-9
-    # Every journal entry carried a ~0 conservation delta (per-event check).
     for entry in orch.ledger.journal:
         assert abs(entry["conservation_delta"]) < 1e-9
+
+
+# ---------------------------------------------------------------------------
+# Test 6b: liveness — settle-join must not deadlock on spawn-rejected chains
+# ---------------------------------------------------------------------------
+
+class RejectedChildBackend(SimpleBackend):
+    """root(planner) spawns a mid child whose own spawn is REJECTED (tiny share).
+
+    The rejected mid gets a spawn-rejected continuation (mid-r1, same task
+    lineage) that runs while root's join must wait — the shape of the old
+    KNOWN RACE. Under settle-join the round must still complete: root's join
+    fires only after mid-r1 finishes, and everything settles.
+    """
+
+    def _script_for(self, m: dict) -> list[dict]:
+        jid, tid, role, is_reentrant = m["job_id"], m["task_id"], m["role"], m["is_reentrant"]
+        evs = [{"type": "agent.job.started", "data": {"job_id": jid, "task_id": tid}}]
+        if role == "planner" and not is_reentrant:
+            evs.append({"type": "agent.job.spawn_request", "data": {
+                "job_id": jid, "task_id": tid,
+                # k=1 → mid gets a workable share
+                "tasks": [{"goal": "mid layer", "role": "mid"}],
+            }})
+            evs.append({"type": "agent.job.completed", "data": {
+                "job_id": jid, "task_id": tid, "status": "complete", "cost": 0.001,
+            }})
+        elif role == "mid" and not is_reentrant:
+            # Ask for an unaffordable fan-out → credit clamp rejects → mid-r1.
+            evs.append({"type": "agent.job.spawn_request", "data": {
+                "job_id": jid, "task_id": tid,
+                "tasks": [{"goal": f"leaf {i}", "role": "actor"} for i in range(500)],
+            }})
+            evs.append({"type": "agent.job.completed", "data": {
+                "job_id": jid, "task_id": tid, "status": "complete", "cost": 0.001,
+            }})
+        else:
+            # Reentrant continuations (root-r1, mid-r1): just complete.
+            evs.append({"type": "agent.job.completed", "data": {
+                "job_id": jid, "task_id": tid, "status": "complete", "cost": 0.0,
+            }})
+        return evs
+
+
+@pytest.mark.asyncio
+async def test_settle_join_liveness_with_rejected_spawn_chain(tmp_path, monkeypatch):
+    """The round completes (no deadlock), root's join waits for the rejected
+    child's continuation, and conservation holds."""
+    monkeypatch.delenv("HARNESS_LEDGER_RECLAIM", raising=False)
+    B = 0.05
+    orch, rows = await _run(tmp_path, RejectedChildBackend, budget=B, task_id="live")
+
+    rejected = [r for r in rows if r["type"] == "agent.job.spawn_rejected"]
+    assert rejected, "mid's oversized spawn must be rejected"
+
+    audits = {a["job_id"]: a for a in _lineage_events(rows)}
+    root_r1 = audits.get("live-root-r1")
+    assert root_r1 is not None, "root join must eventually fire (liveness)"
+
+    # Root's join launched after the rejected continuation completed.
+    mid_r1_done = next(
+        i for i, r in enumerate(rows)
+        if r["type"] == "agent.job.completed"
+        and r["data"].get("job_id", "").endswith("-r1")
+        and r["data"]["job_id"] != "live-root-r1"
+    )
+    root_r1_launch = next(
+        i for i, r in enumerate(rows)
+        if r["type"] == "supervisor.job.enqueued"
+        and r["data"].get("job_id") == "live-root-r1"
+    )
+    assert mid_r1_done < root_r1_launch
+
+    cons = orch.ledger.conservation()
+    assert abs(cons["delta"]) < 1e-9
 
 
 # ---------------------------------------------------------------------------
