@@ -29,7 +29,14 @@
 
 **分解与寻址约定已确认自发涌现(修 needle-前置 bug 之后)。** 纯机制 prompt、无跨轮反馈,agent 自发按区间切分语料 + 在 `shared/` 上按 `batchN` 记忆化,credit clamp 夹住不爆炸,富分解时解对。但**低概率、高方差**:分解 3/8、解对 1/8、约定稳定 1/8(n=8, seed11, n_docs=150)。M3 的问法由此摆正——不是"能否分解"(已能),而是"**跨轮结晶能否把这个 38%/13%/罕见约定抬成可靠、固化**"。
 
+> **⏩ 2026-07-04 更新(B 阶梯 + M3 探针 pilot 之后)——见 `m3-probe-and-refund-2026-07-04.md`。** 三件事改了地基:
+> 1. **needle 翻案**:B 阶梯"root 拒绝组装 = 行为病"的定性错了。取证(reentry_forensics)证明 seed11 的 needle 全在板覆盖范围外,拒绝组装是**理性**的;真病灶是盲委派 / 重挖 / 不可负担巨目标 / 死胡同子树。
+> 2. **组装饿死的诊断对、补的药漏了**:重入 lineage 守恒扣 `shares_granted`、child 花剩份额不退 → 组装者饿死到 ε(诊断成立)。但 `HARNESS_SHARE_REFUND` 按"已终结子树实花"清算,**漏扣 inflight 授予份额** → 重入越深退还越多、root 钱包跨链不缩 → **re-开了 `reentry-budget-leak`,refund 轮花 2.5–3×B**。合成树守恒单测背书了一个真运行时不成立的不变式(谎报未遂第 9 例)。
+> 3. **M3 探针 2×2 因子的 solve 被超支污染**:3 次 solve 全在 refund 开,但 refund 开=预算不再硬(seed23/round1_refund 无注入 solved 却花 2.5×B)。**"refund 必要 / 反馈救差规划者"的因果链暂作废**——分不清 solve 是正确退还还是允许超支的功劳。唯一未超 B 的 solve = seed23/round2_refund(0.78×B,二者齐,n=1)。**先修 refund 守恒,再重跑判读。**
+
 ## 1. P1:诊断"分解成功但拼装失败"(先做,纯 log-mining,不花钱)
+
+> **✅ 2026-07-04 已大部答复**:`harness.reentry_forensics` 分析器 + B 阶梯/探针 log 挖出了答案——decompose-but-fail 的主因**不是**协调/聚合,而是**预算记账**(组装者被 lineage 搁浅帐饿死,见 §0 更新点 2)。"组装完成度"度量以 `answers_produced` / `shared_read_back` / 病灶三元组(P-blind/redig/megagoal)形式落进分析器。残余(seed13 二者齐仍败)见新文档待诊。下述原始分类仍留档。
 
 失败轮 `answers.json` 全未写 —— 失败是"没产出 deliverable",非"答案写错"。要在现有 8 轮 event log 上分清两类:
 - **非分解者**(5/8):搜索超时/放弃,单 agent 结构上凑不齐 8 证据 → 预期,佐证"分解是必要条件"。

@@ -1,0 +1,88 @@
+# M3 探针 + share-refund:findings 与前向计划(2026-07-04)
+
+> 承接 `v1-next-plan.md` §0 更新点。记录 B 阶梯完结后启动的 M3 跨轮失败反馈探针 pilot。
+> **⚠️ 结论要点先行:pilot 挖出的"端到端 solve"是被一个 refund 实现 bug 制造的
+> 预算泄漏伪象——solve 被超支买来,不是被正确记账买来。这是 `reentry-budget-leak`
+> (run-02,10–21×B)的鬼魂从 refund 路径重新进来。因果主张暂时作废,先修衬底。**
+
+## 1. 三个发现(一真、一伪象、一被污染)
+
+### 1.1 【真】needle 翻案:拒绝组装是理性的
+B 阶梯原结论"root 不肯提前组装 = 行为层天花板"**错了**。`reentry_forensics` 核查
+seed11/cf2/n600 的 4 题证据链 doc(d231/d256/d388/d389/d502/d551)**全部落在 run-07
+板覆盖 d001–d100 之外**——root 读完板发现证据不在、继续要求覆盖,是**正确决策**。
+真病灶是四轮普遍的:P-blind(spawn 前不读板)、P-redig(重挖已写 doc)、P-megagoal
+(批的 share 不够 goal 要求的读取量)、死胡同子树(run-07 ckftn 烧半个预算零产出)。
+**这一条独立于 refund bug,仍然成立。**
+
+### 1.2 【伪象】refund 实现 re-开了预算泄漏
+组装饿死的**诊断**是对的:重入 lineage 守恒扣 `shares_granted`,child 花剩份额不退,
+组装者钱包几何衰减到 ε(seed17/round2 legacy 实证:root 授 $0.2979 但全树只花 $0.2675)。
+**但补的药(`HARNESS_SHARE_REFUND`,按 `B − own − Σmin(已终结child子树实花, 份额)`
+清算)本身漏了 inflight**:重入越深,越多子树尚未 settle,`settled_children_spend`
+越小 → 退还越多 → root 钱包跨重入链几乎不缩。budget_lineage 铁证(seed23/round1_refund):
+
+```
+root-r1:       granted=0.2969   settled_spend=0.0906
+root-r1-r1:    granted=0.2852   settled_spend=0.0095   ← 几乎不缩
+root-r1-r1-r1: granted=0.2778   settled_spend=0.0024   ← 仍 ~0.28
+```
+
+后果:refund 轮机制口径(cache-miss)实花系统性超 B:
+
+| round | nominal | ×B | ceiling_hit |
+|-------|--------:|---:|:---:|
+| seed23/round2_refund | $0.311 | 0.78× | — |
+| seed17/round2_refund | $0.488 | 1.22× | — |
+| seed17/round1_refund | $0.735 | 1.84× | — |
+| seed23/round1_refund | $1.000 | **2.50×** | — |
+| seed13/round2_refund | $1.186 | **2.96×** | **是** |
+
+守恒测试(598 passed)之所以没抓到:`test_refund_on_inflight_child_not_refunded` 断言
+`inflight_shares==0`,理由"join-all 不变式"——**该不变式在真重入运行时是假的**
+(深层重入链未 settle 就已在花钱)。合成树测对了、真运行漏了。**谎报未遂第 9 例:
+仪器(单测)背书了一个运行时不成立的不变式。**
+
+### 1.3 【被污染】2×2 矩阵:solve 被超支买来
+注入± × refund±,B=0.40/n_q4/n_docs600/cf2,seed{13,17,23}(11 轮,fixtures
+`probe_m3_feedback_2026-07-04/`)。3 次 solve(chain_recall=1.0)全在 refund 开,
+但 refund 开 = 预算不再硬:
+
+- seed23/round1_refund(无注入)solved,但**花 2.5×B**——solve 被泄漏买来,
+  "refund 单独即可解"这个关键判读**作废**。
+- seed17/round2_refund(注入)solved,花 1.22×B。
+- seed23/round2_refund(注入)solved,花 **0.78×B**(唯一未超 B 的 solve,33 jobs,
+  病灶清零)——**这一个不被超支污染,是仅存的干净信号,但 n=1、是"二者齐"格。**
+- 0/6 legacy(refund 关)轮解出。
+
+**净判读**:"refund 必要、反馈救差规划者"这条因果链,被"refund 同时放开了预算"
+彻底混淆——无法分清 solve 是"正确退还未花预算"还是"允许超支 2.5×"的功劳。
+
+## 2. 前向计划(先修衬底,再谈因果)
+
+守 `v1-next-plan.md` 八条纪律,尤其 #5 仪器可信先于测量、#2 解耦混淆。
+
+1. **修 refund 使守恒真成立**(阻塞级,先做):重入可用额必须扣掉 **inflight 已授
+   份额**,不只是已终结子树实花——即 `B − own − Σ(已终结子树实花) − Σ(未终结child
+   全额授予份额)`(这正是 9be643a 守恒公式的形状;refund 的价值只在 child **终结后**
+   把"授予 − 实花"的差额归还,child 在飞时一分不退)。守恒测试改为**在真重入 fixture
+   上**断言全树 nominal ≤ B(合成树不变式不算数)。
+2. **修完重跑 2×2**,B 作真硬约束:此时才有资格判读"refund 退还 vs 反馈规划"谁的功。
+   预期:多数 refund 轮会重新落回饿死(因为 seed23/round1_refund 的 solve 靠的是超支);
+   若某轮在 B 内仍 solve,那才是真信号。
+3. **seed13 残余**(refund+注入齐仍败):留待守恒修复后重看,现在诊断没意义(预算被污染)。
+4. **M3 treatment 因变量**(守恒修复后设计):测"跨轮反馈是否抬高差规划者的覆盖 tiling
+   质量 / 消减 P-blind",而非 solve(refund 修复后 baseline 会重定)。
+5. **然后才 P4 放量**:coupling{0,2}×n≥20,refund 守恒版 + slack 收紧后重估 M2 baseline。
+
+## 3. 未 commit / 债
+
+- 代码(WIP,refund 默认关不影响主路):`HARNESS_SHARE_REFUND`(trenni,**有 §1.2 泄漏
+  bug,待修**)、`failure_feedback` 注入器、`reentry_forensics` 病灶分析器、`probe_m3`
+  驾驶器、`run_round` 注入 hook + 测试。
+- fixtures:B 阶梯 needle 翻案(README 修订 + `reentry_forensics.md` + 补存 log)、
+  `probe_m3_feedback_2026-07-04/` 完整 11 轮 2×2(诚实留档,含泄漏伪象)。
+- 债清单:① **refund inflight 泄漏(§2.1,阻塞)** ② enforcement slack(per-job
+  `max_total_cost` 非紧,与①叠加放大超支) ③ 守恒单测改用真重入 fixture(不再信合成树
+  不变式) ④ seed13 残余诊断(修复后)。已修:injector spent 计价改机制口径 + depth
+  off-by-one + 两仪器交叉一致性测试。
