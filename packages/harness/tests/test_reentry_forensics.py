@@ -111,3 +111,59 @@ def test_coverage_arithmetic_all_infeasible(run07_result):
         assert not row["feasible"], (
             f"B={row['B']} unexpectedly feasible: total_min_needed=${row['total_min_needed']:.4f}"
         )
+
+
+# ---------------------------------------------------------------------------
+# Debt ② regression (m3-probe arc, instrument note #5): board coverage must be
+# content-aware. seed13/round2 (probe_m3_ledger_2026-07-05) flushed 20 files
+# named batchN_results.txt / search_d551_d600.txt — the old parser (JSON value
+# or NNN_NNN key range only) counted 0 docs; the round's真实 coverage is ~200.
+# ---------------------------------------------------------------------------
+
+LEDGER_FIXTURE = (
+    Path(__file__).parent / "fixtures" / "probe_m3_ledger_2026-07-05" / "seed13" / "round2"
+)
+
+
+@pytest.fixture(scope="module")
+def seed13_r2_result(tmp_path_factory):
+    """Decompress the archived round into a temp dir and analyze it."""
+    import gzip
+    import shutil
+
+    td = tmp_path_factory.mktemp("seed13_r2")
+    with gzip.open(LEDGER_FIXTURE / "events.jsonl.gz", "rt", encoding="utf-8") as f:
+        (td / "events.jsonl").write_text(f.read(), encoding="utf-8")
+    shutil.copy2(LEDGER_FIXTURE / "run_meta.json", td / "run_meta.json")
+    return analyze(td)
+
+
+def test_content_named_board_files_count_as_coverage(seed13_r2_result):
+    """batchN_results.txt files cite dNNN per reviewed doc (incl. negative
+    findings); citation ∩ writer's own corpus reads must yield real coverage,
+    not 0. Known content: batch1 documents d001–d030."""
+    board_docs = seed13_r2_result["board_docs"]
+    assert len(board_docs) >= 100, (
+        f"Content-named board files still invisible: {len(board_docs)} docs "
+        "(expected ≥100; 0 = the pre-fix instrument bug)"
+    )
+    assert {"d001", "d015", "d030"} <= board_docs, "batch1 (d001–d030) not parsed from content"
+
+
+def test_d_prefixed_range_key_counts_as_coverage(seed13_r2_result):
+    """search_d551_d600.txt (blob-referenced, no inline value) must be covered
+    via its d-prefixed range key — the old NNN_NNN pattern missed it."""
+    board_docs = seed13_r2_result["board_docs"]
+    assert {"d551", "d575", "d600"} <= board_docs, "d551_d600 range key not parsed"
+
+
+def test_mentions_of_unread_docs_never_count(seed13_r2_result):
+    """The intersection rule: content citations only count when the writer
+    actually read the doc — otherwise plan files mentioning future targets
+    would fake coverage and flip needle-rationality readouts. Sanity: coverage
+    must stay well below the full corpus (600) for this failed round."""
+    board_docs = seed13_r2_result["board_docs"]
+    assert len(board_docs) < 400, (
+        f"Coverage implausibly high ({len(board_docs)}/600) — mention-only "
+        "citations may be leaking into coverage"
+    )

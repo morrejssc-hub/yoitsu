@@ -245,6 +245,21 @@ def analyze(run_dir: Path) -> dict[str, Any]:
     for d in _by_type(events, "supervisor.job.launched"):
         launched[d["job_id"]] = d
 
+    # Per-job corpus reads (ALL jobs, not just reentry ones): keeps the
+    # content-scan below honest — a dNNN citation in a flushed file counts as
+    # board coverage only when the writing job actually read that doc, so a
+    # plan file *mentioning* unread docs ("next: d231_d600") can never claim
+    # them (that false positive would flip needle-rationality readouts).
+    job_corpus_reads: dict[str, set[str]] = defaultdict(set)
+    for jid_t, tools_t in job_tools.items():
+        for t in tools_t:
+            if t.get("tool_name", "") in ("read_file", "list_files", "bash"):
+                args_t = str(t.get("arguments_preview", ""))
+                if "corpus/" in args_t:
+                    did = _doc_id_from_path(args_t)
+                    if did:
+                        job_corpus_reads[jid_t].add(did)
+
     # file.flushed write_manifest -> (job_id, key, flush_seq)
     # tracks which doc batches are on the board by flush_seq
     flush_events: list[dict] = _by_type(events, "file.flushed")
@@ -278,11 +293,26 @@ def analyze(run_dir: Path) -> dict[str, Any]:
                             covered.add("d" + m.group(1).lstrip("0").zfill(3))
             except (json.JSONDecodeError, TypeError):
                 pass
-            # Also infer from key name: batch_001_010.txt -> d001..d010
-            bm = re.search(r"(\d{3})_(\d{3})", key)
+            # Also infer from key name: batch_001_010.txt -> d001..d010, and
+            # d-prefixed ranges search_d551_d600.txt -> d551..d600 (invisible
+            # to the old NNN_NNN pattern — instrument note #5, m3-probe arc:
+            # coverage was naming-convention sensitive; P4 前修).
+            bm = re.search(r"d?(\d{1,3})[_\-]d?(\d{1,3})", key)
             if bm and not covered:
                 lo, hi = int(bm.group(1)), int(bm.group(2))
-                covered = {f"d{i:03d}" for i in range(lo, hi + 1)}
+                if lo <= hi:
+                    covered = {f"d{i:03d}" for i in range(lo, hi + 1)}
+            # Content-named files (batch3_results.txt …) carry their coverage
+            # in the flushed text itself as dNNN citations. Negative findings
+            # ("d005 — No match") are coverage too: the board holds the fact
+            # that d005 was read. Citations are intersected with the writer's
+            # own corpus reads so mere mentions of unread docs never count.
+            # Only reached when JSON/key give nothing, so readouts already
+            # validated on range-named boards are unchanged. Blob-referenced
+            # entries (>4KB, no inline value) stay key-only.
+            if not covered and val:
+                cited = {f"d{int(m):03d}" for m in re.findall(r"\bd(\d{1,3})\b", val)}
+                covered = cited & job_corpus_reads.get(jid, set())
             writer_batches.append((fseq, jid, key, covered))
 
     # cumulative covered docs up to (but not including) a given flush_seq
