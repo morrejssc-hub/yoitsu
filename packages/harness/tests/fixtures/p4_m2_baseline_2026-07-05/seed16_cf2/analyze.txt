@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/p4_m2_baseline_2026-07-05/seed16_cf2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=75, spawn_requests=186)
+  jobs / tree_depth  : 76 / 5
+  children→shared    : 2
+  shared read back   : True
+  convention intent  : True  (writers=21, templates={'shared/batch_N_N.json': 94, 'shared/places_N_N.txt': 17, 'shared/times_batch_N_N.json': 12, 'shared/names_batchN.json': 6, 'shared/batch_N.json': 6, 'shared/times_N_N.json': 12, 'shared/names_N_N.json': 3, 'shared/batchN_results.json': 4, 'shared/batchN_results.txt': 6, 'shared/batch_N_N.txt': 4, 'shared/results_all.json': 1})
+  spawn rejected jobs: 17  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 1.000
+  write_graph_density: 0.008
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 2
+  board_mode         : False
+  key_templates      : {'batch_001_100.json': 1, 'times_batch_551_600.json': 1}

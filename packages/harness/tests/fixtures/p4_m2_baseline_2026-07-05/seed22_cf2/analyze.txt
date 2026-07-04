@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/p4_m2_baseline_2026-07-05/seed22_cf2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=73, spawn_requests=258)
+  jobs / tree_depth  : 74 / 4
+  children→shared    : 3
+  shared read back   : True
+  convention intent  : True  (writers=22, templates={'shared/batchN.txt': 6, 'shared/batchN_results.json': 10, 'shared/batch_N.txt': 24, 'shared/batch_N_N.txt': 60, 'shared/batchN_partN.txt': 10, 'shared/batchN_check_N.json': 6, 'shared/consultant_batchN.txt': 10, 'shared/batch_N_N.json': 12, 'shared/results_N_N.json': 6, 'shared/batch_N_partN.txt': 25, 'shared/batch_N_temp.txt': 20, 'shared/curator_dN_N.txt': 6, 'shared/mediator_docs.txt': 1, 'shared/curator_docs.txt': 1, 'shared/consultant_docs.txt': 1, 'shared/cartographer_docs.txt': 1})
+  spawn rejected jobs: 25  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.963
+  write_graph_density: 0.005
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 3
+  board_mode         : False
+  key_templates      : {'batch_02.txt': 1, 'batch_301_400.txt': 1, 'batch_501_600.txt': 1}

@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/p4_m2_baseline_2026-07-05/seed23_cf0
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:spawn_rejected
+  decomposed         : True  (children=45, spawn_requests=115)
+  jobs / tree_depth  : 46 / 4
+  children→shared    : 0
+  shared read back   : False
+  convention intent  : True  (writers=3, templates={'shared/batch_N_N.txt': 12, 'shared/dN_N_results.txt': 10, 'shared/batch_N_N.json': 12})
+  spawn rejected jobs: 9  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : addressing convention EMERGED in spawn goals (['shared/batch_N_N.json', 'shared/batch_N_N.txt', 'shared/dN_N_results.txt']) but 9 job(s) had their writer sub-tasks budget-rejected & silently dropped — writes never landed (instrument artifact, not a capability null)
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.000
+  write_graph_density: 0.000
+  rewrite_rate       : 0.000
+  dag_overlap        : 1.000
+  non_memo_writes    : 0
+  board_mode         : False
+  key_templates      : {}

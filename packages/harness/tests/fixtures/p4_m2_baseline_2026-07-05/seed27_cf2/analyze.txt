@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/p4_m2_baseline_2026-07-05/seed27_cf2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=50, spawn_requests=111)
+  jobs / tree_depth  : 51 / 5
+  children→shared    : 23
+  shared read back   : True
+  convention intent  : True  (writers=13, templates={'shared/roles_findings.txt': 1, 'shared/search_surveyor.txt': 1, 'shared/search_mediator.txt': 1, 'shared/search_warden.txt': 1, 'shared/search_validator.txt': 1, 'shared/batchN_results.txt': 4, 'shared/batchN_surveyor.txt': 4, 'shared/search_warden_N_N.txt': 4, 'shared/surveyor_batchN.txt': 10, 'shared/batchN_warden.txt': 5, 'shared/search_surveyor_dN_N.txt': 4, 'shared/batch_surveyor_N_N.txt': 10, 'shared/surveyor_batch_dN_N.txt': 5, 'shared/batchN.txt': 5, 'shared/dN_N_results.txt': 15})
+  spawn rejected jobs: 10  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.982
+  write_graph_density: 0.064
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 23
+  board_mode         : False
+  key_templates      : {'roles_findings.txt': 1, 'search_ROLE.txt': 4, 'batch1_results.txt': 1, 'batch2_results.txt': 1, 'batch3_results.txt': 1, 'batch4_results.txt': 1, 'batch1_ROLE.txt': 1, 'batch3_ROLE.txt': 1, 'batch4_ROLE.txt': 1, 'search_ROLE_51_100.txt': 1, 'search_ROLE_101_150.txt': 1, 'search_ROLE_151_200.txt': 1, 'ROLE_batch_d201_220.txt': 1, 'search_ROLE_d501_600.txt': 1, 'ROLE_batch_d221_240.txt': 1, 'search_ROLE_d301_400.txt': 1, 'ROLE_batch_d241_260.txt': 1, 'ROLE_batch_d261_280.txt': 1, 'ROLE_batch_d281_300.txt': 1, 'search_ROLE_d201_300.txt': 1}

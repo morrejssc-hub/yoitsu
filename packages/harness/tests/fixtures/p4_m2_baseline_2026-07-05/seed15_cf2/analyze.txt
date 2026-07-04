@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/p4_m2_baseline_2026-07-05/seed15_cf2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=41, spawn_requests=160)
+  jobs / tree_depth  : 42 / 5
+  children→shared    : 3
+  shared read back   : True
+  convention intent  : True  (writers=12, templates={'shared/curator_results.json': 1, 'shared/investigator_results.json': 1, 'shared/xenologist_results.json': 1, 'shared/inspector_results.json': 1, 'shared/time_results.json': 1, 'shared/batchN_results.json': 19, 'shared/batch_N_results.json': 12, 'shared/batch_N_N.json': 28, 'shared/inspector_batch_N.json': 10, 'shared/batchN_partN.json': 15, 'shared/batch_N.txt': 12, 'shared/xenologist_results_dN_dN.json': 20})
+  spawn rejected jobs: 12  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.923
+  write_graph_density: 0.010
+  rewrite_rate       : 0.500
+  dag_overlap        : 0.000
+  non_memo_writes    : 3
+  board_mode         : False
+  key_templates      : {'ROLE_results.json': 1, 'time_results.json': 2}

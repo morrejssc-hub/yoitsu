@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/p4_m2_baseline_2026-07-05/seed25_cf2
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=21, spawn_requests=27)
+  jobs / tree_depth  : 22 / 3
+  children→shared    : 8
+  shared read back   : True
+  convention intent  : True  (writers=1, templates={'shared/batch_N_N.json': 10})
+  spawn rejected jobs: 1  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.952
+  write_graph_density: 0.043
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 8
+  board_mode         : False
+  key_templates      : {'batch_401_420.json': 1, 'batch_421_440.json': 1, 'batch_441_460.json': 1, 'batch_461_480.json': 1, 'batch_481_500.json': 1, 'batch_521_540.json': 1, 'batch_501_520.json': 1, 'batch_581_600.json': 1}

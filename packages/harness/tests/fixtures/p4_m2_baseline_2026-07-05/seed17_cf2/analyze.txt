@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/p4_m2_baseline_2026-07-05/seed17_cf2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=66, spawn_requests=79)
+  jobs / tree_depth  : 67 / 4
+  children→shared    : 15
+  shared read back   : True
+  convention intent  : True  (writers=6, templates={'shared/batchN_results.json': 5, 'shared/dN_N_results.txt': 12, 'shared/batch_N_N.json': 4, 'shared/dN_N_results.json': 10, 'shared/batch_dN_N.txt': 10, 'shared/dN_verify.txt': 1})
+  spawn rejected jobs: 4  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.994
+  write_graph_density: 0.073
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 15
+  board_mode         : False
+  key_templates      : {'batch3_results.json': 1, 'batch2_results.json': 1, 'batch4_results.json': 1, 'batch1_results.json': 1, 'd221_240_results.txt': 1, 'batch5_results.json': 1, 'd241_260_results.txt': 1, 'd261_280_results.txt': 1, 'd281_300_results.txt': 1, 'd301_320_results.txt': 1, 'd321_340_results.txt': 1, 'd341_360_results.txt': 1, 'd381_400_results.txt': 1, 'd361_380_results.txt': 1, 'd303_verify.txt': 1}

@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/p4_m2_baseline_2026-07-05/seed22_cf0
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=57, spawn_requests=116)
+  jobs / tree_depth  : 58 / 4
+  children→shared    : 15
+  shared read back   : True
+  convention intent  : True  (writers=16, templates={'shared/findings.txt': 1, 'shared/roles.txt': 1, 'shared/batch_N_N.txt': 36, 'shared/batchN_findings.txt': 24, 'shared/batch_N_N_temp.txt': 6, 'shared/batch_fix_N_N.txt': 6, 'shared/batch_N_N_results.txt': 10, 'shared/batch_N_N_findings.txt': 6, 'shared/alice_findings.txt': 1, 'shared/tilda_findings.txt': 1, 'shared/elena_findings.txt': 1, 'shared/hiroshi_findings.txt': 1, 'shared/elena_batch_N.txt': 6, 'shared/tilda_batch_N_N.txt': 12})
+  spawn rejected jobs: 10  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.992
+  write_graph_density: 0.076
+  rewrite_rate       : 0.000
+  dag_overlap        : 1.000
+  non_memo_writes    : 15
+  board_mode         : False
+  key_templates      : {'batch_001_060.txt': 1, 'batch_061_120.txt': 1, 'batch_181_240.txt': 1, 'batch_241_300.txt': 1, 'batch_301_360.txt': 1, 'batch_421_480.txt': 1, 'batch1_findings.txt': 1, 'batch_541_600.txt': 1, 'batch4_findings.txt': 1, 'batch5_findings.txt': 1, 'batch8_findings.txt': 1, 'batch9_findings.txt': 1, 'batch10_findings.txt': 1, 'batch12_findings.txt': 1, 'batch_fix_051_100.txt': 1}

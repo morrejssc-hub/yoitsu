@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/p4_m2_baseline_2026-07-05/seed30_cf0
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=44, spawn_requests=95)
+  jobs / tree_depth  : 45 / 5
+  children→shared    : 13
+  shared read back   : True
+  convention intent  : True  (writers=9, templates={'shared/batchN.json': 5, 'shared/batch_N_N.json': 39, 'shared/batch_N_N.txt': 10, 'shared/results_N_N.txt': 5, 'shared/summary_N_N.txt': 5, 'shared/range_N_N.json': 5, 'shared/dN_dN_results.txt': 12})
+  spawn rejected jobs: 8  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.992
+  write_graph_density: 0.055
+  rewrite_rate       : 0.000
+  dag_overlap        : 1.000
+  non_memo_writes    : 13
+  board_mode         : False
+  key_templates      : {'batch2.json': 1, 'batch1.json': 1, 'batch4.json': 1, 'batch3.json': 1, 'batch_451_465.json': 1, 'batch5.json': 1, 'batch_481_495.json': 1, 'batch_496_510.json': 1, 'batch_526_540.json': 1, 'batch_511_525.json': 1, 'batch_571_585.json': 1, 'batch_541_555.json': 1, 'batch_586_600.json': 1}

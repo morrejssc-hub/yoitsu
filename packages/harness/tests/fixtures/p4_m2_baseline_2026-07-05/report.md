@@ -2,52 +2,52 @@
 
 ## Arm summary
 ### convention_intent_rate
-  cf=0  mean=0.500  n=2  95%CI=[0.000,1.000]
-  cf=2  mean=1.000  n=2  95%CI=[1.000,1.000]
-  diff (cf2-cf0) = +0.500
+  cf=0  mean=0.950  n=20  95%CI=[0.850,1.000]
+  cf=2  mean=1.000  n=20  95%CI=[1.000,1.000]
+  diff (cf2-cf0) = +0.050
 
 ### shared_read_back_rate
-  cf=0  mean=0.500  n=2  95%CI=[0.000,1.000]
-  cf=2  mean=1.000  n=2  95%CI=[1.000,1.000]
-  diff (cf2-cf0) = +0.500
+  cf=0  mean=0.650  n=20  95%CI=[0.450,0.850]
+  cf=2  mean=0.850  n=20  95%CI=[0.700,1.000]
+  diff (cf2-cf0) = +0.200
 
 ### cross_writer_hit_rate
-  cf=0  mean=0.375  n=2  95%CI=[0.000,0.750]
-  cf=2  mean=0.975  n=2  95%CI=[0.950,1.000]
-  diff (cf2-cf0) = +0.600
+  cf=0  mean=0.630  n=20  95%CI=[0.427,0.828]
+  cf=2  mean=0.838  n=20  95%CI=[0.682,0.983]
+  diff (cf2-cf0) = +0.208
 
 ### solve_rate
-  cf=0  mean=0.500  n=2  95%CI=[0.000,1.000]
-  cf=2  mean=0.500  n=2  95%CI=[0.000,1.000]
+  cf=0  mean=0.100  n=20  95%CI=[0.000,0.250]
+  cf=2  mean=0.100  n=20  95%CI=[0.000,0.250]
   diff (cf2-cf0) = +0.000
 
 ## Cost totals
-  rounds recorded : 4
-  nominal cost    : $1.174
-  wallet cost     : $0.433
-  total tokens    : 7,916,094
+  rounds recorded : 40
+  nominal cost    : $13.870
+  wallet cost     : $5.132
+  total tokens    : 93,624,910
 
 ## Economy health
-  ledger conserved : 4/4
-  gauge audit ok   : 4/4
-  (spent+fees)/B   : mean=0.821  max=1.006  (post predictive-gate expectation ≈ ≤1.02)
+  ledger conserved : 40/40
+  gauge audit ok   : 40/40
+  (spent+fees)/B   : mean=0.960  max=1.016  (post predictive-gate expectation ≈ ≤1.02)
 
-## cf=0 arm (2 rounds)
-  n_jobs                   : mean=40.00  95%CI=[23.00,57.00]
-  tree_depth               : mean=3.50  95%CI=[3.00,4.00]
-  spawn_rejected           : mean=7.50  95%CI=[1.00,14.00]
-  gate_hits                : mean=7.50  95%CI=[1.00,14.00]
+## cf=0 arm (20 rounds)
+  n_jobs                   : mean=56.45  95%CI=[50.20,62.55]
+  tree_depth               : mean=4.05  95%CI=[3.70,4.35]
+  spawn_rejected           : mean=11.45  95%CI=[8.65,14.40]
+  gate_hits                : mean=11.45  95%CI=[8.65,14.40]
   endgame_count            : mean=0.00  95%CI=[0.00,0.00]
-  duration_s               : mean=445.10  95%CI=[291.30,598.90]
-  nominal_cost             : $0.546
-  wallet_cost              : $0.186
+  duration_s               : mean=550.69  95%CI=[503.69,597.67]
+  nominal_cost             : $6.878
+  wallet_cost              : $2.564
 
-## cf=2 arm (2 rounds)
-  n_jobs                   : mean=59.00  95%CI=[36.00,82.00]
-  tree_depth               : mean=4.00  95%CI=[4.00,4.00]
-  spawn_rejected           : mean=9.50  95%CI=[5.00,14.00]
-  gate_hits                : mean=9.50  95%CI=[5.00,14.00]
+## cf=2 arm (20 rounds)
+  n_jobs                   : mean=56.60  95%CI=[50.15,62.85]
+  tree_depth               : mean=4.10  95%CI=[3.80,4.40]
+  spawn_rejected           : mean=12.35  95%CI=[9.65,15.10]
+  gate_hits                : mean=12.35  95%CI=[9.65,15.10]
   endgame_count            : mean=0.00  95%CI=[0.00,0.00]
-  duration_s               : mean=543.30  95%CI=[501.00,585.60]
-  nominal_cost             : $0.628
-  wallet_cost              : $0.247
+  duration_s               : mean=548.20  95%CI=[512.73,578.77]
+  nominal_cost             : $6.992
+  wallet_cost              : $2.568
