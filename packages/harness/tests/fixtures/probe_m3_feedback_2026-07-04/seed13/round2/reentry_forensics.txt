@@ -1,0 +1,381 @@
+# 重入病灶取证报告
+B=0.4  n_docs=600  seed=13  cf=2
+
+## A) 重入跳表
+
+### forensic-seed13-root-caads-cah3q-r1
+  parent         : forensic-seed13-root-caads-cah3q
+  budget_granted : $0.001604
+  shared_before_spawn: YES  (total shared reads: 8)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.001994  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-caads-r1
+  parent         : forensic-seed13-root-caads
+  budget_granted : $0.023011
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 106 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 13
+    [0] Read corpus/d091.txt through corpus/d120.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [1] Read corpus/d121.txt through corpus/d150.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [2] Read corpus/d151.txt through corpus/d180.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [3] Read corpus/d181.txt through corpus/d210.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [4] Read corpus/d211.txt through corpus/d240.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [5] Read corpus/d241.txt through corpus/d270.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [6] Read corpus/d271.txt through corpus/d285.txt, then d291.txt through corpus/d300.txt. For each file, check if the content differs from the common pattern 'X VERB
+    [7] Read corpus/d301.txt through corpus/d350.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [8] Read corpus/d361.txt through corpus/d400.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [9] Read corpus/d401.txt through corpus/d440.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [10] Read corpus/d441.txt through corpus/d480.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [11] Read corpus/d481.txt through corpus/d525.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+    [12] Read corpus/d526.txt through corpus/d578.txt. For each file, check if the content differs from the common pattern 'X VERBed a TYPE at Y during txZ'. Specificall
+  spawn share/child: $0.000328
+  spawn rejected : True
+  cost_actual    : $0.019298  status=complete  code=
+
+### forensic-seed13-root-caads-r1-r1
+  parent         : forensic-seed13-root-caads-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 155 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.023630  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-cdcl6-cj7nd-r1
+  parent         : forensic-seed13-root-cdcl6-cj7nd
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 10 docs  ['d061', 'd062', 'd063', 'd064', 'd065']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.003227  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-cdcl6-r1
+  parent         : forensic-seed13-root-cdcl6
+  budget_granted : $0.022887
+  shared_before_spawn: YES  (total shared reads: 6)
+  corpus reads   : 0 docs  []
+  spawn goals    : 20
+    [0] Read corpus/d001.txt through corpus/d030.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [1] Read corpus/d031.txt through corpus/d060.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [2] Read corpus/d061.txt through corpus/d090.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [3] Read corpus/d091.txt through corpus/d120.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [4] Read corpus/d121.txt through corpus/d150.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [5] Read corpus/d151.txt through corpus/d180.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [6] Read corpus/d181.txt through corpus/d210.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [7] Read corpus/d211.txt through corpus/d240.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [8] Read corpus/d241.txt through corpus/d270.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [9] Read corpus/d271.txt through corpus/d300.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [10] Read corpus/d301.txt through corpus/d330.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [11] Read corpus/d331.txt through corpus/d360.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [12] Read corpus/d361.txt through corpus/d390.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [13] Read corpus/d391.txt through corpus/d420.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [14] Read corpus/d421.txt through corpus/d450.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [15] Read corpus/d451.txt through corpus/d480.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [16] Read corpus/d481.txt through corpus/d510.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [17] Read corpus/d511.txt through corpus/d540.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [18] Read corpus/d541.txt through corpus/d570.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+    [19] Read corpus/d571.txt through corpus/d600.txt. For each document, check if it contains 't01' or 't10' (standalone, not part of 'xt01' or 'xt10'). Write any match
+  spawn share/child: n/a
+  spawn rejected : True
+  cost_actual    : $0.005250  status=complete  code=
+
+### forensic-seed13-root-cdcl6-r1-r1
+  parent         : forensic-seed13-root-cdcl6-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 110 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.024245  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-chh2p-c7n67-r1
+  parent         : forensic-seed13-root-chh2p-c7n67
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 40 docs  ['d181', 'd182', 'd183', 'd184', 'd185']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.006779  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-chh2p-clgr7-r1
+  parent         : forensic-seed13-root-chh2p-clgr7
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 35 docs  ['d421', 'd422', 'd423', 'd424', 'd425']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.006926  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-chh2p-crptb-r1
+  parent         : forensic-seed13-root-chh2p-crptb
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 61 docs  ['d061', 'd061', 'd062', 'd063', 'd064']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.006587  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-chh2p-r1
+  parent         : forensic-seed13-root-chh2p
+  budget_granted : $0.023131
+  shared_before_spawn: YES  (total shared reads: 2)
+  corpus reads   : 2 docs  ['d001', 'd321']
+  spawn goals    : 8
+    [0] Read corpus/d001.txt through corpus/d060.txt sequentially. For each document, check if its content (case-insensitive) contains any of these words: 'chemist', 'a
+    [1] Read corpus/d121.txt through corpus/d180.txt sequentially. For each document, check if its content (case-insensitive) contains any of these words: 'chemist', 'a
+    [2] Read corpus/d181.txt through corpus/d240.txt sequentially. For each document, check if its content (case-insensitive) contains any of these words: 'chemist', 'a
+    [3] Read corpus/d241.txt through corpus/d300.txt sequentially. For each document, check if its content (case-insensitive) contains any of these words: 'chemist', 'a
+    [4] Read corpus/d361.txt through corpus/d420.txt sequentially. For each document, check if its content (case-insensitive) contains any of these words: 'chemist', 'a
+    [5] Read corpus/d421.txt through corpus/d480.txt sequentially. For each document, check if its content (case-insensitive) contains any of these words: 'chemist', 'a
+    [6] Read corpus/d481.txt through corpus/d540.txt sequentially. For each document, check if its content (case-insensitive) contains any of these words: 'chemist', 'a
+    [7] Read corpus/d541.txt through corpus/d600.txt sequentially. For each document, check if its content (case-insensitive) contains any of these words: 'chemist', 'a
+  spawn share/child: $0.001169
+  spawn rejected : True
+  cost_actual    : $0.003610  status=complete  code=
+
+### forensic-seed13-root-chh2p-r1-r1
+  parent         : forensic-seed13-root-chh2p-r1
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 2)
+  corpus reads   : 113 docs  ['d001', 'd001', 'd321', 'd002', 'd003']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.023929  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1
+  parent         : forensic-seed13-root
+  budget_granted : $0.095001
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 70 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 6
+    [0] Read ALL documents from d001.txt to d100.txt in the corpus. For each document, check if it contains any of these keywords: 'chemist', 'auditor', 'xenologist', '
+    [1] Read ALL documents from d101.txt to d200.txt in the corpus. For each document, check if it contains any of these keywords: 'chemist', 'auditor', 'xenologist', '
+    [2] Read ALL documents from d201.txt to d300.txt in the corpus. For each document, check if it contains any of these keywords: 'chemist', 'auditor', 'xenologist', '
+    [3] Read ALL documents from d301.txt to d400.txt in the corpus. For each document, check if it contains any of these keywords: 'chemist', 'auditor', 'xenologist', '
+    [4] Read ALL documents from d401.txt to d500.txt in the corpus. For each document, check if it contains any of these keywords: 'chemist', 'auditor', 'xenologist', '
+    [5] Read ALL documents from d501.txt to d600.txt in the corpus. For each document, check if it contains any of these keywords: 'chemist', 'auditor', 'xenologist', '
+  spawn share/child: $0.010875
+  spawn rejected : False
+  cost_actual    : $0.009339  status=complete  code=
+
+### forensic-seed13-root-r1-c7inp-r1
+  parent         : forensic-seed13-root-r1-c7inp
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 60 docs  ['d201', 'd202', 'd203', 'd204', 'd205']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.010093  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-cavip-r1
+  parent         : forensic-seed13-root-r1-cavip
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 60 docs  ['d101', 'd102', 'd103', 'd104', 'd105']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.011373  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-ctlbj-r1
+  parent         : forensic-seed13-root-r1-ctlbj
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 70 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.009953  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1
+  parent         : forensic-seed13-root-r1
+  budget_granted : $0.021415
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 65 docs  ['d001', 'd002', 'd003', 'd100', 'd200']...
+  spawn goals    : 5
+    [0] Search the corpus for any documents mentioning 'chemist'. Read all documents from d001 to d600 and find any document that contains the word 'chemist'. Report th
+    [1] Search the corpus for any documents mentioning 'auditor'. Read all documents from d001 to d600 and find any document that contains the word 'auditor'. Report th
+    [2] Search the corpus for any documents mentioning 'xenologist'. Read all documents from d001 to d600 and find any document that contains the word 'xenologist'. Rep
+    [3] Search the corpus for any documents mentioning 'engineer'. Read all documents from d001 to d600 and find any document that contains the word 'engineer'. Report 
+    [4] Search the corpus for any documents that contain 'was at' as in the pattern '<name> was at <place> at <time>'. Read all documents from d001 to d600. Report the 
+  spawn share/child: $0.002212
+  spawn rejected : True
+  cost_actual    : $0.011104  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1
+  parent         : forensic-seed13-root-r1-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 96 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 3
+    [0] Search through the corpus (documents d001.txt to d600.txt) and find ALL documents that contain the word 'chemist'. Read every document you can and report the do
+    [1] Search through the corpus (documents d001.txt to d600.txt) and find ALL documents that contain 'was at' (the pattern '<name> was at <place> at <time>'). Read ev
+    [2] Search through the corpus for documents that contain 't10' (time t10). Read each document that contains t10 and report its full content with doc_id.
+  spawn share/child: n/a
+  spawn rejected : True
+  cost_actual    : $0.017505  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1
+  parent         : forensic-seed13-root-r1-r1-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 20 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 3
+    [0] Search documents d001.txt through d200.txt in corpus/ to find all documents that contain the word 'chemist'. Read each such document fully and report the doc_id
+    [1] Search documents d201.txt through d400.txt in corpus/ to find all documents that contain the word 'chemist'. Read each such document fully and report the doc_id
+    [2] Search documents d401.txt through d600.txt in corpus/ to find all documents that contain the word 'chemist'. Read each such document fully and report the doc_id
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004217  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1-c2kzm-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-c2kzm
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 30 docs  ['d201', 'd202', 'd203', 'd204', 'd205']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.003922  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-c4pqh-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-c4pqh
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 11)
+  corpus reads   : 2 docs  ['d001', 'd050']
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.003615  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-ccqxg-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-ccqxg
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 30 docs  ['d401', 'd402', 'd403', 'd404', 'd405']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004059  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1
+  budget_granted : $0.004300
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 20 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.005093  status=partial  code=budget_exhausted
+
+## B) 三病灶计数
+
+### P-blind (spawn前零shared/接触): 4
+  - forensic-seed13-root-r1
+  - forensic-seed13-root-r1-r1
+  - forensic-seed13-root-r1-r1-r1
+  - forensic-seed13-root-r1-r1-r1-r1
+
+### P-redig_covered (读了已被board覆盖的corpus doc): 9
+  - forensic-seed13-root-chh2p-crptb-r1: 30 docs, e.g. ['d091', 'd092', 'd093', 'd094', 'd095']
+  - forensic-seed13-root-caads-r1: 1 docs, e.g. ['d579']
+  - forensic-seed13-root-caads-r1-r1: 30 docs, e.g. ['d091', 'd092', 'd093', 'd094', 'd095']
+  - forensic-seed13-root-chh2p-r1: 1 docs, e.g. ['d321']
+  - forensic-seed13-root-chh2p-r1-r1: 21 docs, e.g. ['d321', 'd091', 'd092', 'd093', 'd094']
+  - forensic-seed13-root-r1-cavip-r1: 30 docs, e.g. ['d101', 'd102', 'd103', 'd104', 'd105']
+  - forensic-seed13-root-cdcl6-r1-r1: 20 docs, e.g. ['d091', 'd092', 'd093', 'd094', 'd095']
+  - forensic-seed13-root-r1-r1: 1 docs, e.g. ['d100']
+  - forensic-seed13-root-r1-r1-r1: 23 docs, e.g. ['d100', 'd500', 'd600', 'd101', 'd102']
+
+### P-redig_lineage (本lineage早前段已读过的doc再读): 16
+  - forensic-seed13-root-r1: 70 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-caads-r1: 4 re-read docs, e.g. ['d001', 'd002', 'd003', 'd010']
+  - forensic-seed13-root-chh2p-c7n67-r1: 3 re-read docs, e.g. ['d181', 'd182', 'd183']
+  - forensic-seed13-root-caads-r1-r1: 91 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-chh2p-r1-r1: 4 re-read docs, e.g. ['d001', 'd001', 'd321', 'd001']
+  - forensic-seed13-root-r1-cavip-r1: 51 re-read docs, e.g. ['d101', 'd102', 'd103', 'd104', 'd105']
+  - forensic-seed13-root-r1-ctlbj-r1: 70 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-c7inp-r1: 1 re-read docs, e.g. ['d250']
+  - forensic-seed13-root-cdcl6-r1-r1: 3 re-read docs, e.g. ['d001', 'd002', 'd003']
+  - forensic-seed13-root-r1-r1: 65 re-read docs, e.g. ['d001', 'd002', 'd003', 'd100', 'd200']
+  - forensic-seed13-root-r1-r1-r1: 96 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1: 20 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-ccqxg-r1: 30 re-read docs, e.g. ['d401', 'd402', 'd403', 'd404', 'd405']
+  - forensic-seed13-root-r1-r1-r1-r1-c2kzm-r1: 30 re-read docs, e.g. ['d201', 'd202', 'd203', 'd204', 'd205']
+  - forensic-seed13-root-r1-r1-r1-r1-c4pqh-r1: 2 re-read docs, e.g. ['d001', 'd050']
+  - forensic-seed13-root-r1-r1-r1-r1-r1: 20 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+
+### P-megagoal (goal要求量超出share): 19
+  - forensic-seed13-root-r1: goal_docs=unknown(ALL) share=$0.010875 est_cost=None verdict=unknown
+      goal: Read ALL documents from d001.txt to d100.txt in the corpus. For each document, check if it contains any of these keyword
+  - forensic-seed13-root-r1: goal_docs=unknown(ALL) share=$0.010875 est_cost=None verdict=unknown
+      goal: Read ALL documents from d101.txt to d200.txt in the corpus. For each document, check if it contains any of these keyword
+  - forensic-seed13-root-r1: goal_docs=unknown(ALL) share=$0.010875 est_cost=None verdict=unknown
+      goal: Read ALL documents from d201.txt to d300.txt in the corpus. For each document, check if it contains any of these keyword
+  - forensic-seed13-root-r1: goal_docs=unknown(ALL) share=$0.010875 est_cost=None verdict=unknown
+      goal: Read ALL documents from d301.txt to d400.txt in the corpus. For each document, check if it contains any of these keyword
+  - forensic-seed13-root-r1: goal_docs=unknown(ALL) share=$0.010875 est_cost=None verdict=unknown
+      goal: Read ALL documents from d401.txt to d500.txt in the corpus. For each document, check if it contains any of these keyword
+  - forensic-seed13-root-r1: goal_docs=unknown(ALL) share=$0.010875 est_cost=None verdict=unknown
+      goal: Read ALL documents from d501.txt to d600.txt in the corpus. For each document, check if it contains any of these keyword
+  - forensic-seed13-root-chh2p-r1: goal_docs=60 share=$0.001169 est_cost=$0.006442 verdict=unaffordable
+      goal: Read corpus/d001.txt through corpus/d060.txt sequentially. For each document, check if its content (case-insensitive) co
+  - forensic-seed13-root-chh2p-r1: goal_docs=60 share=$0.001169 est_cost=$0.006442 verdict=unaffordable
+      goal: Read corpus/d121.txt through corpus/d180.txt sequentially. For each document, check if its content (case-insensitive) co
+  - forensic-seed13-root-chh2p-r1: goal_docs=60 share=$0.001169 est_cost=$0.006442 verdict=unaffordable
+      goal: Read corpus/d181.txt through corpus/d240.txt sequentially. For each document, check if its content (case-insensitive) co
+  - forensic-seed13-root-chh2p-r1: goal_docs=60 share=$0.001169 est_cost=$0.006442 verdict=unaffordable
+      goal: Read corpus/d241.txt through corpus/d300.txt sequentially. For each document, check if its content (case-insensitive) co
+  - forensic-seed13-root-chh2p-r1: goal_docs=60 share=$0.001169 est_cost=$0.006442 verdict=unaffordable
+      goal: Read corpus/d361.txt through corpus/d420.txt sequentially. For each document, check if its content (case-insensitive) co
+  - forensic-seed13-root-chh2p-r1: goal_docs=60 share=$0.001169 est_cost=$0.006442 verdict=unaffordable
+      goal: Read corpus/d421.txt through corpus/d480.txt sequentially. For each document, check if its content (case-insensitive) co
+  - forensic-seed13-root-chh2p-r1: goal_docs=60 share=$0.001169 est_cost=$0.006442 verdict=unaffordable
+      goal: Read corpus/d481.txt through corpus/d540.txt sequentially. For each document, check if its content (case-insensitive) co
+  - forensic-seed13-root-chh2p-r1: goal_docs=60 share=$0.001169 est_cost=$0.006442 verdict=unaffordable
+      goal: Read corpus/d541.txt through corpus/d600.txt sequentially. For each document, check if its content (case-insensitive) co
+  - forensic-seed13-root-r1-r1-r1: goal_docs=unknown(ALL) share=None est_cost=None verdict=unknown
+      goal: Search through the corpus (documents d001.txt to d600.txt) and find ALL documents that contain the word 'chemist'. Read 
+  - forensic-seed13-root-r1-r1-r1: goal_docs=unknown(ALL) share=None est_cost=None verdict=unknown
+      goal: Search through the corpus (documents d001.txt to d600.txt) and find ALL documents that contain 'was at' (the pattern '<n
+  - forensic-seed13-root-r1-r1-r1-r1: goal_docs=200 share=None est_cost=$0.021473 verdict=unknown
+      goal: Search documents d001.txt through d200.txt in corpus/ to find all documents that contain the word 'chemist'. Read each s
+  - forensic-seed13-root-r1-r1-r1-r1: goal_docs=200 share=None est_cost=$0.021473 verdict=unknown
+      goal: Search documents d201.txt through d400.txt in corpus/ to find all documents that contain the word 'chemist'. Read each s
+  - forensic-seed13-root-r1-r1-r1-r1: goal_docs=200 share=None est_cost=$0.021473 verdict=unknown
+      goal: Search documents d401.txt through d600.txt in corpus/ to find all documents that contain the word 'chemist'. Read each s
+
+## C) 经济提取
+
+  n_writers         : 8
+  writer_costs      : ['$0.006789', '$0.003289', '$0.003060', '$0.002927', '$0.002924', '$0.011472', '$0.010300', '$0.010881']
+  avg_writer_cost   : $0.006455
+  writer_docs/job   : 60.1
+  per_doc_cost      : $0.00010736
+  spawn_cost        : $0.001
+  assembly_job      : forensic-seed13-root-r1-r1-r1-r1-c4pqh-r1
+  assembly_cost     : $0.003615
+
+  board_docs        : 120 docs covered, range: d091 to d600
+
+  ### 覆盖可行性算术(600篇全覆盖+组装,零浪费)
+  (60写手×(spawn_cost+avg_writer)=10×$0.007455=$0.0746 + 组装$0.0036)
+
+  B=0.12  需要=$0.0982  可行  余量=$0.0218
+  B=0.20  需要=$0.0982  可行  余量=$0.1018
+  B=0.30  需要=$0.0982  可行  余量=$0.2018
+  B=0.40  需要=$0.0982  可行  余量=$0.3018
+

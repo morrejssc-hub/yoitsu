@@ -1,0 +1,725 @@
+# 重入病灶取证报告
+B=0.4  n_docs=600  seed=13  cf=2
+
+## A) 重入跳表
+
+### forensic-seed13-root-chh2p-r1
+  parent         : forensic-seed13-root-chh2p
+  budget_granted : $0.170763
+  shared_before_spawn: YES  (total shared reads: 13)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004052  status=complete  code=
+
+### forensic-seed13-root-r1
+  parent         : forensic-seed13-root
+  budget_granted : $0.369097
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 50 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 3
+    [0] Search through documents d001 to d200 in the corpus. Read each one and find any that contain the keywords: 'chemist', 'auditor', 'xenologist', 'engineer', 't01'
+    [1] Search through documents d201 to d400 in the corpus. Read each one and find any that contain the keywords: 'chemist', 'auditor', 'xenologist', 'engineer', 't01'
+    [2] Search through documents d401 to d600 in the corpus. Read each one and find any that contain the keywords: 'chemist', 'auditor', 'xenologist', 'engineer', 't01'
+  spawn share/child: $0.091274
+  spawn rejected : False
+  cost_actual    : $0.008106  status=complete  code=
+
+### forensic-seed13-root-r1-c2pog-r1
+  parent         : forensic-seed13-root-r1-c2pog
+  budget_granted : $0.052301
+  shared_before_spawn: YES  (total shared reads: 9)
+  corpus reads   : 62 docs  ['d401', 'd402', 'd403', 'd404', 'd405']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.018528  status=complete  code=
+
+### forensic-seed13-root-r1-c5maj-ca4ye-r1
+  parent         : forensic-seed13-root-r1-c5maj-ca4ye
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 25 docs  ['d076', 'd077', 'd078', 'd079', 'd080']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004809  status=complete  code=
+
+### forensic-seed13-root-r1-c5maj-r1
+  parent         : forensic-seed13-root-r1-c5maj
+  budget_granted : $0.033410
+  shared_before_spawn: YES  (total shared reads: 6)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.005023  status=complete  code=
+
+### forensic-seed13-root-r1-r1
+  parent         : forensic-seed13-root-r1
+  budget_granted : $0.353355
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 142 docs  ['d204', 'd321', 'd001', 'd002', 'd003']...
+  spawn goals    : 2
+    [0] Search through all 600 documents in the corpus/ directory (corpus/d001.txt through corpus/d600.txt) and find ALL documents that contain any of these keywords: '
+    [1] Search through all 600 documents in the corpus/ directory (corpus/d001.txt through corpus/d600.txt) and find ALL documents that contain 'was at' (e.g., 'ingrid 
+  spawn share/child: $0.131508
+  spawn rejected : False
+  cost_actual    : $0.026893  status=complete  code=
+
+### forensic-seed13-root-r1-r1-ccz6d-c23lu-r1
+  parent         : forensic-seed13-root-r1-r1-ccz6d-c23lu
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 25)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.007089  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-ccz6d-c73og-r1
+  parent         : forensic-seed13-root-r1-r1-ccz6d-c73og
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 14)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.006287  status=complete  code=
+
+### forensic-seed13-root-r1-r1-ccz6d-cdw7t-r1
+  parent         : forensic-seed13-root-r1-r1-ccz6d-cdw7t
+  budget_granted : $0.003221
+  shared_before_spawn: YES  (total shared reads: 4)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.002139  status=complete  code=
+
+### forensic-seed13-root-r1-r1-ccz6d-cec5x-r1
+  parent         : forensic-seed13-root-r1-r1-ccz6d-cec5x
+  budget_granted : $0.002128
+  shared_before_spawn: YES  (total shared reads: 11)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.002455  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-ccz6d-cfj7c-r1
+  parent         : forensic-seed13-root-r1-r1-ccz6d-cfj7c
+  budget_granted : $0.002373
+  shared_before_spawn: YES  (total shared reads: 6)
+  corpus reads   : 0 docs  []
+  spawn goals    : 1
+    [0] Read the file shared/batch_501_550.txt and find all lines containing the phrase 'was at'. Write the results to shared/results_batch_501_550.txt. The file exists
+  spawn share/child: $0.000780
+  spawn rejected : True
+  cost_actual    : $0.001986  status=complete  code=
+
+### forensic-seed13-root-r1-r1-ccz6d-cfj7c-r1-r1
+  parent         : forensic-seed13-root-r1-r1-ccz6d-cfj7c-r1
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 8)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.002478  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-ccz6d-czd6h-r1
+  parent         : forensic-seed13-root-r1-r1-ccz6d-czd6h
+  budget_granted : $0.002209
+  shared_before_spawn: YES  (total shared reads: 10)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.002480  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-ccz6d-r1
+  parent         : forensic-seed13-root-r1-r1-ccz6d
+  budget_granted : $0.075774
+  shared_before_spawn: YES  (total shared reads: 35)
+  corpus reads   : 8 docs  ['d001', 'd050', 'd100', 'd150', 'd204']...
+  spawn goals    : 6
+    [0] Read corpus files d001.txt through d100.txt (all files in corpus/ from d001 to d100) and find ALL documents that contain the exact phrase 'was at'. Write result
+    [1] Read corpus files d101.txt through d200.txt (all files in corpus/ from d101 to d200) and find ALL documents that contain the exact phrase 'was at'. Write result
+    [2] Read corpus files d201.txt through d300.txt (all files in corpus/ from d201 to d300) and find ALL documents that contain the exact phrase 'was at'. Write result
+    [3] Read corpus files d301.txt through d400.txt (all files in corpus/ from d301 to d400) and find ALL documents that contain the exact phrase 'was at'. Write result
+    [4] Read corpus files d401.txt through d500.txt (all files in corpus/ from d401 to d500) and find ALL documents that contain the exact phrase 'was at'. Write result
+    [5] Read corpus files d501.txt through d600.txt (all files in corpus/ from d501 to d600) and find ALL documents that contain the exact phrase 'was at'. Write result
+  spawn share/child: $0.008472
+  spawn rejected : False
+  cost_actual    : $0.010531  status=complete  code=
+
+### forensic-seed13-root-r1-r1-ccz6d-r1-ccgwt-r1
+  parent         : forensic-seed13-root-r1-r1-ccz6d-r1-ccgwt
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 25)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.007955  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-ccz6d-r1-r1
+  parent         : forensic-seed13-root-r1-r1-ccz6d-r1
+  budget_granted : $0.030081
+  shared_before_spawn: YES  (total shared reads: 38)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.011518  status=complete  code=
+
+### forensic-seed13-root-r1-r1-cloy2-cgnk2-r1
+  parent         : forensic-seed13-root-r1-r1-cloy2-cgnk2
+  budget_granted : $0.003810
+  shared_before_spawn: YES  (total shared reads: 25)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004113  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-cloy2-clj5n-r1
+  parent         : forensic-seed13-root-r1-r1-cloy2-clj5n
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 18)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.007228  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-cloy2-cnp5p-r1
+  parent         : forensic-seed13-root-r1-r1-cloy2-cnp5p
+  budget_granted : $0.002378
+  shared_before_spawn: YES  (total shared reads: 10)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.002812  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-cloy2-crhja-r1
+  parent         : forensic-seed13-root-r1-r1-cloy2-crhja
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 20)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.006822  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-cloy2-cwlhu-cnlcj-r1
+  parent         : forensic-seed13-root-r1-r1-cloy2-cwlhu-cnlcj
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 8)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.002911  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-cloy2-cwlhu-r1
+  parent         : forensic-seed13-root-r1-r1-cloy2-cwlhu
+  budget_granted : $0.002397
+  shared_before_spawn: YES  (total shared reads: 7)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.002569  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-cloy2-cztuv-r1
+  parent         : forensic-seed13-root-r1-r1-cloy2-cztuv
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 19)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.006748  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-cloy2-r1
+  parent         : forensic-seed13-root-r1-r1-cloy2
+  budget_granted : $0.074504
+  shared_before_spawn: YES  (total shared reads: 38)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.010236  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1
+  parent         : forensic-seed13-root-r1-r1
+  budget_granted : $0.320859
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 35 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 4
+    [0] Read ALL files in corpus/ directory (d001.txt through d600.txt) and find documents that mention the word 'chemist'. Report the doc_id and full content of every 
+    [1] Read ALL files in corpus/ directory (d001.txt through d600.txt) and find documents that mention the word 'auditor'. Report the doc_id and full content of every 
+    [2] Read ALL files in corpus/ directory (d001.txt through d600.txt) and find documents that mention the word 'xenologist'. Report the doc_id and full content of eve
+    [3] Read ALL files in corpus/ directory (d001.txt through d600.txt) and find documents that mention the word 'engineer'. Report the doc_id and full content of every
+  spawn share/child: $0.059161
+  spawn rejected : False
+  cost_actual    : $0.005523  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-cbg55-r1
+  parent         : forensic-seed13-root-r1-r1-r1-cbg55
+  budget_granted : $0.041629
+  shared_before_spawn: YES  (total shared reads: 2)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.001317  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-ciss5-cxxjj-r1
+  parent         : forensic-seed13-root-r1-r1-r1-ciss5-cxxjj
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 20 docs  ['d051', 'd052', 'd053', 'd054', 'd055']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.003253  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-ciss5-r1
+  parent         : forensic-seed13-root-r1-r1-r1-ciss5
+  budget_granted : $0.026137
+  shared_before_spawn: YES  (total shared reads: 35)
+  corpus reads   : 16 docs  ['d001', 'd050', 'd100', 'd150', 'd200']...
+  spawn goals    : 10
+    [0] Read corpus files d001.txt through d060.txt and find all documents that contain the word 'xenologist' (case-insensitive). For each match, note the doc_id and fu
+    [1] Read corpus files d061.txt through d120.txt and find all documents that contain the word 'xenologist' (case-insensitive). For each match, note the doc_id and fu
+    [2] Read corpus files d121.txt through d180.txt and find all documents that contain the word 'xenologist' (case-insensitive). For each match, note the doc_id and fu
+    [3] Read corpus files d181.txt through d240.txt and find all documents that contain the word 'xenologist' (case-insensitive). For each match, note the doc_id and fu
+    [4] Read corpus files d241.txt through d300.txt and find all documents that contain the word 'xenologist' (case-insensitive). For each match, note the doc_id and fu
+    [5] Read corpus files d301.txt through d360.txt and find all documents that contain the word 'xenologist' (case-insensitive). For each match, note the doc_id and fu
+    [6] Read corpus files d361.txt through d420.txt and find all documents that contain the word 'xenologist' (case-insensitive). For each match, note the doc_id and fu
+    [7] Read corpus files d421.txt through d480.txt and find all documents that contain the word 'xenologist' (case-insensitive). For each match, note the doc_id and fu
+    [8] Read corpus files d481.txt through d540.txt and find all documents that contain the word 'xenologist' (case-insensitive). For each match, note the doc_id and fu
+    [9] Read corpus files d541.txt through d600.txt and find all documents that contain the word 'xenologist' (case-insensitive). For each match, note the doc_id and fu
+  spawn share/child: $0.000960
+  spawn rejected : True
+  cost_actual    : $0.011134  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-ciss5-r1-r1
+  parent         : forensic-seed13-root-r1-r1-r1-ciss5-r1
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 45)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.013649  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-ctek7-r1
+  parent         : forensic-seed13-root-r1-r1-r1-ctek7
+  budget_granted : $0.018878
+  shared_before_spawn: YES  (total shared reads: 36)
+  corpus reads   : 9 docs  ['d001', 'd002', 'd010', 'd050', 'd100']...
+  spawn goals    : 6
+    [0] Read ALL corpus files d001.txt through d100.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and their full content for any that contain 'c
+    [1] Read ALL corpus files d101.txt through d200.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and their full content for any that contain 'c
+    [2] Read ALL corpus files d201.txt through d300.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and their full content for any that contain 'c
+    [3] Read ALL corpus files d301.txt through d400.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and their full content for any that contain 'c
+    [4] Read ALL corpus files d401.txt through d500.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and their full content for any that contain 'c
+    [5] Read ALL corpus files d501.txt through d600.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and their full content for any that contain 'c
+  spawn share/child: $0.001360
+  spawn rejected : True
+  cost_actual    : $0.007321  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-ctek7-r1-r1
+  parent         : forensic-seed13-root-r1-r1-r1-ctek7-r1
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 66)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.017266  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1
+  parent         : forensic-seed13-root-r1-r1-r1
+  budget_granted : $0.284063
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 47 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 1
+    [0] Read ALL documents d001.txt through d200.txt from corpus/ and find EVERY document whose content contains ANY of these keywords: 'chemist', 'auditor', 'xenologis
+  spawn share/child: $0.212047
+  spawn rejected : False
+  cost_actual    : $0.007635  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1-can3k-c2fat-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-can3k-c2fat
+  budget_granted : $0.020657
+  shared_before_spawn: YES  (total shared reads: 44)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.018154  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1-can3k-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-can3k
+  budget_granted : $0.148253
+  shared_before_spawn: YES  (total shared reads: 17)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.005887  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1
+  budget_granted : $0.270472
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 85 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 3
+    [0] Read all 600 corpus documents in batches and identify which documents contain the words 'chemist', 'auditor', 'xenologist', or 'engineer'. Write the findings to
+    [1] Read all 600 corpus documents and find all documents matching pattern 'was at' (position statements like 'X was at Y at t01' or 'X was at Y at t10'). Write them
+    [2] Read all 600 corpus documents and find all documents matching pattern 'is the' or 'is a' (role assignment statements). Write them to shared/roleassign.txt.
+  spawn share/child: $0.066618
+  spawn rejected : False
+  cost_actual    : $0.013825  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-c5lrw-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-c5lrw
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 7)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.003090  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-cxzko-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-cxzko
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 30 docs  ['d501', 'd502', 'd503', 'd504', 'd505']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.003382  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-cyfrt-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-cyfrt
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 30 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.003302  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-chq7g
+  budget_granted : $0.027190
+  shared_before_spawn: YES  (total shared reads: 50)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.022169  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-colvb-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-colvb
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 42)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.006903  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-cooah-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-cooah
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 16)
+  corpus reads   : 23 docs  ['d301', 'd321', 'd351', 'd381', 'd302']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.007149  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-co4ma
+  budget_granted : $0.021471
+  shared_before_spawn: YES  (total shared reads: 25)
+  corpus reads   : 80 docs  ['d204', 'd321', 'd579', 'd001', 'd101']...
+  spawn goals    : 6
+    [0] Read corpus files d001.txt through d100.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'is a' (case-sensitive). Write results to 
+    [1] Read corpus files d101.txt through d200.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'is a' (case-sensitive). Write results to 
+    [2] Read corpus files d201.txt through d300.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'is a' (case-sensitive). Write results to 
+    [3] Read corpus files d301.txt through d400.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'is a' (case-sensitive). Write results to 
+    [4] Read corpus files d401.txt through d500.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'is a' (case-sensitive). Write results to 
+    [5] Read corpus files d501.txt through d600.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'is a' (case-sensitive). Write results to 
+  spawn share/child: $0.001684
+  spawn rejected : True
+  cost_actual    : $0.017423  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 120 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.022313  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1
+  budget_granted : $0.205778
+  shared_before_spawn: YES  (total shared reads: 41)
+  corpus reads   : 13 docs  ['d321', 'd466', 'd579', 'd006', 'd204']...
+  spawn goals    : 3
+    [0] Find ALL documents in the corpus (corpus/d001.txt through corpus/d600.txt) that contain the word 'chemist'. Read each file directly from corpus/ and report the 
+    [1] Find ALL documents in the corpus (corpus/d001.txt through corpus/d600.txt) that contain the phrase 'was at'. Read each file directly from corpus/ and report the
+    [2] Find ALL documents in the corpus (corpus/d001.txt through corpus/d600.txt) that contain the phrase 't01' or 't10'. Read each file directly from corpus/ and repo
+  spawn share/child: $0.050444
+  spawn rejected : False
+  cost_actual    : $0.013178  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-r1-c4ubm-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-r1-c4ubm
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 210 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.047254  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-r1-cmxia-cgipn-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-r1-cmxia-cgipn
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 10)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004514  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-r1-cmxia-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-r1-cmxia
+  budget_granted : $0.018278
+  shared_before_spawn: YES  (total shared reads: 9)
+  corpus reads   : 1 docs  ['d204']
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : n/a  status=None  code=None
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-r1-cpvj7-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-r1-cpvj7
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 320 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.047724  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-r1-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-r1
+  budget_granted : $0.186633
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 15 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 4
+    [0] Search the corpus/ directory for any document containing the word 'chemist' (case-insensitive). Read all documents that might contain it. Report the doc_id(s) a
+    [1] Search the corpus/ directory for any document containing the word 'auditor' (case-insensitive). Read all documents that might contain it. Report the doc_id(s) a
+    [2] Search the corpus/ directory for any document containing the word 'xenologist' (case-insensitive). Read all documents that might contain it. Report the doc_id(s
+    [3] Search the corpus/ directory for any document containing the word 'engineer' (case-insensitive). Read all documents that might contain it. Report the doc_id(s) 
+  spawn share/child: $0.033994
+  spawn rejected : False
+  cost_actual    : $0.004069  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-r1-r1-cqxbu-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-r1-r1-cqxbu
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 16)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.006040  status=complete  code=
+
+### forensic-seed13-root-r1-r1-r1-r1-r1-r1-r1-r1
+  parent         : forensic-seed13-root-r1-r1-r1-r1-r1-r1-r1
+  budget_granted : $0.151024
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : n/a  status=None  code=None
+
+## B) 三病灶计数
+
+### P-blind (spawn前零shared/接触): 6
+  - forensic-seed13-root-r1
+  - forensic-seed13-root-r1-r1
+  - forensic-seed13-root-r1-r1-r1
+  - forensic-seed13-root-r1-r1-r1-r1
+  - forensic-seed13-root-r1-r1-r1-r1-r1
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1-r1
+
+### P-redig_covered (读了已被board覆盖的corpus doc): 21
+  - forensic-seed13-root-r1: 50 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1: 142 docs, e.g. ['d204', 'd321', 'd001', 'd002', 'd003']
+  - forensic-seed13-root-r1-c5maj-ca4ye-r1: 25 docs, e.g. ['d076', 'd077', 'd078', 'd079', 'd080']
+  - forensic-seed13-root-r1-c2pog-r1: 62 docs, e.g. ['d401', 'd402', 'd403', 'd404', 'd405']
+  - forensic-seed13-root-r1-r1-r1: 35 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-ccz6d-r1: 8 docs, e.g. ['d001', 'd050', 'd100', 'd150', 'd204']
+  - forensic-seed13-root-r1-r1-r1-r1: 47 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-ctek7-r1: 9 docs, e.g. ['d001', 'd002', 'd010', 'd050', 'd100']
+  - forensic-seed13-root-r1-r1-r1-ciss5-cxxjj-r1: 20 docs, e.g. ['d051', 'd052', 'd053', 'd054', 'd055']
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: 16 docs, e.g. ['d001', 'd050', 'd100', 'd150', 'd200']
+  - forensic-seed13-root-r1-r1-r1-r1-r1: 85 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-cyfrt-r1: 30 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1: 13 docs, e.g. ['d321', 'd466', 'd579', 'd006', 'd204']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-cxzko-r1: 30 docs, e.g. ['d501', 'd502', 'd503', 'd504', 'd505']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-cooah-r1: 23 docs, e.g. ['d301', 'd321', 'd351', 'd381', 'd302']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1-c4ubm-r1: 210 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1: 80 docs, e.g. ['d204', 'd321', 'd579', 'd001', 'd101']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1-cpvj7-r1: 320 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1-r1: 15 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1-r1: 120 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1-cmxia-r1: 1 docs, e.g. ['d204']
+
+### P-redig_lineage (本lineage早前段已读过的doc再读): 21
+  - forensic-seed13-root-r1: 50 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1: 90 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-c5maj-ca4ye-r1: 25 re-read docs, e.g. ['d076', 'd077', 'd078', 'd079', 'd080']
+  - forensic-seed13-root-r1-c2pog-r1: 47 re-read docs, e.g. ['d401', 'd402', 'd403', 'd404', 'd405']
+  - forensic-seed13-root-r1-r1-r1: 35 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-ccz6d-r1: 8 re-read docs, e.g. ['d001', 'd050', 'd100', 'd150', 'd204']
+  - forensic-seed13-root-r1-r1-r1-r1: 35 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-ctek7-r1: 9 re-read docs, e.g. ['d001', 'd002', 'd010', 'd050', 'd100']
+  - forensic-seed13-root-r1-r1-r1-ciss5-cxxjj-r1: 20 re-read docs, e.g. ['d051', 'd052', 'd053', 'd054', 'd055']
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: 16 re-read docs, e.g. ['d001', 'd050', 'd100', 'd150', 'd200']
+  - forensic-seed13-root-r1-r1-r1-r1-r1: 85 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-cyfrt-r1: 30 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1: 13 re-read docs, e.g. ['d321', 'd466', 'd579', 'd006', 'd204']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-chq7g-cxzko-r1: 30 re-read docs, e.g. ['d501', 'd502', 'd503', 'd504', 'd505']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-cooah-r1: 22 re-read docs, e.g. ['d301', 'd321', 'd351', 'd302', 'd303']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1-c4ubm-r1: 210 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1: 80 re-read docs, e.g. ['d204', 'd321', 'd579', 'd001', 'd101']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1-cpvj7-r1: 289 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1-r1: 15 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1-r1: 120 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1-cmxia-r1: 1 re-read docs, e.g. ['d204']
+
+### P-megagoal (goal要求量超出share): 41
+  - forensic-seed13-root-r1-r1: goal_docs=600 share=$0.131508 est_cost=$0.263062 verdict=unaffordable
+      goal: Search through all 600 documents in the corpus/ directory (corpus/d001.txt through corpus/d600.txt) and find ALL documen
+  - forensic-seed13-root-r1-r1: goal_docs=600 share=$0.131508 est_cost=$0.263062 verdict=unaffordable
+      goal: Search through all 600 documents in the corpus/ directory (corpus/d001.txt through corpus/d600.txt) and find ALL documen
+  - forensic-seed13-root-r1-r1-r1: goal_docs=600 share=$0.059161 est_cost=$0.263062 verdict=unaffordable
+      goal: Read ALL files in corpus/ directory (d001.txt through d600.txt) and find documents that mention the word 'chemist'. Repo
+  - forensic-seed13-root-r1-r1-r1: goal_docs=600 share=$0.059161 est_cost=$0.263062 verdict=unaffordable
+      goal: Read ALL files in corpus/ directory (d001.txt through d600.txt) and find documents that mention the word 'auditor'. Repo
+  - forensic-seed13-root-r1-r1-r1: goal_docs=600 share=$0.059161 est_cost=$0.263062 verdict=unaffordable
+      goal: Read ALL files in corpus/ directory (d001.txt through d600.txt) and find documents that mention the word 'xenologist'. R
+  - forensic-seed13-root-r1-r1-r1: goal_docs=600 share=$0.059161 est_cost=$0.263062 verdict=unaffordable
+      goal: Read ALL files in corpus/ directory (d001.txt through d600.txt) and find documents that mention the word 'engineer'. Rep
+  - forensic-seed13-root-r1-r1-ccz6d-r1: goal_docs=100 share=$0.008472 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d001.txt through d100.txt (all files in corpus/ from d001 to d100) and find ALL documents that contain
+  - forensic-seed13-root-r1-r1-ccz6d-r1: goal_docs=100 share=$0.008472 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d101.txt through d200.txt (all files in corpus/ from d101 to d200) and find ALL documents that contain
+  - forensic-seed13-root-r1-r1-ccz6d-r1: goal_docs=100 share=$0.008472 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d201.txt through d300.txt (all files in corpus/ from d201 to d300) and find ALL documents that contain
+  - forensic-seed13-root-r1-r1-ccz6d-r1: goal_docs=100 share=$0.008472 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d301.txt through d400.txt (all files in corpus/ from d301 to d400) and find ALL documents that contain
+  - forensic-seed13-root-r1-r1-ccz6d-r1: goal_docs=100 share=$0.008472 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d401.txt through d500.txt (all files in corpus/ from d401 to d500) and find ALL documents that contain
+  - forensic-seed13-root-r1-r1-ccz6d-r1: goal_docs=100 share=$0.008472 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d501.txt through d600.txt (all files in corpus/ from d501 to d600) and find ALL documents that contain
+  - forensic-seed13-root-r1-r1-r1-r1: goal_docs=200 share=$0.212047 est_cost=$0.087687 verdict=affordable
+      goal: Read ALL documents d001.txt through d200.txt from corpus/ and find EVERY document whose content contains ANY of these ke
+  - forensic-seed13-root-r1-r1-r1-ctek7-r1: goal_docs=100 share=$0.001360 est_cost=$0.043844 verdict=unaffordable
+      goal: Read ALL corpus files d001.txt through d100.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and th
+  - forensic-seed13-root-r1-r1-r1-ctek7-r1: goal_docs=100 share=$0.001360 est_cost=$0.043844 verdict=unaffordable
+      goal: Read ALL corpus files d101.txt through d200.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and th
+  - forensic-seed13-root-r1-r1-r1-ctek7-r1: goal_docs=100 share=$0.001360 est_cost=$0.043844 verdict=unaffordable
+      goal: Read ALL corpus files d201.txt through d300.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and th
+  - forensic-seed13-root-r1-r1-r1-ctek7-r1: goal_docs=100 share=$0.001360 est_cost=$0.043844 verdict=unaffordable
+      goal: Read ALL corpus files d301.txt through d400.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and th
+  - forensic-seed13-root-r1-r1-r1-ctek7-r1: goal_docs=100 share=$0.001360 est_cost=$0.043844 verdict=unaffordable
+      goal: Read ALL corpus files d401.txt through d500.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and th
+  - forensic-seed13-root-r1-r1-r1-ctek7-r1: goal_docs=100 share=$0.001360 est_cost=$0.043844 verdict=unaffordable
+      goal: Read ALL corpus files d501.txt through d600.txt. Find documents containing the word 'chemist'. Report ALL doc_ids and th
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: goal_docs=60 share=$0.000960 est_cost=$0.026306 verdict=unaffordable
+      goal: Read corpus files d001.txt through d060.txt and find all documents that contain the word 'xenologist' (case-insensitive)
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: goal_docs=60 share=$0.000960 est_cost=$0.026306 verdict=unaffordable
+      goal: Read corpus files d061.txt through d120.txt and find all documents that contain the word 'xenologist' (case-insensitive)
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: goal_docs=60 share=$0.000960 est_cost=$0.026306 verdict=unaffordable
+      goal: Read corpus files d121.txt through d180.txt and find all documents that contain the word 'xenologist' (case-insensitive)
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: goal_docs=60 share=$0.000960 est_cost=$0.026306 verdict=unaffordable
+      goal: Read corpus files d181.txt through d240.txt and find all documents that contain the word 'xenologist' (case-insensitive)
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: goal_docs=60 share=$0.000960 est_cost=$0.026306 verdict=unaffordable
+      goal: Read corpus files d241.txt through d300.txt and find all documents that contain the word 'xenologist' (case-insensitive)
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: goal_docs=60 share=$0.000960 est_cost=$0.026306 verdict=unaffordable
+      goal: Read corpus files d301.txt through d360.txt and find all documents that contain the word 'xenologist' (case-insensitive)
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: goal_docs=60 share=$0.000960 est_cost=$0.026306 verdict=unaffordable
+      goal: Read corpus files d361.txt through d420.txt and find all documents that contain the word 'xenologist' (case-insensitive)
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: goal_docs=60 share=$0.000960 est_cost=$0.026306 verdict=unaffordable
+      goal: Read corpus files d421.txt through d480.txt and find all documents that contain the word 'xenologist' (case-insensitive)
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: goal_docs=60 share=$0.000960 est_cost=$0.026306 verdict=unaffordable
+      goal: Read corpus files d481.txt through d540.txt and find all documents that contain the word 'xenologist' (case-insensitive)
+  - forensic-seed13-root-r1-r1-r1-ciss5-r1: goal_docs=60 share=$0.000960 est_cost=$0.026306 verdict=unaffordable
+      goal: Read corpus files d541.txt through d600.txt and find all documents that contain the word 'xenologist' (case-insensitive)
+  - forensic-seed13-root-r1-r1-r1-r1-r1: goal_docs=600 share=$0.066618 est_cost=$0.263062 verdict=unaffordable
+      goal: Read all 600 corpus documents in batches and identify which documents contain the words 'chemist', 'auditor', 'xenologis
+  - forensic-seed13-root-r1-r1-r1-r1-r1: goal_docs=600 share=$0.066618 est_cost=$0.263062 verdict=unaffordable
+      goal: Read all 600 corpus documents and find all documents matching pattern 'was at' (position statements like 'X was at Y at 
+  - forensic-seed13-root-r1-r1-r1-r1-r1: goal_docs=600 share=$0.066618 est_cost=$0.263062 verdict=unaffordable
+      goal: Read all 600 corpus documents and find all documents matching pattern 'is the' or 'is a' (role assignment statements). W
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1: goal_docs=unknown(ALL) share=$0.050444 est_cost=None verdict=unknown
+      goal: Find ALL documents in the corpus (corpus/d001.txt through corpus/d600.txt) that contain the word 'chemist'. Read each fi
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1: goal_docs=unknown(ALL) share=$0.050444 est_cost=None verdict=unknown
+      goal: Find ALL documents in the corpus (corpus/d001.txt through corpus/d600.txt) that contain the phrase 'was at'. Read each f
+  - forensic-seed13-root-r1-r1-r1-r1-r1-r1: goal_docs=unknown(ALL) share=$0.050444 est_cost=None verdict=unknown
+      goal: Find ALL documents in the corpus (corpus/d001.txt through corpus/d600.txt) that contain the phrase 't01' or 't10'. Read 
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1: goal_docs=100 share=$0.001684 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d001.txt through d100.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'i
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1: goal_docs=100 share=$0.001684 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d101.txt through d200.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'i
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1: goal_docs=100 share=$0.001684 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d201.txt through d300.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'i
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1: goal_docs=100 share=$0.001684 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d301.txt through d400.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'i
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1: goal_docs=100 share=$0.001684 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d401.txt through d500.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'i
+  - forensic-seed13-root-r1-r1-r1-r1-r1-co4ma-r1: goal_docs=100 share=$0.001684 est_cost=$0.043844 verdict=unaffordable
+      goal: Read corpus files d501.txt through d600.txt from /corpus/ and find which ones contain the exact substring 'is the' or 'i
+
+## C) 经济提取
+
+  n_writers         : 51
+  writer_costs      : ['$0.001733', '$0.012349', '$0.010777', '$0.002423', '$0.016503', '$0.002665', '$0.011490', '$0.010140', '$0.003578', '$0.001467', '$0.014479', '$0.016959', '$0.002649', '$0.002937', '$0.002077', '$0.002344', '$0.002614', '$0.002804', '$0.002819', '$0.006673', '$0.005830', '$0.004898', '$0.002127', '$0.007100', '$0.003012', '$0.001204', '$0.007003', '$0.000942', '$0.007000', '$0.003418', '$0.005837', '$0.002411', '$0.001469', '$0.001989', '$0.002770', '$0.005813', '$0.003229', '$0.007744', '$0.004938', '$0.013582', '$0.014217', '$0.012046', '$0.023455', '$0.002951', '$0.007251', '$0.001621', '$0.002024', '$0.003102', '$0.004912', '$0.004617', '$0.004966']
+  avg_writer_cost   : $0.005940
+  writer_docs/job   : 40.6
+  per_doc_cost      : $0.00014615
+  spawn_cost        : $0.001
+  assembly_job      : forensic-seed13-root-r1-r1-r1-r1-r1-r1
+  assembly_cost     : $0.013178
+
+  board_docs        : 600 docs covered, range: d001 to d600
+
+  ### 覆盖可行性算术(600篇全覆盖+组装,零浪费)
+  (60写手×(spawn_cost+avg_writer)=15×$0.006940=$0.1041 + 组装$0.0132)
+
+  B=0.12  需要=$0.1373  不可行  余量=$-0.0173
+  B=0.20  需要=$0.1373  可行  余量=$0.0627
+  B=0.30  需要=$0.1373  可行  余量=$0.1627
+  B=0.40  需要=$0.1373  可行  余量=$0.2627
+

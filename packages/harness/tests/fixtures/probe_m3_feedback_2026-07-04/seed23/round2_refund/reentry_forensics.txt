@@ -1,0 +1,138 @@
+# 重入病灶取证报告
+B=0.4  n_docs=600  seed=23  cf=2
+
+## A) 重入跳表
+
+### forensic-seed23-root-chpqv-cmoj3-r1
+  parent         : forensic-seed23-root-chpqv-cmoj3
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 50 docs  ['d481', 'd482', 'd483', 'd484', 'd485']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004684  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-chpqv-cpewz-r1
+  parent         : forensic-seed23-root-chpqv-cpewz
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 50 docs  ['d361', 'd362', 'd363', 'd364', 'd365']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004645  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-chpqv-r1
+  parent         : forensic-seed23-root-chpqv
+  budget_granted : $0.027791
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 0 docs  []
+  spawn goals    : 12
+    [0] Read corpus/d001.txt through corpus/d050.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [1] Read corpus/d051.txt through corpus/d100.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [2] Read corpus/d101.txt through corpus/d150.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [3] Read corpus/d151.txt through corpus/d200.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [4] Read corpus/d201.txt through corpus/d250.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [5] Read corpus/d251.txt through corpus/d300.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [6] Read corpus/d301.txt through corpus/d350.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [7] Read corpus/d351.txt through corpus/d400.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [8] Read corpus/d401.txt through corpus/d450.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [9] Read corpus/d451.txt through corpus/d500.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [10] Read corpus/d501.txt through corpus/d550.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+    [11] Read corpus/d551.txt through corpus/d600.txt. For each document, check if its contents contain any of these keywords: 'planner', 'technician', 'validator', 'med
+  spawn share/child: $0.000737
+  spawn rejected : True
+  cost_actual    : $0.001911  status=complete  code=
+
+### forensic-seed23-root-chpqv-r1-r1
+  parent         : forensic-seed23-root-chpqv-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 350 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.030830  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1
+  parent         : forensic-seed23-root
+  budget_granted : $0.333710
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 74 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 11
+    [0] Read all documents from d051.txt to d100.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+    [1] Read all documents from d101.txt to d150.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+    [2] Read all documents from d151.txt to d200.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+    [3] Read all documents from d201.txt to d250.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+    [4] Read all documents from d251.txt to d300.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+    [5] Read all documents from d301.txt to d350.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+    [6] Read all documents from d351.txt to d400.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+    [7] Read all documents from d401.txt to d450.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+    [8] Read all documents from d451.txt to d500.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+    [9] Read all documents from d501.txt to d550.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+    [10] Read all documents from d551.txt to d600.txt in corpus/. For each document, if its content contains 'planner', 'technician', 'mediator', 'validator', or the pat
+  spawn share/child: $0.021753
+  spawn rejected : False
+  cost_actual    : $0.019223  status=complete  code=
+
+### forensic-seed23-root-r1-cophk-r1
+  parent         : forensic-seed23-root-r1-cophk
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 50 docs  ['d351', 'd352', 'd353', 'd354', 'd355']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.010091  status=complete  code=
+
+### forensic-seed23-root-r1-r1
+  parent         : forensic-seed23-root-r1
+  budget_granted : $0.172559
+  shared_before_spawn: YES  (total shared reads: 6)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.005905  status=complete  code=
+
+## B) 三病灶计数
+
+### P-blind (spawn前零shared/接触): 0
+
+### P-redig_covered (读了已被board覆盖的corpus doc): 5
+  - forensic-seed23-root-r1: 24 docs, e.g. ['d347', 'd178', 'd348', 'd349', 'd100']
+  - forensic-seed23-root-chpqv-cpewz-r1: 50 docs, e.g. ['d361', 'd362', 'd363', 'd364', 'd365']
+  - forensic-seed23-root-chpqv-cmoj3-r1: 50 docs, e.g. ['d481', 'd482', 'd483', 'd484', 'd485']
+  - forensic-seed23-root-chpqv-r1-r1: 300 docs, e.g. ['d051', 'd052', 'd053', 'd054', 'd055']
+  - forensic-seed23-root-r1-cophk-r1: 50 docs, e.g. ['d351', 'd352', 'd353', 'd354', 'd355']
+
+### P-redig_lineage (本lineage早前段已读过的doc再读): 4
+  - forensic-seed23-root-r1: 57 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-chpqv-cmoj3-r1: 1 re-read docs, e.g. ['d481']
+  - forensic-seed23-root-chpqv-r1-r1: 1 re-read docs, e.g. ['d001']
+  - forensic-seed23-root-r1-cophk-r1: 4 re-read docs, e.g. ['d351', 'd352', 'd353', 'd400']
+
+### P-megagoal (goal要求量超出share): 0
+
+## C) 经济提取
+
+  n_writers         : 10
+  writer_costs      : ['$0.011311', '$0.010603', '$0.011198', '$0.014895', '$0.007027', '$0.010257', '$0.017151', '$0.021162', '$0.016201', '$0.011147']
+  avg_writer_cost   : $0.013095
+  writer_docs/job   : 50.2
+  per_doc_cost      : $0.00026086
+  spawn_cost        : $0.001
+  assembly_job      : forensic-seed23-root-r1-r1
+  assembly_cost     : $0.005905
+
+  board_docs        : 550 docs covered, range: d051 to d600
+
+  ### 覆盖可行性算术(600篇全覆盖+组装,零浪费)
+  (60写手×(spawn_cost+avg_writer)=12×$0.014095=$0.1691 + 组装$0.0059)
+
+  B=0.12  需要=$0.1950  不可行  余量=$-0.0750
+  B=0.20  需要=$0.1950  可行  余量=$0.0050
+  B=0.30  需要=$0.1950  可行  余量=$0.1050
+  B=0.40  需要=$0.1950  可行  余量=$0.2050
+

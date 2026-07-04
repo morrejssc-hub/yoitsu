@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/probe_m3_feedback_2026-07-04/seed17/round1_refund
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=82, spawn_requests=286)
+  jobs / tree_depth  : 83 / 9
+  children→shared    : 6
+  shared read back   : True
+  convention intent  : True  (writers=18, templates={'shared/batch_N_N.json': 19, 'shared/role_and_time_data.json': 1, 'shared/name_search_data.json': 1, 'shared/mid_range_data.json': 1, 'shared/batch_N.json': 6, 'shared/batchN_partN.json': 10, 'shared/search_N.json': 4, 'shared/search_N_N.json': 12, 'shared/search_N_partN.json': 21, 'shared/search_batch_N_N.json': 7, 'shared/search_N_batch_N_N.json': 7, 'shared/search_dN_N.json': 6, 'shared/result_batch_N_N.json': 10, 'shared/range_N_N.json': 4, 'shared/dN_dN_results.json': 1, 'shared/batch_N_results.json': 12})
+  spawn rejected jobs: 24  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.993
+  write_graph_density: 0.020
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 6
+  board_mode         : False
+  key_templates      : {'name_search_data.json': 1, 'batch_2.json': 1, 'batch_1.json': 1, 'mid_range_data.json': 1, 'search_006_050.json': 1, 'search_3_part1.json': 1}

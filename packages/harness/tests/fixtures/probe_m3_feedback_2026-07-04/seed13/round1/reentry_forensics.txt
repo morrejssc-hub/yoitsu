@@ -1,0 +1,219 @@
+# 重入病灶取证报告
+B=0.4  n_docs=600  seed=13  cf=2
+
+## A) 重入跳表
+
+### forensic-seed13-root-cdcl6-cnbb3-r1
+  parent         : forensic-seed13-root-cdcl6-cnbb3
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 50 docs  ['d101', 'd102', 'd103', 'd104', 'd105']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.008296  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-cdcl6-r1
+  parent         : forensic-seed13-root-cdcl6
+  budget_granted : $0.036504
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 150 docs  ['d101', 'd102', 'd103', 'd104', 'd105']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.035773  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-chh2p-chrnk-r1
+  parent         : forensic-seed13-root-chh2p-chrnk
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 50 docs  ['d451', 'd452', 'd453', 'd454', 'd455']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.009690  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-chh2p-cjtz4-r1
+  parent         : forensic-seed13-root-chh2p-cjtz4
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 50 docs  ['d201', 'd202', 'd203', 'd204', 'd205']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.006910  status=complete  code=
+
+### forensic-seed13-root-chh2p-cyavr-r1
+  parent         : forensic-seed13-root-chh2p-cyavr
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 50 docs  ['d551', 'd552', 'd553', 'd554', 'd555']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.008751  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-chh2p-r1
+  parent         : forensic-seed13-root-chh2p
+  budget_granted : $0.036728
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 104 docs  ['d272', 'd321', 'd272', 'd321', 'd451']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.020020  status=complete  code=
+
+### forensic-seed13-root-r1
+  parent         : forensic-seed13-root
+  budget_granted : $0.099570
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 15 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 4
+    [0] Search all documents in corpus/ to find which person is the CHEMIST. Look for documents that explicitly state someone is a chemist, or associate a name with the
+    [1] Search all documents in corpus/ to find which person is the AUDITOR. Look for documents that explicitly state someone is an auditor, or associate a name with th
+    [2] Search all documents in corpus/ to find which person is the XENOLOGIST. Look for documents that explicitly state someone is a xenologist, or associate a name wi
+    [3] Search all documents in corpus/ to find which person is the ENGINEER. Look for documents that explicitly state someone is an engineer, or associate a name with 
+  spawn share/child: $0.017669
+  spawn rejected : False
+  cost_actual    : $0.003900  status=complete  code=
+
+### forensic-seed13-root-r1-c7g6g-r1
+  parent         : forensic-seed13-root-r1-c7g6g
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 30 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 3
+    [0] Search through corpus files d001.txt to d200.txt (in the ./corpus/ directory) for any mention of 'xenologist' or 'XENOLOGIST'. Read every file and report the do
+    [1] Search through corpus files d201.txt to d400.txt (in the ./corpus/ directory) for any mention of 'xenologist' or 'XENOLOGIST'. Read every file and report the do
+    [2] Search through corpus files d401.txt to d600.txt (in the ./corpus/ directory) for any mention of 'xenologist' or 'XENOLOGIST'. Read every file and report the do
+  spawn share/child: n/a
+  spawn rejected : True
+  cost_actual    : $0.006836  status=complete  code=
+
+### forensic-seed13-root-r1-c7g6g-r1-r1
+  parent         : forensic-seed13-root-r1-c7g6g-r1
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 101 docs  ['d001', 'd001', 'd002', 'd003', 'd004']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.017181  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-chrcx-r1
+  parent         : forensic-seed13-root-r1-chrcx
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 110 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.018149  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-cp5zf-r1
+  parent         : forensic-seed13-root-r1-cp5zf
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 110 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.017277  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-cs7u6-r1
+  parent         : forensic-seed13-root-r1-cs7u6
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 100 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.018951  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1
+  parent         : forensic-seed13-root-r1
+  budget_granted : $0.023918
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 25 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 4
+    [0] Read all documents in corpus/ (d001.txt through d150.txt). Search for any document that mentions the roles 'chemist', 'auditor', 'xenologist', or 'engineer'. Al
+    [1] Read all documents in corpus/ (d151.txt through d300.txt). Search for any document that mentions the roles 'chemist', 'auditor', 'xenologist', or 'engineer'. Al
+    [2] Read all documents in corpus/ (d301.txt through d450.txt). Search for any document that mentions the roles 'chemist', 'auditor', 'xenologist', or 'engineer'. Al
+    [3] Read all documents in corpus/ (d451.txt through d600.txt). Search for any document that mentions the roles 'chemist', 'auditor', 'xenologist', or 'engineer'. Al
+  spawn share/child: $0.003485
+  spawn rejected : False
+  cost_actual    : $0.006066  status=complete  code=
+
+### forensic-seed13-root-r1-r1-cqfyq-r1
+  parent         : forensic-seed13-root-r1-r1-cqfyq
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 10 docs  ['d301', 'd302', 'd303', 'd304', 'd305']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.003739  status=partial  code=budget_exhausted
+
+### forensic-seed13-root-r1-r1-r1
+  parent         : forensic-seed13-root-r1-r1
+  budget_granted : $0.004463
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 35 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004537  status=partial  code=budget_exhausted
+
+## B) 三病灶计数
+
+### P-blind (spawn前零shared/接触): 2
+  - forensic-seed13-root-r1
+  - forensic-seed13-root-r1-r1
+
+### P-redig_covered (读了已被board覆盖的corpus doc): 0
+
+### P-redig_lineage (本lineage早前段已读过的doc再读): 11
+  - forensic-seed13-root-r1: 5 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-chh2p-chrnk-r1: 5 re-read docs, e.g. ['d451', 'd452', 'd453', 'd454', 'd455']
+  - forensic-seed13-root-cdcl6-cnbb3-r1: 1 re-read docs, e.g. ['d101']
+  - forensic-seed13-root-r1-cp5zf-r1: 15 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-c7g6g-r1: 30 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-cs7u6-r1: 100 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-c7g6g-r1-r1: 101 re-read docs, e.g. ['d001', 'd001', 'd002', 'd003', 'd004']
+  - forensic-seed13-root-r1-chrcx-r1: 105 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1: 25 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed13-root-r1-r1-cqfyq-r1: 1 re-read docs, e.g. ['d301']
+  - forensic-seed13-root-r1-r1-r1: 35 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+
+### P-megagoal (goal要求量超出share): 8
+  - forensic-seed13-root-r1: goal_docs=600 share=$0.017669 est_cost=None verdict=unknown
+      goal: Search all documents in corpus/ to find which person is the CHEMIST. Look for documents that explicitly state someone is
+  - forensic-seed13-root-r1: goal_docs=600 share=$0.017669 est_cost=None verdict=unknown
+      goal: Search all documents in corpus/ to find which person is the AUDITOR. Look for documents that explicitly state someone is
+  - forensic-seed13-root-r1: goal_docs=600 share=$0.017669 est_cost=None verdict=unknown
+      goal: Search all documents in corpus/ to find which person is the XENOLOGIST. Look for documents that explicitly state someone
+  - forensic-seed13-root-r1: goal_docs=600 share=$0.017669 est_cost=None verdict=unknown
+      goal: Search all documents in corpus/ to find which person is the ENGINEER. Look for documents that explicitly state someone i
+  - forensic-seed13-root-r1-r1: goal_docs=150 share=$0.003485 est_cost=None verdict=unknown
+      goal: Read all documents in corpus/ (d001.txt through d150.txt). Search for any document that mentions the roles 'chemist', 'a
+  - forensic-seed13-root-r1-r1: goal_docs=150 share=$0.003485 est_cost=None verdict=unknown
+      goal: Read all documents in corpus/ (d151.txt through d300.txt). Search for any document that mentions the roles 'chemist', 'a
+  - forensic-seed13-root-r1-r1: goal_docs=150 share=$0.003485 est_cost=None verdict=unknown
+      goal: Read all documents in corpus/ (d301.txt through d450.txt). Search for any document that mentions the roles 'chemist', 'a
+  - forensic-seed13-root-r1-r1: goal_docs=150 share=$0.003485 est_cost=None verdict=unknown
+      goal: Read all documents in corpus/ (d451.txt through d600.txt). Search for any document that mentions the roles 'chemist', 'a
+
+## C) 经济提取
+
+  n_writers         : 0
+  writer_costs      : []
+  avg_writer_cost   : $0.000000
+  writer_docs/job   : 10.0
+  per_doc_cost      : $0.00000000
+  spawn_cost        : $0.001
+  assembly_job      : forensic-seed13-root-chh2p-cjtz4-r1
+  assembly_cost     : $0.006910
+
+  board_docs        : 0 docs covered, range: none
+
+

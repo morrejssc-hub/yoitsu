@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/probe_m3_feedback_2026-07-04/seed23/round2_refund
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=32, spawn_requests=54)
+  jobs / tree_depth  : 33 / 3
+  children→shared    : 11
+  shared read back   : True
+  convention intent  : True  (writers=6, templates={'shared/batchN.json': 10, 'shared/batchN_partN.json': 12, 'shared/search_N_N.txt': 11, 'shared/results_N_N.json': 12, 'shared/batchN.txt': 5})
+  spawn rejected jobs: 4  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.950
+  write_graph_density: 0.018
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 11
+  board_mode         : False
+  key_templates      : {'search_101_150.txt': 1, 'search_051_100.txt': 1, 'search_151_200.txt': 1, 'search_251_300.txt': 1, 'search_201_250.txt': 1, 'search_301_350.txt': 1, 'search_351_400.txt': 1, 'search_401_450.txt': 1, 'search_501_550.txt': 1, 'search_551_600.txt': 1, 'search_451_500.txt': 1}

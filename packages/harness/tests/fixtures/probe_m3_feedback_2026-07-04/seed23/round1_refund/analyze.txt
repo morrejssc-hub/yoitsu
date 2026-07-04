@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/probe_m3_feedback_2026-07-04/seed23/round1_refund
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=133, spawn_requests=191)
+  jobs / tree_depth  : 134 / 7
+  children→shared    : 44
+  shared read back   : True
+  convention intent  : True  (writers=15, templates={'shared/groupN.txt': 10, 'shared/range_dN_dN.json': 2, 'shared/javier_yusuf_locations.json': 1, 'shared/dN_result.txt': 10, 'shared/dN_dN_results.json': 30, 'shared/batch_N_N.json': 16, 'shared/batchN_results.json': 34, 'shared/': 1, 'shared/dN_dN.json': 10})
+  spawn rejected jobs: 13  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.998
+  write_graph_density: 0.091
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 44
+  board_mode         : False
+  key_templates      : {'group2.txt': 1, 'group1.txt': 1, 'group3.txt': 1, 'group4.txt': 1, 'group6.txt': 1, 'group5.txt': 1, 'group7.txt': 1, 'group8.txt': 1, 'group9.txt': 1, 'd001_result.txt': 1, 'd002_result.txt': 1, 'd003_result.txt': 1, 'd004_result.txt': 1, 'd005_result.txt': 1, 'd006_result.txt': 1, 'd008_result.txt': 1, 'd007_result.txt': 1, 'd009_result.txt': 1, 'd010_result.txt': 1, 'd381_d400_results.json': 1, 'batch_001_060.json': 1, 'batch_061_120.json': 1, 'batch_121_180.json': 1, 'batch_181_240.json': 1, 'range_d001_d090.json': 1, 'batch_241_300.json': 1, 'batch_361_420.json': 1, 'batch_541_600.json': 1, 'batch_421_480.json': 1, 'd311_d320_results.json': 1, 'd341_d350_results.json': 1, 'd351_d360_results.json': 1, 'd371_d380_results.json': 1, 'batch1_results.json': 1, 'batch3_results.json': 1, 'batch4_results.json': 1, 'range_d301_d400.json': 1, 'batch7_results.json': 1, 'batch8_results.json': 1, 'batch9_results.json': 1, 'batch11_results.json': 1, 'batch10_results.json': 1, 'batch_201_250.json': 1, 'batch12_results.json': 1}

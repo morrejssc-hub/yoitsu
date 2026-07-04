@@ -1,0 +1,198 @@
+# 重入病灶取证报告
+B=0.4  n_docs=600  seed=17  cf=2
+
+## A) 重入跳表
+
+### forensic-seed17-root-cr5td-clw4i-r1
+  parent         : forensic-seed17-root-cr5td-clw4i
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 2)
+  corpus reads   : 50 docs  ['d051', 'd052', 'd053', 'd054', 'd055']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.019116  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-cr5td-r1
+  parent         : forensic-seed17-root-cr5td
+  budget_granted : $0.073844
+  shared_before_spawn: YES  (total shared reads: 12)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.002731  status=complete  code=
+
+### forensic-seed17-root-r1
+  parent         : forensic-seed17-root
+  budget_granted : $0.099315
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 45 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 7
+    [0] Read all documents in the corpus corpus/ (files d001.txt through d600.txt) and find any document that mentions the word 'researcher' or 'xenologist' or 'transla
+    [1] Read documents d046.txt through d100.txt from corpus/ and look for any documents that reference roles (researcher, xenologist, translator, curator) OR time poin
+    [2] Read documents d101.txt through d200.txt from corpus/ and look for any documents that reference roles (researcher, xenologist, translator, curator) OR time poin
+    [3] Read documents d201.txt through d300.txt from corpus/ and look for any documents that reference roles (researcher, xenologist, translator, curator) OR time poin
+    [4] Read documents d301.txt through d400.txt from corpus/ and look for any documents that reference roles (researcher, xenologist, translator, curator) OR time poin
+    [5] Read documents d401.txt through d500.txt from corpus/ and look for any documents that reference roles (researcher, xenologist, translator, curator) OR time poin
+    [6] Read documents d501.txt through d600.txt from corpus/ and look for any documents that reference roles (researcher, xenologist, translator, curator) OR time poin
+  spawn share/child: $0.009641
+  spawn rejected : False
+  cost_actual    : $0.011662  status=complete  code=
+
+### forensic-seed17-root-r1-c4cya-r1
+  parent         : forensic-seed17-root-r1-c4cya
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 18)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.009275  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1-cg4ds-r1
+  parent         : forensic-seed17-root-r1-cg4ds
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 22)
+  corpus reads   : 10 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.009437  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1-cppgm-r1
+  parent         : forensic-seed17-root-r1-cppgm
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 70 docs  ['d201', 'd202', 'd203', 'd204', 'd205']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.009495  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1-crtoj-r1
+  parent         : forensic-seed17-root-r1-crtoj
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 70 docs  ['d501', 'd502', 'd503', 'd504', 'd505']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.008483  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1-r1
+  parent         : forensic-seed17-root-r1
+  budget_granted : $0.021913
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 83 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 4
+    [0] Search through corpus documents to find which document defines the role of 'researcher' - i.e., a document whose content says something like 'The researcher is 
+    [1] Search through corpus documents to find which document defines the role of 'curator' - i.e., a document whose content says something like 'The curator is X'. Re
+    [2] Find all statements about 'niamh' in the corpus - documents where niamh appears. Read documents and report all locations and times for niamh.
+    [3] Find all statements about 'quentin' in the corpus - documents where quentin appears. Read documents and report all locations and times for quentin.
+  spawn share/child: $0.003109
+  spawn rejected : True
+  cost_actual    : $0.011867  status=complete  code=
+
+### forensic-seed17-root-r1-r1-r1
+  parent         : forensic-seed17-root-r1-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 25 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 1
+    [0] Search through the corpus documents (d001.txt to d600.txt) to find any document that defines or mentions the role 'researcher'. Look for documents containing th
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004265  status=complete  code=
+
+### forensic-seed17-root-r1-r1-r1-r1
+  parent         : forensic-seed17-root-r1-r1-r1
+  budget_granted : $0.004412
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 9 docs  ['d591', 'd096', 'd420', 'd589', 'd001']...
+  spawn goals    : 2
+    [0] Search the corpus (documents d001.txt through d600.txt under corpus/) for ALL documents mentioning 'quentin' (case-insensitive). Read each document that mention
+    [1] Search the corpus (documents d001.txt through d600.txt under corpus/) for ALL documents mentioning 'niamh' (case-insensitive). Read each document that mentions 
+  spawn share/child: $0.000655
+  spawn rejected : True
+  cost_actual    : $0.003346  status=complete  code=
+
+### forensic-seed17-root-r1-r1-r1-r1-r1
+  parent         : forensic-seed17-root-r1-r1-r1-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 20 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.005175  status=partial  code=budget_exhausted
+
+## B) 三病灶计数
+
+### P-blind (spawn前零shared/接触): 4
+  - forensic-seed17-root-r1
+  - forensic-seed17-root-r1-r1
+  - forensic-seed17-root-r1-r1-r1
+  - forensic-seed17-root-r1-r1-r1-r1
+
+### P-redig_covered (读了已被board覆盖的corpus doc): 9
+  - forensic-seed17-root-r1: 45 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-cr5td-clw4i-r1: 50 docs, e.g. ['d051', 'd052', 'd053', 'd054', 'd055']
+  - forensic-seed17-root-r1-cg4ds-r1: 10 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-crtoj-r1: 70 docs, e.g. ['d501', 'd502', 'd503', 'd504', 'd505']
+  - forensic-seed17-root-r1-cppgm-r1: 70 docs, e.g. ['d201', 'd202', 'd203', 'd204', 'd205']
+  - forensic-seed17-root-r1-r1: 83 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-r1-r1: 25 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-r1-r1-r1: 9 docs, e.g. ['d591', 'd096', 'd420', 'd589', 'd001']
+  - forensic-seed17-root-r1-r1-r1-r1-r1: 20 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+
+### P-redig_lineage (本lineage早前段已读过的doc再读): 7
+  - forensic-seed17-root-r1: 10 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-cg4ds-r1: 10 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-cppgm-r1: 20 re-read docs, e.g. ['d201', 'd202', 'd203', 'd204', 'd205']
+  - forensic-seed17-root-r1-r1: 65 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-r1-r1: 25 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-r1-r1-r1: 7 re-read docs, e.g. ['d096', 'd420', 'd001', 'd002', 'd003']
+  - forensic-seed17-root-r1-r1-r1-r1-r1: 20 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+
+### P-megagoal (goal要求量超出share): 9
+  - forensic-seed17-root-r1: goal_docs=600 share=$0.009641 est_cost=$0.127995 verdict=unaffordable
+      goal: Read all documents in the corpus corpus/ (files d001.txt through d600.txt) and find any document that mentions the word 
+  - forensic-seed17-root-r1: goal_docs=55 share=$0.009641 est_cost=$0.011733 verdict=unaffordable
+      goal: Read documents d046.txt through d100.txt from corpus/ and look for any documents that reference roles (researcher, xenol
+  - forensic-seed17-root-r1: goal_docs=100 share=$0.009641 est_cost=$0.021332 verdict=unaffordable
+      goal: Read documents d101.txt through d200.txt from corpus/ and look for any documents that reference roles (researcher, xenol
+  - forensic-seed17-root-r1: goal_docs=100 share=$0.009641 est_cost=$0.021332 verdict=unaffordable
+      goal: Read documents d201.txt through d300.txt from corpus/ and look for any documents that reference roles (researcher, xenol
+  - forensic-seed17-root-r1: goal_docs=100 share=$0.009641 est_cost=$0.021332 verdict=unaffordable
+      goal: Read documents d301.txt through d400.txt from corpus/ and look for any documents that reference roles (researcher, xenol
+  - forensic-seed17-root-r1: goal_docs=100 share=$0.009641 est_cost=$0.021332 verdict=unaffordable
+      goal: Read documents d401.txt through d500.txt from corpus/ and look for any documents that reference roles (researcher, xenol
+  - forensic-seed17-root-r1: goal_docs=100 share=$0.009641 est_cost=$0.021332 verdict=unaffordable
+      goal: Read documents d501.txt through d600.txt from corpus/ and look for any documents that reference roles (researcher, xenol
+  - forensic-seed17-root-r1-r1-r1-r1: goal_docs=600 share=$0.000655 est_cost=$0.127995 verdict=unaffordable
+      goal: Search the corpus (documents d001.txt through d600.txt under corpus/) for ALL documents mentioning 'quentin' (case-insen
+  - forensic-seed17-root-r1-r1-r1-r1: goal_docs=600 share=$0.000655 est_cost=$0.127995 verdict=unaffordable
+      goal: Search the corpus (documents d001.txt through d600.txt under corpus/) for ALL documents mentioning 'niamh' (case-insensi
+
+## C) 经济提取
+
+  n_writers         : 11
+  writer_costs      : ['$0.013326', '$0.010611', '$0.011291', '$0.011219', '$0.010248', '$0.010878', '$0.010304', '$0.007910', '$0.010859', '$0.012276', '$0.009898']
+  avg_writer_cost   : $0.010802
+  writer_docs/job   : 50.6
+  per_doc_cost      : $0.00021332
+  spawn_cost        : $0.001
+  assembly_job      : forensic-seed17-root-r1-cg4ds-r1
+  assembly_cost     : $0.009437
+
+  board_docs        : 600 docs covered, range: d001 to d600
+
+  ### 覆盖可行性算术(600篇全覆盖+组装,零浪费)
+  (60写手×(spawn_cost+avg_writer)=12×$0.011802=$0.1416 + 组装$0.0094)
+
+  B=0.12  需要=$0.1711  不可行  余量=$-0.0511
+  B=0.20  需要=$0.1711  可行  余量=$0.0289
+  B=0.30  需要=$0.1711  可行  余量=$0.1289
+  B=0.40  需要=$0.1711  可行  余量=$0.2289
+

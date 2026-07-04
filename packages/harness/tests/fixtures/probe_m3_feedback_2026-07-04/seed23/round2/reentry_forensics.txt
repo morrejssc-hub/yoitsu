@@ -1,0 +1,134 @@
+# 重入病灶取证报告
+B=0.4  n_docs=600  seed=23  cf=2
+
+## A) 重入跳表
+
+### forensic-seed23-root-r1
+  parent         : forensic-seed23-root
+  budget_granted : $0.094743
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 62 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 4
+    [0] Read ALL documents from d001.txt to d150.txt in the corpus/ directory. For each document, extract its content and check if it contains ANY of these words: 'plan
+    [1] Read ALL documents from d151.txt to d300.txt in the corpus/ directory. For each document, extract its content and check if it contains ANY of these words: 'plan
+    [2] Read ALL documents from d301.txt to d450.txt in the corpus/ directory. For each document, extract its content and check if it contains ANY of these words: 'plan
+    [3] Read ALL documents from d451.txt to d600.txt in the corpus/ directory. For each document, extract its content and check if it contains ANY of these words: 'plan
+  spawn share/child: $0.016764
+  spawn rejected : False
+  cost_actual    : $0.013409  status=complete  code=
+
+### forensic-seed23-root-r1-cbu2m-r1
+  parent         : forensic-seed23-root-r1-cbu2m
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 70 docs  ['d451', 'd452', 'd453', 'd454', 'd455']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.016287  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-cd7qi-r1
+  parent         : forensic-seed23-root-r1-cd7qi
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 80 docs  ['d301', 'd302', 'd303', 'd304', 'd305']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.014678  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-cfezo-r1
+  parent         : forensic-seed23-root-r1-cfezo
+  budget_granted : $0.000100
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.000295  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1
+  parent         : forensic-seed23-root-r1
+  budget_granted : $0.020334
+  shared_before_spawn: YES  (total shared reads: 2)
+  corpus reads   : 11 docs  ['d100', 'd200', 'd300', 'd400', 'd500']...
+  spawn goals    : 6
+    [0] Read documents d001.txt through d100.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'validator', 'mediator' (role assignments lik
+    [1] Read documents d101.txt through d200.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'validator', 'mediator' (role assignments lik
+    [2] Read documents d201.txt through d300.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'validator', 'mediator' (role assignments lik
+    [3] Read documents d301.txt through d400.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'validator', 'mediator' (role assignments lik
+    [4] Read documents d401.txt through d500.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'validator', 'mediator' (role assignments lik
+    [5] Read documents d501.txt through d600.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'validator', 'mediator' (role assignments lik
+  spawn share/child: $0.001542
+  spawn rejected : True
+  cost_actual    : $0.004950  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1
+  parent         : forensic-seed23-root-r1-r1
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 5)
+  corpus reads   : 62 docs  ['d001', 'd002', 'd051', 'd100', 'd150']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.022278  status=partial  code=budget_exhausted
+
+## B) 三病灶计数
+
+### P-blind (spawn前零shared/接触): 0
+
+### P-redig_covered (读了已被board覆盖的corpus doc): 3
+  - forensic-seed23-root-r1: 52 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1: 3 docs, e.g. ['d050', 'd125', 'd150']
+  - forensic-seed23-root-r1-r1-r1: 8 docs, e.g. ['d001', 'd002', 'd150', 'd101', 'd110']
+
+### P-redig_lineage (本lineage早前段已读过的doc再读): 5
+  - forensic-seed23-root-r1: 52 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-cd7qi-r1: 21 re-read docs, e.g. ['d301', 'd302', 'd303', 'd304', 'd305']
+  - forensic-seed23-root-r1-cbu2m-r1: 31 re-read docs, e.g. ['d451', 'd452', 'd453', 'd454', 'd455']
+  - forensic-seed23-root-r1-r1: 10 re-read docs, e.g. ['d100', 'd200', 'd300', 'd400', 'd500']
+  - forensic-seed23-root-r1-r1-r1: 48 re-read docs, e.g. ['d001', 'd002', 'd051', 'd100', 'd150']
+
+### P-megagoal (goal要求量超出share): 10
+  - forensic-seed23-root-r1: goal_docs=unknown(ALL) share=$0.016764 est_cost=None verdict=unknown
+      goal: Read ALL documents from d001.txt to d150.txt in the corpus/ directory. For each document, extract its content and check 
+  - forensic-seed23-root-r1: goal_docs=unknown(ALL) share=$0.016764 est_cost=None verdict=unknown
+      goal: Read ALL documents from d151.txt to d300.txt in the corpus/ directory. For each document, extract its content and check 
+  - forensic-seed23-root-r1: goal_docs=unknown(ALL) share=$0.016764 est_cost=None verdict=unknown
+      goal: Read ALL documents from d301.txt to d450.txt in the corpus/ directory. For each document, extract its content and check 
+  - forensic-seed23-root-r1: goal_docs=unknown(ALL) share=$0.016764 est_cost=None verdict=unknown
+      goal: Read ALL documents from d451.txt to d600.txt in the corpus/ directory. For each document, extract its content and check 
+  - forensic-seed23-root-r1-r1: goal_docs=100 share=$0.001542 est_cost=$0.031424 verdict=unaffordable
+      goal: Read documents d001.txt through d100.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'vali
+  - forensic-seed23-root-r1-r1: goal_docs=100 share=$0.001542 est_cost=$0.031424 verdict=unaffordable
+      goal: Read documents d101.txt through d200.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'vali
+  - forensic-seed23-root-r1-r1: goal_docs=100 share=$0.001542 est_cost=$0.031424 verdict=unaffordable
+      goal: Read documents d201.txt through d300.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'vali
+  - forensic-seed23-root-r1-r1: goal_docs=100 share=$0.001542 est_cost=$0.031424 verdict=unaffordable
+      goal: Read documents d301.txt through d400.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'vali
+  - forensic-seed23-root-r1-r1: goal_docs=100 share=$0.001542 est_cost=$0.031424 verdict=unaffordable
+      goal: Read documents d401.txt through d500.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'vali
+  - forensic-seed23-root-r1-r1: goal_docs=100 share=$0.001542 est_cost=$0.031424 verdict=unaffordable
+      goal: Read documents d501.txt through d600.txt in corpus/. Look for: 1) Any document mentioning 'planner', 'technician', 'vali
+
+## C) 经济提取
+
+  n_writers         : 4
+  writer_costs      : ['$0.007669', '$0.007629', '$0.007969', '$0.008157']
+  avg_writer_cost   : $0.007856
+  writer_docs/job   : 25.0
+  per_doc_cost      : $0.00031424
+  spawn_cost        : $0.001
+  assembly_job      : forensic-seed23-root-r1-r1-r1
+  assembly_cost     : $0.022278
+
+  board_docs        : 100 docs covered, range: d001 to d150
+
+  ### 覆盖可行性算术(600篇全覆盖+组装,零浪费)
+  (60写手×(spawn_cost+avg_writer)=24×$0.008856=$0.2125 + 组装$0.0223)
+
+  B=0.12  需要=$0.2548  不可行  余量=$-0.1348
+  B=0.20  需要=$0.2548  不可行  余量=$-0.0548
+  B=0.30  需要=$0.2548  可行  余量=$0.0452
+  B=0.40  需要=$0.2548  可行  余量=$0.1452
+

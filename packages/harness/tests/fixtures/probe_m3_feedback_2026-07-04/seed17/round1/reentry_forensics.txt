@@ -1,0 +1,203 @@
+# 重入病灶取证报告
+B=0.4  n_docs=600  seed=17  cf=2
+
+## A) 重入跳表
+
+### forensic-seed17-root-cr5td-c62lz-r1
+  parent         : forensic-seed17-root-cr5td-c62lz
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 40 docs  ['d201', 'd202', 'd203', 'd204', 'd205']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.007910  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-cr5td-ci75d-r1
+  parent         : forensic-seed17-root-cr5td-ci75d
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.008112  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-cr5td-cx5f6-r1
+  parent         : forensic-seed17-root-cr5td-cx5f6
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 50 docs  ['d501', 'd502', 'd503', 'd504', 'd505']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.008049  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-cr5td-cx7qe-r1
+  parent         : forensic-seed17-root-cr5td-cx7qe
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 50 docs  ['d301', 'd302', 'd303', 'd304', 'd305']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.008159  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-cr5td-r1
+  parent         : forensic-seed17-root-cr5td
+  budget_granted : $0.017309
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 5 docs  ['d001', 'd002', 'd003', 'd004', 'd005']
+  spawn goals    : 12
+    [0] Read corpus/d001.txt through corpus/d050.txt (files d001.txt to d050.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [1] Read corpus/d051.txt through corpus/d100.txt (files d051.txt to d100.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [2] Read corpus/d101.txt through corpus/d150.txt (files d101.txt to d150.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [3] Read corpus/d151.txt through corpus/d200.txt (files d151.txt to d200.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [4] Read corpus/d201.txt through corpus/d250.txt (files d201.txt to d250.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [5] Read corpus/d251.txt through corpus/d300.txt (files d251.txt to d300.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [6] Read corpus/d301.txt through corpus/d350.txt (files d301.txt to d350.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [7] Read corpus/d351.txt through corpus/d400.txt (files d351.txt to d400.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [8] Read corpus/d401.txt through corpus/d450.txt (files d401.txt to d450.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [9] Read corpus/d451.txt through corpus/d500.txt (files d451.txt to d500.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [10] Read corpus/d501.txt through corpus/d550.txt (files d501.txt to d550.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+    [11] Read corpus/d551.txt through corpus/d600.txt (files d551.txt to d600.txt). For each file, check: 1) Does it mention 'researcher', 'xenologist', 'translator', 'c
+  spawn share/child: $0.000082
+  spawn rejected : True
+  cost_actual    : $0.002077  status=complete  code=
+
+### forensic-seed17-root-cr5td-r1-r1
+  parent         : forensic-seed17-root-cr5td-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 100 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.018554  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-crurf-r1
+  parent         : forensic-seed17-root-crurf
+  budget_granted : $0.017559
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 90 docs  ['d201', 'd202', 'd203', 'd204', 'd205']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.017993  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1
+  parent         : forensic-seed17-root
+  budget_granted : $0.098309
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 10 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 3
+    [0] Search through all 600 documents in corpus/ for any document that contains the words 'researcher', 'xenologist', 'translator', 'curator', or any role-related te
+    [1] Read ALL documents in corpus/ from d001.txt through d300.txt. For each document, extract the person name, the place, and the time code. Build a comprehensive da
+    [2] Read ALL documents in corpus/ from d301.txt through d600.txt. For each document, extract the person name, the place, and the time code. Build a comprehensive da
+  spawn share/child: $0.023577
+  spawn rejected : False
+  cost_actual    : $0.003744  status=complete  code=
+
+### forensic-seed17-root-r1-cbb6x-r1
+  parent         : forensic-seed17-root-r1-cbb6x
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 110 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.026090  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1-cruwy-r1
+  parent         : forensic-seed17-root-r1-cruwy
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.023176  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1-cyr4p-r1
+  parent         : forensic-seed17-root-r1-cyr4p
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 240 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.023480  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1-r1
+  parent         : forensic-seed17-root-r1
+  budget_granted : $0.023641
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 120 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.024686  status=partial  code=budget_exhausted
+
+## B) 三病灶计数
+
+### P-blind (spawn前零shared/接触): 2
+  - forensic-seed17-root-cr5td-r1
+  - forensic-seed17-root-r1
+
+### P-redig_covered (读了已被board覆盖的corpus doc): 0
+
+### P-redig_lineage (本lineage早前段已读过的doc再读): 7
+  - forensic-seed17-root-crurf-r1: 2 re-read docs, e.g. ['d201', 'd202']
+  - forensic-seed17-root-cr5td-r1: 5 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1: 10 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-cr5td-r1-r1: 20 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-cbb6x-r1: 33 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-cyr4p-r1: 96 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-r1: 93 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+
+### P-megagoal (goal要求量超出share): 15
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d001.txt through corpus/d050.txt (files d001.txt to d050.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d051.txt through corpus/d100.txt (files d051.txt to d100.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d101.txt through corpus/d150.txt (files d101.txt to d150.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d151.txt through corpus/d200.txt (files d151.txt to d200.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d201.txt through corpus/d250.txt (files d201.txt to d250.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d251.txt through corpus/d300.txt (files d251.txt to d300.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d301.txt through corpus/d350.txt (files d301.txt to d350.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d351.txt through corpus/d400.txt (files d351.txt to d400.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d401.txt through corpus/d450.txt (files d401.txt to d450.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d451.txt through corpus/d500.txt (files d451.txt to d500.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d501.txt through corpus/d550.txt (files d501.txt to d550.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.000082 est_cost=None verdict=unknown
+      goal: Read corpus/d551.txt through corpus/d600.txt (files d551.txt to d600.txt). For each file, check: 1) Does it mention 'res
+  - forensic-seed17-root-r1: goal_docs=600 share=$0.023577 est_cost=None verdict=unknown
+      goal: Search through all 600 documents in corpus/ for any document that contains the words 'researcher', 'xenologist', 'transl
+  - forensic-seed17-root-r1: goal_docs=300 share=$0.023577 est_cost=None verdict=unknown
+      goal: Read ALL documents in corpus/ from d001.txt through d300.txt. For each document, extract the person name, the place, and
+  - forensic-seed17-root-r1: goal_docs=300 share=$0.023577 est_cost=None verdict=unknown
+      goal: Read ALL documents in corpus/ from d301.txt through d600.txt. For each document, extract the person name, the place, and
+
+## C) 经济提取
+
+  n_writers         : 0
+  writer_costs      : []
+  avg_writer_cost   : $0.000000
+  writer_docs/job   : 10.0
+  per_doc_cost      : $0.00000000
+  spawn_cost        : $0.001
+  assembly_job      : forensic-seed17-root-r1-r1
+  assembly_cost     : $0.024686
+
+  board_docs        : 0 docs covered, range: none
+
+

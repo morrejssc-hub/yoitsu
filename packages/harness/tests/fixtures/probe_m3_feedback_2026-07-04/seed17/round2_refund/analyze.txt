@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/probe_m3_feedback_2026-07-04/seed17/round2_refund
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=45, spawn_requests=56)
+  jobs / tree_depth  : 46 / 4
+  children→shared    : 23
+  shared read back   : True
+  convention intent  : True  (writers=9, templates={'shared/role_docs.txt': 1, 'shared/role_docs_N_N.txt': 13, 'shared/results_roles.txt': 16, 'shared/results_times.txt': 1, 'shared/batch_N_N.txt': 5, 'shared/results_batch_N_N.txt': 6, 'shared/batchN.txt': 4})
+  spawn rejected jobs: 5  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.943
+  write_graph_density: 0.082
+  rewrite_rate       : 0.105
+  dag_overlap        : 0.000
+  non_memo_writes    : 23
+  board_mode         : False
+  key_templates      : {'role_docs_01_50.txt': 1, 'role_docs_101_150.txt': 1, 'role_docs_51_100.txt': 1, 'role_docs_151_200.txt': 1, 'role_docs_251_300.txt': 1, 'role_docs_201_250.txt': 1, 'role_docs_301_350.txt': 1, 'role_docs_351_400.txt': 1, 'role_docs_401_450.txt': 1, 'role_docs_501_550.txt': 1, 'role_docs_451_500.txt': 1, 'role_docs_551_600.txt': 2, 'results_roles.txt': 4, 'role_docs.txt': 1, 'results_batch_101_200.txt': 1, 'results_batch_201_300.txt': 1, 'results_batch_301_400.txt': 1, 'results_batch_401_500.txt': 1, 'results_times.txt': 1}

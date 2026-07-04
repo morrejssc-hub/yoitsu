@@ -1,0 +1,492 @@
+# 重入病灶取证报告
+B=0.4  n_docs=600  seed=23  cf=2
+
+## A) 重入跳表
+
+### forensic-seed23-root-cuut2-r1
+  parent         : forensic-seed23-root-cuut2
+  budget_granted : $0.028201
+  shared_before_spawn: YES  (total shared reads: 12)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.005191  status=complete  code=
+
+### forensic-seed23-root-r1
+  parent         : forensic-seed23-root
+  budget_granted : $0.296858
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 3 docs  ['d512', 'd553', 'd559']
+  spawn goals    : 3
+    [0] Read all files from corpus/d001.txt through corpus/d090.txt. Search for any file containing the keywords: 'validator', 'planner', 'technician', 'mediator', 'is 
+    [1] Read all files from corpus/d301.txt through corpus/d400.txt. Search for any file containing the keywords: 'validator', 'planner', 'technician', 'mediator', 'is 
+    [2] Read all files from corpus/d001.txt through corpus/d600.txt. For each file, check if it contains ANY of these keywords (case-insensitive): 'javier', 'yusuf'. Al
+  spawn share/child: $0.073215
+  spawn rejected : False
+  cost_actual    : $0.002186  status=complete  code=
+
+### forensic-seed23-root-r1-cdxua-r1
+  parent         : forensic-seed23-root-r1-cdxua
+  budget_granted : $0.034030
+  shared_before_spawn: YES  (total shared reads: 20)
+  corpus reads   : 90 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.028596  status=complete  code=
+
+### forensic-seed23-root-r1-ch5es-r1
+  parent         : forensic-seed23-root-r1-ch5es
+  budget_granted : $0.027143
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 0 docs  []
+  spawn goals    : 6
+    [0] Read files corpus/d001.txt through corpus/d050.txt. For each file, check if it contains ANY of these keywords (case-insensitive): 'javier', 'yusuf', 't15', 't16
+    [1] Read files corpus/d051.txt through corpus/d100.txt. For each file, check if it contains ANY of these keywords (case-insensitive): 'javier', 'yusuf', 't15', 't16
+    [2] Read files corpus/d101.txt through corpus/d150.txt. For each file, check if it contains ANY of these keywords (case-insensitive): 'javier', 'yusuf', 't15', 't16
+    [3] Read files corpus/d151.txt through corpus/d200.txt. For each file, check if it contains ANY of these keywords (case-insensitive): 'javier', 'yusuf', 't15', 't16
+    [4] Read files corpus/d201.txt through corpus/d250.txt. For each file, check if it contains ANY of these keywords (case-insensitive): 'javier', 'yusuf', 't15', 't16
+    [5] Read files corpus/d251.txt through corpus/d300.txt. For each file, check if it contains ANY of these keywords (case-insensitive): 'javier', 'yusuf', 't15', 't16
+  spawn share/child: $0.002393
+  spawn rejected : False
+  cost_actual    : $0.001262  status=complete  code=
+
+### forensic-seed23-root-r1-ch5es-r1-r1
+  parent         : forensic-seed23-root-r1-ch5es-r1
+  budget_granted : $0.012470
+  shared_before_spawn: YES  (total shared reads: 50)
+  corpus reads   : 9 docs  ['d201', 'd250', 'd301', 'd401', 'd481']...
+  spawn goals    : 2
+    [0] Read all files from corpus/d481.txt through corpus/d540.txt. For each file, check if it contains ANY of these keywords (case-insensitive): 'javier', 'yusuf', 't
+    [1] Read all files from corpus/d201.txt through corpus/d250.txt. For each file, check if it contains ANY of these keywords (case-insensitive): 'javier', 'yusuf', 't
+  spawn share/child: $0.003676
+  spawn rejected : True
+  cost_actual    : $0.011313  status=complete  code=
+
+### forensic-seed23-root-r1-ch5es-r1-r1-r1
+  parent         : forensic-seed23-root-r1-ch5es-r1-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 80 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.013645  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-cx2zp-r1
+  parent         : forensic-seed23-root-r1-cx2zp
+  budget_granted : $0.064309
+  shared_before_spawn: YES  (total shared reads: 12)
+  corpus reads   : 6 docs  ['d301', 'd347', 'd351', 'd361', 'd381']...
+  spawn goals    : 10
+    [0] Read corpus/d301.txt through corpus/d310.txt. Search for keywords: 'validator', 'planner', 'technician', 'mediator', 'is the'. Report doc_id and full content of
+    [1] Read corpus/d311.txt through corpus/d320.txt. Search for keywords: 'validator', 'planner', 'technician', 'mediator', 'is the'. Report doc_id and full content of
+    [2] Read corpus/d321.txt through corpus/d330.txt. Search for keywords: 'validator', 'planner', 'technician', 'mediator', 'is the'. Report doc_id and full content of
+    [3] Read corpus/d331.txt through corpus/d340.txt. Search for keywords: 'validator', 'planner', 'technician', 'mediator', 'is the'. Report doc_id and full content of
+    [4] Read corpus/d341.txt through corpus/d350.txt. Search for keywords: 'validator', 'planner', 'technician', 'mediator', 'is the'. Report doc_id and full content of
+    [5] Read corpus/d351.txt through corpus/d360.txt. Search for keywords: 'validator', 'planner', 'technician', 'mediator', 'is the'. Report doc_id and full content of
+    [6] Read corpus/d361.txt through corpus/d370.txt. Search for keywords: 'validator', 'planner', 'technician', 'mediator', 'is the'. Report doc_id and full content of
+    [7] Read corpus/d371.txt through corpus/d380.txt. Search for keywords: 'validator', 'planner', 'technician', 'mediator', 'is the'. Report doc_id and full content of
+    [8] Read corpus/d381.txt through corpus/d390.txt. Search for keywords: 'validator', 'planner', 'technician', 'mediator', 'is the'. Report doc_id and full content of
+    [9] Read corpus/d391.txt through corpus/d400.txt. Search for keywords: 'validator', 'planner', 'technician', 'mediator', 'is the'. Report doc_id and full content of
+  spawn share/child: $0.003823
+  spawn rejected : False
+  cost_actual    : $0.004434  status=complete  code=
+
+### forensic-seed23-root-r1-cx2zp-r1-r1
+  parent         : forensic-seed23-root-r1-cx2zp-r1
+  budget_granted : $0.025116
+  shared_before_spawn: YES  (total shared reads: 16)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.007186  status=complete  code=
+
+### forensic-seed23-root-r1-r1
+  parent         : forensic-seed23-root-r1
+  budget_granted : $0.285188
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 30 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 1
+    [0] Read ALL 600 documents in corpus/ (files d001.txt through d600.txt) and find any document that mentions the words 'planner', 'technician', 'validator', or 'medi
+  spawn share/child: $0.212891
+  spawn rejected : False
+  cost_actual    : $0.004911  status=complete  code=
+
+### forensic-seed23-root-r1-r1-cnels-cb2mq-r1
+  parent         : forensic-seed23-root-r1-r1-cnels-cb2mq
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 34)
+  corpus reads   : 30 docs  ['d051', 'd052', 'd053', 'd054', 'd055']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.012025  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-cnels-cexns-r1
+  parent         : forensic-seed23-root-r1-r1-cnels-cexns
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 44)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.013248  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-cnels-chdf4-r1
+  parent         : forensic-seed23-root-r1-r1-cnels-chdf4
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 27)
+  corpus reads   : 10 docs  ['d551', 'd552', 'd553', 'd554', 'd555']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.009957  status=complete  code=
+
+### forensic-seed23-root-r1-r1-cnels-r1
+  parent         : forensic-seed23-root-r1-r1-cnels
+  budget_granted : $0.082915
+  shared_before_spawn: YES  (total shared reads: 38)
+  corpus reads   : 6 docs  ['d116', 'd178', 'd347', 'd512', 'd553']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.014380  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1
+  parent         : forensic-seed23-root-r1-r1
+  budget_granted : $0.277838
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 50 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 6
+    [0] Read ALL documents in corpus/ from d001.txt to d100.txt and find any document that mentions the word 'planner', 'technician', 'validator', 'mediator', 't15', or
+    [1] Read ALL documents in corpus/ from d101.txt to d200.txt and find any document that mentions the word 'planner', 'technician', 'validator', 'mediator', 't15', or
+    [2] Read ALL documents in corpus/ from d201.txt to d300.txt and find any document that mentions the word 'planner', 'technician', 'validator', 'mediator', 't15', or
+    [3] Read ALL documents in corpus/ from d301.txt to d400.txt and find any document that mentions the word 'planner', 'technician', 'validator', 'mediator', 't15', or
+    [4] Read ALL documents in corpus/ from d401.txt to d500.txt and find any document that mentions the word 'planner', 'technician', 'validator', 'mediator', 't15', or
+    [5] Read ALL documents in corpus/ from d501.txt to d600.txt and find any document that mentions the word 'planner', 'technician', 'validator', 'mediator', 't15', or
+  spawn share/child: $0.033730
+  spawn rejected : False
+  cost_actual    : $0.008648  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1-c5saj-r1
+  parent         : forensic-seed23-root-r1-r1-r1-c5saj
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 100 docs  ['d101', 'd102', 'd103', 'd104', 'd105']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.021677  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1-cm2q7-r1
+  parent         : forensic-seed23-root-r1-r1-r1-cm2q7
+  budget_granted : $0.010533
+  shared_before_spawn: YES  (total shared reads: 46)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.010622  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-r1-cmlqq-cizx2-r1
+  parent         : forensic-seed23-root-r1-r1-r1-cmlqq-cizx2
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 90 docs  ['d401', 'd402', 'd403', 'd404', 'd405']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.016565  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-r1-cmlqq-r1
+  parent         : forensic-seed23-root-r1-r1-r1-cmlqq
+  budget_granted : $0.018918
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 0 docs  []
+  spawn goals    : 10
+    [0] Read files d401.txt through d410.txt from corpus/ directory. For each file, check if the content mentions any of these keywords: 'planner', 'technician', 'valid
+    [1] Read files d411.txt through d420.txt from corpus/ directory. For each file, check if the content mentions any of these keywords: 'planner', 'technician', 'valid
+    [2] Read files d421.txt through d430.txt from corpus/ directory. For each file, check if the content mentions any of these keywords: 'planner', 'technician', 'valid
+    [3] Read files d431.txt through d440.txt from corpus/ directory. For each file, check if the content mentions any of these keywords: 'planner', 'technician', 'valid
+    [4] Read files d441.txt through d450.txt from corpus/ directory. For each file, check if the content mentions any of these keywords: 'planner', 'technician', 'valid
+    [5] Read files d451.txt through d460.txt from corpus/ directory. For each file, check if the content mentions any of these keywords: 'planner', 'technician', 'valid
+    [6] Read files d461.txt through d470.txt from corpus/ directory. For each file, check if the content mentions any of these keywords: 'planner', 'technician', 'valid
+    [7] Read files d471.txt through d480.txt from corpus/ directory. For each file, check if the content mentions any of these keywords: 'planner', 'technician', 'valid
+    [8] Read files d481.txt through d490.txt from corpus/ directory. For each file, check if the content mentions any of these keywords: 'planner', 'technician', 'valid
+    [9] Read files d491.txt through d500.txt from corpus/ directory. For each file, check if the content mentions any of these keywords: 'planner', 'technician', 'valid
+  spawn share/child: $0.000419
+  spawn rejected : True
+  cost_actual    : $0.001073  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1-cmlqq-r1-r1
+  parent         : forensic-seed23-root-r1-r1-r1-cmlqq-r1
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 100 docs  ['d401', 'd402', 'd403', 'd404', 'd405']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.020885  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-r1-cslgx-r1
+  parent         : forensic-seed23-root-r1-r1-r1-cslgx
+  budget_granted : $0.012934
+  shared_before_spawn: YES  (total shared reads: 45)
+  corpus reads   : 6 docs  ['d301', 'd347', 'd351', 'd361', 'd381']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.013771  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-r1-ctarm-r1
+  parent         : forensic-seed23-root-r1-r1-r1-ctarm
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 103 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.026325  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1-cyueo-r1
+  parent         : forensic-seed23-root-r1-r1-r1-cyueo
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 101 docs  ['d501', 'd502', 'd503', 'd504', 'd505']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.024622  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1-r1
+  parent         : forensic-seed23-root-r1-r1-r1
+  budget_granted : $0.180893
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 3 docs  ['d001', 'd116', 'd178']
+  spawn goals    : 4
+    [0] Read all documents in the corpus from d001.txt to d150.txt. Find any documents that contain the words 'planner', 'technician', 'validator', 'mediator' (these co
+    [1] Read all documents in the corpus from d151.txt to d300.txt. Find any documents that contain the words 'planner', 'technician', 'validator', 'mediator' (these co
+    [2] Read all documents in the corpus from d301.txt to d450.txt. Find any documents that contain the words 'planner', 'technician', 'validator', 'mediator' (these co
+    [3] Read all documents in the corpus from d451.txt to d600.txt. Find any documents that contain the words 'planner', 'technician', 'validator', 'mediator' (these co
+  spawn share/child: $0.032917
+  spawn rejected : False
+  cost_actual    : $0.002150  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1-r1-c7ces-cci5h-r1
+  parent         : forensic-seed23-root-r1-r1-r1-r1-c7ces-cci5h
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 36)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.005990  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-r1-r1-c7ces-r1
+  parent         : forensic-seed23-root-r1-r1-r1-r1-c7ces
+  budget_granted : $0.009473
+  shared_before_spawn: YES  (total shared reads: 27)
+  corpus reads   : 30 docs  ['d151', 'd152', 'd153', 'd154', 'd155']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.010666  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-r1-r1-cbeha-r1
+  parent         : forensic-seed23-root-r1-r1-r1-r1-cbeha
+  budget_granted : $0.013750
+  shared_before_spawn: YES  (total shared reads: 44)
+  corpus reads   : 0 docs  []
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.013738  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1-r1-ci6ah-cvk75-r1
+  parent         : forensic-seed23-root-r1-r1-r1-r1-ci6ah-cvk75
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 30 docs  ['d091', 'd092', 'd093', 'd094', 'd095']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004140  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-r1-r1-ci6ah-r1
+  parent         : forensic-seed23-root-r1-r1-r1-r1-ci6ah
+  budget_granted : $0.013683
+  shared_before_spawn: YES  (total shared reads: 49)
+  corpus reads   : 0 docs  []
+  spawn goals    : 3
+    [0] Search all documents in the corpus from d001.txt to d050.txt. Find any documents that contain the words 'planner', 'technician', 'validator', 'mediator'. Also f
+    [1] Search all documents in the corpus from d051.txt to d100.txt. Find any documents that contain the words 'planner', 'technician', 'validator', 'mediator'. Also f
+    [2] Search all documents in the corpus from d101.txt to d150.txt. Find any documents that contain the words 'planner', 'technician', 'validator', 'mediator'. Also f
+  spawn share/child: $0.002421
+  spawn rejected : True
+  cost_actual    : $0.010742  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1-r1-ci6ah-r1-r1
+  parent         : forensic-seed23-root-r1-r1-r1-r1-ci6ah-r1
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 39)
+  corpus reads   : 10 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.015576  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-r1-r1-r1
+  parent         : forensic-seed23-root-r1-r1-r1-r1
+  budget_granted : $0.129647
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 10 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 3
+    [0] Read all files from corpus/ directory (d001.txt through d600.txt) and find any documents that mention: 'planner', 'technician', 'validator', 'mediator', 't15', 
+    [1] Search corpus/ (all 600 docs) for any documents mentioning role words: 'planner', 'technician', 'validator', 'mediator'. Report doc_id and exact text.
+    [2] Search corpus/ (all 600 docs) for any documents mentioning 't15' or 't16'. Report doc_id and exact text.
+  spawn share/child: $0.031412
+  spawn rejected : False
+  cost_actual    : $0.002891  status=complete  code=
+
+### forensic-seed23-root-r1-r1-r1-r1-r1-cq3uk-r1
+  parent         : forensic-seed23-root-r1-r1-r1-r1-r1-cq3uk
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 210 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.033312  status=partial  code=budget_exhausted
+
+### forensic-seed23-root-r1-r1-r1-r1-r1-r1
+  parent         : forensic-seed23-root-r1-r1-r1-r1-r1
+  budget_granted : $0.090839
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 6 docs  ['d116', 'd178', 'd347', 'd512', 'd553']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.004344  status=complete  code=
+
+## B) 三病灶计数
+
+### P-blind (spawn前零shared/接触): 7
+  - forensic-seed23-root-r1
+  - forensic-seed23-root-r1-r1
+  - forensic-seed23-root-r1-r1-r1
+  - forensic-seed23-root-r1-ch5es-r1
+  - forensic-seed23-root-r1-r1-r1-r1
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1
+  - forensic-seed23-root-r1-r1-r1-r1-r1
+
+### P-redig_covered (读了已被board覆盖的corpus doc): 23
+  - forensic-seed23-root-r1: 2 docs, e.g. ['d553', 'd559']
+  - forensic-seed23-root-r1-r1: 30 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-cdxua-r1: 90 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-cx2zp-r1: 3 docs, e.g. ['d361', 'd381', 'd391']
+  - forensic-seed23-root-r1-r1-r1: 49 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1-cnels-cb2mq-r1: 30 docs, e.g. ['d051', 'd052', 'd053', 'd054', 'd055']
+  - forensic-seed23-root-r1-r1-cnels-chdf4-r1: 10 docs, e.g. ['d551', 'd552', 'd553', 'd554', 'd555']
+  - forensic-seed23-root-r1-r1-cnels-r1: 4 docs, e.g. ['d116', 'd178', 'd553', 'd559']
+  - forensic-seed23-root-r1-ch5es-r1-r1: 3 docs, e.g. ['d201', 'd250', 'd401']
+  - forensic-seed23-root-r1-r1-r1-ctarm-r1: 103 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-ch5es-r1-r1-r1: 80 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1-r1-c5saj-r1: 100 docs, e.g. ['d101', 'd102', 'd103', 'd104', 'd105']
+  - forensic-seed23-root-r1-r1-r1-cyueo-r1: 61 docs, e.g. ['d541', 'd542', 'd543', 'd544', 'd545']
+  - forensic-seed23-root-r1-r1-r1-r1: 3 docs, e.g. ['d001', 'd116', 'd178']
+  - forensic-seed23-root-r1-r1-r1-cslgx-r1: 3 docs, e.g. ['d361', 'd381', 'd391']
+  - forensic-seed23-root-r1-r1-r1-cmlqq-cizx2-r1: 80 docs, e.g. ['d401', 'd402', 'd403', 'd404', 'd405']
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1-r1: 80 docs, e.g. ['d401', 'd402', 'd403', 'd404', 'd405']
+  - forensic-seed23-root-r1-r1-r1-r1-r1: 10 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1-r1-r1-ci6ah-cvk75-r1: 30 docs, e.g. ['d091', 'd092', 'd093', 'd094', 'd095']
+  - forensic-seed23-root-r1-r1-r1-r1-c7ces-r1: 30 docs, e.g. ['d151', 'd152', 'd153', 'd154', 'd155']
+  - forensic-seed23-root-r1-r1-r1-r1-ci6ah-r1-r1: 10 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1-r1-r1-r1-cq3uk-r1: 210 docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1-r1-r1-r1-r1: 4 docs, e.g. ['d116', 'd178', 'd553', 'd559']
+
+### P-redig_lineage (本lineage早前段已读过的doc再读): 22
+  - forensic-seed23-root-r1-r1: 30 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-cdxua-r1: 90 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-cx2zp-r1: 4 re-read docs, e.g. ['d301', 'd347', 'd381', 'd391']
+  - forensic-seed23-root-r1-r1-r1: 50 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1-cnels-cb2mq-r1: 30 re-read docs, e.g. ['d051', 'd052', 'd053', 'd054', 'd055']
+  - forensic-seed23-root-r1-r1-cnels-chdf4-r1: 10 re-read docs, e.g. ['d551', 'd552', 'd553', 'd554', 'd555']
+  - forensic-seed23-root-r1-r1-cnels-r1: 6 re-read docs, e.g. ['d116', 'd178', 'd347', 'd512', 'd553']
+  - forensic-seed23-root-r1-ch5es-r1-r1: 9 re-read docs, e.g. ['d201', 'd250', 'd301', 'd401', 'd481']
+  - forensic-seed23-root-r1-r1-r1-ctarm-r1: 103 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-ch5es-r1-r1-r1: 80 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1-r1-c5saj-r1: 100 re-read docs, e.g. ['d101', 'd102', 'd103', 'd104', 'd105']
+  - forensic-seed23-root-r1-r1-r1-cyueo-r1: 101 re-read docs, e.g. ['d501', 'd502', 'd503', 'd504', 'd505']
+  - forensic-seed23-root-r1-r1-r1-r1: 3 re-read docs, e.g. ['d001', 'd116', 'd178']
+  - forensic-seed23-root-r1-r1-r1-cslgx-r1: 6 re-read docs, e.g. ['d301', 'd347', 'd351', 'd361', 'd381']
+  - forensic-seed23-root-r1-r1-r1-cmlqq-cizx2-r1: 90 re-read docs, e.g. ['d401', 'd402', 'd403', 'd404', 'd405']
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1-r1: 100 re-read docs, e.g. ['d401', 'd402', 'd403', 'd404', 'd405']
+  - forensic-seed23-root-r1-r1-r1-r1-r1: 10 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1-r1-r1-ci6ah-cvk75-r1: 30 re-read docs, e.g. ['d091', 'd092', 'd093', 'd094', 'd095']
+  - forensic-seed23-root-r1-r1-r1-r1-c7ces-r1: 30 re-read docs, e.g. ['d151', 'd152', 'd153', 'd154', 'd155']
+  - forensic-seed23-root-r1-r1-r1-r1-ci6ah-r1-r1: 10 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1-r1-r1-r1-cq3uk-r1: 210 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed23-root-r1-r1-r1-r1-r1-r1: 6 re-read docs, e.g. ['d116', 'd178', 'd347', 'd512', 'd553']
+
+### P-megagoal (goal要求量超出share): 18
+  - forensic-seed23-root-r1-r1: goal_docs=600 share=$0.212891 est_cost=$0.133078 verdict=affordable
+      goal: Read ALL 600 documents in corpus/ (files d001.txt through d600.txt) and find any document that mentions the words 'plann
+  - forensic-seed23-root-r1-r1-r1: goal_docs=unknown(ALL) share=$0.033730 est_cost=None verdict=unknown
+      goal: Read ALL documents in corpus/ from d001.txt to d100.txt and find any document that mentions the word 'planner', 'technic
+  - forensic-seed23-root-r1-r1-r1: goal_docs=unknown(ALL) share=$0.033730 est_cost=None verdict=unknown
+      goal: Read ALL documents in corpus/ from d101.txt to d200.txt and find any document that mentions the word 'planner', 'technic
+  - forensic-seed23-root-r1-r1-r1: goal_docs=unknown(ALL) share=$0.033730 est_cost=None verdict=unknown
+      goal: Read ALL documents in corpus/ from d201.txt to d300.txt and find any document that mentions the word 'planner', 'technic
+  - forensic-seed23-root-r1-r1-r1: goal_docs=unknown(ALL) share=$0.033730 est_cost=None verdict=unknown
+      goal: Read ALL documents in corpus/ from d301.txt to d400.txt and find any document that mentions the word 'planner', 'technic
+  - forensic-seed23-root-r1-r1-r1: goal_docs=unknown(ALL) share=$0.033730 est_cost=None verdict=unknown
+      goal: Read ALL documents in corpus/ from d401.txt to d500.txt and find any document that mentions the word 'planner', 'technic
+  - forensic-seed23-root-r1-r1-r1: goal_docs=unknown(ALL) share=$0.033730 est_cost=None verdict=unknown
+      goal: Read ALL documents in corpus/ from d501.txt to d600.txt and find any document that mentions the word 'planner', 'technic
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1: goal_docs=10 share=$0.000419 est_cost=$0.002218 verdict=unaffordable
+      goal: Read files d401.txt through d410.txt from corpus/ directory. For each file, check if the content mentions any of these k
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1: goal_docs=10 share=$0.000419 est_cost=$0.002218 verdict=unaffordable
+      goal: Read files d411.txt through d420.txt from corpus/ directory. For each file, check if the content mentions any of these k
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1: goal_docs=10 share=$0.000419 est_cost=$0.002218 verdict=unaffordable
+      goal: Read files d421.txt through d430.txt from corpus/ directory. For each file, check if the content mentions any of these k
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1: goal_docs=10 share=$0.000419 est_cost=$0.002218 verdict=unaffordable
+      goal: Read files d431.txt through d440.txt from corpus/ directory. For each file, check if the content mentions any of these k
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1: goal_docs=10 share=$0.000419 est_cost=$0.002218 verdict=unaffordable
+      goal: Read files d441.txt through d450.txt from corpus/ directory. For each file, check if the content mentions any of these k
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1: goal_docs=10 share=$0.000419 est_cost=$0.002218 verdict=unaffordable
+      goal: Read files d451.txt through d460.txt from corpus/ directory. For each file, check if the content mentions any of these k
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1: goal_docs=10 share=$0.000419 est_cost=$0.002218 verdict=unaffordable
+      goal: Read files d461.txt through d470.txt from corpus/ directory. For each file, check if the content mentions any of these k
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1: goal_docs=10 share=$0.000419 est_cost=$0.002218 verdict=unaffordable
+      goal: Read files d471.txt through d480.txt from corpus/ directory. For each file, check if the content mentions any of these k
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1: goal_docs=10 share=$0.000419 est_cost=$0.002218 verdict=unaffordable
+      goal: Read files d481.txt through d490.txt from corpus/ directory. For each file, check if the content mentions any of these k
+  - forensic-seed23-root-r1-r1-r1-cmlqq-r1: goal_docs=10 share=$0.000419 est_cost=$0.002218 verdict=unaffordable
+      goal: Read files d491.txt through d500.txt from corpus/ directory. For each file, check if the content mentions any of these k
+  - forensic-seed23-root-r1-r1-r1-r1-r1: goal_docs=600 share=$0.031412 est_cost=$0.133078 verdict=unaffordable
+      goal: Read all files from corpus/ directory (d001.txt through d600.txt) and find any documents that mention: 'planner', 'techn
+
+## C) 经济提取
+
+  n_writers         : 41
+  writer_costs      : ['$0.002674', '$0.001447', '$0.001727', '$0.002969', '$0.004158', '$0.004140', '$0.004150', '$0.002796', '$0.003530', '$0.001450', '$0.004468', '$0.004665', '$0.004454', '$0.004357', '$0.003252', '$0.004384', '$0.004452', '$0.004040', '$0.002193', '$0.006245', '$0.004603', '$0.004566', '$0.004251', '$0.004549', '$0.004244', '$0.004240', '$0.004656', '$0.004274', '$0.003759', '$0.003343', '$0.003972', '$0.003960', '$0.010611', '$0.011017', '$0.001194', '$0.010283', '$0.012225', '$0.011000', '$0.013075', '$0.012572', '$0.003661']
+  avg_writer_cost   : $0.005063
+  writer_docs/job   : 31.2
+  per_doc_cost      : $0.00016229
+  spawn_cost        : $0.001
+  assembly_job      : forensic-seed23-root-r1-ch5es-r1-r1
+  assembly_cost     : $0.011313
+
+  board_docs        : 480 docs covered, range: d001 to d600
+
+  ### 覆盖可行性算术(600篇全覆盖+组装,零浪费)
+  (60写手×(spawn_cost+avg_writer)=19×$0.006063=$0.1152 + 组装$0.0113)
+
+  B=0.12  需要=$0.1465  不可行  余量=$-0.0265
+  B=0.20  需要=$0.1465  可行  余量=$0.0535
+  B=0.30  需要=$0.1465  可行  余量=$0.1535
+  B=0.40  需要=$0.1465  可行  余量=$0.2535
+

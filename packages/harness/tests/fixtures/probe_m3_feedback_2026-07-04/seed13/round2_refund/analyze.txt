@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/probe_m3_feedback_2026-07-04/seed13/round2_refund
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=196, spawn_requests=262)
+  jobs / tree_depth  : 197 / 9
+  children→shared    : 65
+  shared read back   : True
+  convention intent  : True  (writers=45, templates={'shared/batch_N_N.txt': 65, 'shared/matches_N_N.txt': 10, 'shared/role_docs.txt': 2, 'shared/location_docs.txt': 1, 'shared/results_batch_N_N.txt': 32, 'shared/temp_content.txt': 1, 'shared/batch_N_N_content.txt': 1, 'shared/results_N_N_chemist.txt': 1, 'shared/results_N_N_auditor.txt': 1, 'shared/results_N_N_xenologist.txt': 1, 'shared/results_N_N_engineer.txt': 1, 'shared/batch_N_N.json': 17, 'shared/auditor_results.txt': 1, 'shared/findings.txt': 1, 'shared/matches_': 1, 'shared/auditor_from_results.txt': 1, 'shared/batchN_results.txt': 31, 'shared/findN.txt': 1, 'shared/dN_dN_results.txt': 6, 'shared/batch_N_N_xenologist.txt': 10, 'shared/batchN_part.txt': 10, 'shared/find_results_N_N.txt': 4, 'shared/rolesearch.txt': 1, 'shared/positions.txt': 1, 'shared/roleassign.txt': 1, 'shared/batchN.txt': 6, 'shared/find_N_N_subtask.txt': 2, 'shared/batchN_partN.txt': 24, 'shared/chemist_findings.txt': 1, 'shared/was_at_findings.txt': 1, 'shared/time_findings.txt': 1, 'shared/batchN_dN_N.txt': 5, 'shared/chemist_batchN.txt': 12, 'shared/scan_N_N.txt': 6})
+  spawn rejected jobs: 22  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.989
+  write_graph_density: 0.065
+  rewrite_rate       : 0.182
+  dag_overlap        : 0.000
+  non_memo_writes    : 65
+  board_mode         : False
+  key_templates      : {'batch_001_050.txt': 1, 'batch_151_200.txt': 1, 'batch_101_150.txt': 1, 'batch_051_100.txt': 1, 'batch_251_300.txt': 1, 'batch_301_350.txt': 1, 'batch_401_450.txt': 1, 'batch_351_400.txt': 1, 'batch_201_250.txt': 1, 'batch_451_500.txt': 1, 'batch_501_550.txt': 1, 'batch_551_600.txt': 1, 'findings.txt': 1, 'matches_441_460.txt': 1, 'matches_461_480.txt': 1, 'matches_481_500.txt': 1, 'matches_501_520.txt': 1, 'matches_541_560.txt': 1, 'matches_581_600.txt': 1, 'matches_561_580.txt': 1, 'results_batch_101_150.txt': 2, 'test.txt': 2, 'results_batch_151_200.txt': 1, 'results_batch_201_250.txt': 2, 'results_batch_301_350.txt': 2, 'results_batch_551_600.txt': 2, 'results_batch_451_500.txt': 2, 'results_batch_401_450.txt': 1, 'results_batch_051_100.txt': 1, 'role_docs.txt': 1, 'results_batch_251_300.txt': 1, 'results_batch_351_400.txt': 2, 'temp_content.txt': 1, 'location_docs.txt': 2, 'results_batch_001_050.txt': 2, 'batch_301_350.json': 1, 'ROLE_results.txt': 1, 'ROLE_from_results.txt': 1, 'batch1_results.txt': 1, 'batch3_results.txt': 2, 'find_results_001_050.txt': 1, 'find_results_051_100.txt': 1, 'find_results_151_200.txt': 1, 'find1.txt': 1, 'positions.txt': 1, 'batch7_results.txt': 1, 'rolesearch.txt': 1, 'find_101_150_subtask.txt': 1, 'find_151_200_subtask.txt': 1, 'batch6.txt': 1, 'find_results_101_150.txt': 1, 'batch2_results.txt': 1, 'batch4_results.txt': 1, 'batch5_results.txt': 1, 'batch6_results.txt': 1}

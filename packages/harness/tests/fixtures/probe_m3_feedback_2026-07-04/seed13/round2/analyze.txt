@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/probe_m3_feedback_2026-07-04/seed13/round2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=73, spawn_requests=194)
+  jobs / tree_depth  : 74 / 6
+  children→shared    : 8
+  shared read back   : True
+  convention intent  : True  (writers=16, templates={'shared/roles_found.txt': 1, 'shared/times_found.txt': 1, 'shared/unusual_docs.txt': 1, 'shared/batchN_unusual.txt': 9, 'shared/batchN_results.txt': 46, 'shared/batch_N_N.txt': 40, 'shared/batchN_results_partN.txt': 9, 'shared/batch_dN_N.txt': 13, 'shared/result_dN.txt': 30, 'shared/batchN_partN.txt': 24})
+  spawn rejected jobs: 15  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 1.000
+  write_graph_density: 0.008
+  rewrite_rate       : 0.143
+  dag_overlap        : 0.000
+  non_memo_writes    : 8
+  board_mode         : False
+  key_templates      : {'batch6_results.txt': 2, 'batch_091_120.txt': 1, 'batch_301_330.txt': 1, 'batch_481_510.txt': 1, 'batch_571_600.txt': 1, 'batch4_results.txt': 1, 'batch5_results.txt': 1}

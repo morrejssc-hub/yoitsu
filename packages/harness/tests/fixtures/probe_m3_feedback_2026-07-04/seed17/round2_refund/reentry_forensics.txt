@@ -1,0 +1,173 @@
+# 重入病灶取证报告
+B=0.4  n_docs=600  seed=17  cf=2
+
+## A) 重入跳表
+
+### forensic-seed17-root-cr5td-cge3k-r1
+  parent         : forensic-seed17-root-cr5td-cge3k
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 3)
+  corpus reads   : 51 docs  ['d201', 'd201', 'd202', 'd203', 'd204']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.012898  status=complete  code=
+
+### forensic-seed17-root-cr5td-cklkk-r1
+  parent         : forensic-seed17-root-cr5td-cklkk
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 60 docs  ['d551', 'd552', 'd553', 'd554', 'd555']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.014942  status=complete  code=
+
+### forensic-seed17-root-cr5td-r1
+  parent         : forensic-seed17-root-cr5td
+  budget_granted : $0.148325
+  shared_before_spawn: YES  (total shared reads: 12)
+  corpus reads   : 0 docs  []
+  spawn goals    : 1
+    [0] Read ALL files from corpus/d551.txt through corpus/d600.txt and check each one for these keywords: 'researcher', 'xenologist', 'translator', 'curator', 't03', '
+  spawn share/child: $0.110243
+  spawn rejected : False
+  cost_actual    : $0.002641  status=complete  code=
+
+### forensic-seed17-root-cr5td-r1-r1
+  parent         : forensic-seed17-root-cr5td-r1
+  budget_granted : $0.134400
+  shared_before_spawn: YES  (total shared reads: 22)
+  corpus reads   : 7 docs  ['d001', 'd096', 'd303', 'd420', 'd496']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.006251  status=complete  code=
+
+### forensic-seed17-root-r1
+  parent         : forensic-seed17-root
+  budget_granted : $0.393742
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 20 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 2
+    [0] Read ALL 600 files from corpus/ (d001.txt through d600.txt) looking for any document that contains the word 'researcher', 'xenologist', 'translator', or 'curato
+    [1] Read ALL 600 files from corpus/ (d001.txt through d600.txt) looking for documents that contain the time codes 't13' or 't03' (as standalone tokens, not as part 
+  spawn share/child: $0.146653
+  spawn rejected : False
+  cost_actual    : $0.004087  status=complete  code=
+
+### forensic-seed17-root-r1-cmhht-cj4v6-r1
+  parent         : forensic-seed17-root-r1-cmhht-cj4v6
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 101 docs  ['d101', 'd101', 'd102', 'd103', 'd104']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.015769  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1-cmhht-r1
+  parent         : forensic-seed17-root-r1-cmhht
+  budget_granted : $0.039285
+  shared_before_spawn: YES  (total shared reads: 21)
+  corpus reads   : 23 docs  ['d096', 'd303', 'd420', 'd496', 'd589']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.014579  status=complete  code=
+
+### forensic-seed17-root-r1-cwuoj-c7hmr-r1
+  parent         : forensic-seed17-root-r1-cwuoj-c7hmr
+  budget_granted : ?
+  shared_before_spawn: no  (total shared reads: 0)
+  corpus reads   : 30 docs  ['d451', 'd452', 'd453', 'd454', 'd455']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.008268  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1-cwuoj-cp4rn-r1
+  parent         : forensic-seed17-root-r1-cwuoj-cp4rn
+  budget_granted : ?
+  shared_before_spawn: YES  (total shared reads: 1)
+  corpus reads   : 51 docs  ['d251', 'd251', 'd252', 'd253', 'd254']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.008724  status=partial  code=budget_exhausted
+
+### forensic-seed17-root-r1-cwuoj-r1
+  parent         : forensic-seed17-root-r1-cwuoj
+  budget_granted : $0.047920
+  shared_before_spawn: YES  (total shared reads: 14)
+  corpus reads   : 12 docs  ['d096', 'd303', 'd420', 'd496', 'd589']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.009190  status=complete  code=
+
+### forensic-seed17-root-r1-r1
+  parent         : forensic-seed17-root-r1
+  budget_granted : $0.359038
+  shared_before_spawn: YES  (total shared reads: 15)
+  corpus reads   : 136 docs  ['d001', 'd002', 'd003', 'd004', 'd005']...
+  spawn goals    : 0
+  spawn share/child: n/a
+  spawn rejected : False
+  cost_actual    : $0.047029  status=complete  code=
+
+## B) 三病灶计数
+
+### P-blind (spawn前零shared/接触): 1
+  - forensic-seed17-root-r1
+
+### P-redig_covered (读了已被board覆盖的corpus doc): 9
+  - forensic-seed17-root-cr5td-cge3k-r1: 51 docs, e.g. ['d201', 'd201', 'd202', 'd203', 'd204']
+  - forensic-seed17-root-cr5td-cklkk-r1: 60 docs, e.g. ['d551', 'd552', 'd553', 'd554', 'd555']
+  - forensic-seed17-root-r1-r1: 34 docs, e.g. ['d150', 'd200', 'd250', 'd300', 'd350']
+  - forensic-seed17-root-r1-cwuoj-cp4rn-r1: 51 docs, e.g. ['d251', 'd251', 'd252', 'd253', 'd254']
+  - forensic-seed17-root-r1-cwuoj-c7hmr-r1: 30 docs, e.g. ['d451', 'd452', 'd453', 'd454', 'd455']
+  - forensic-seed17-root-r1-cmhht-cj4v6-r1: 101 docs, e.g. ['d101', 'd101', 'd102', 'd103', 'd104']
+  - forensic-seed17-root-r1-cwuoj-r1: 10 docs, e.g. ['d303', 'd420', 'd496', 'd589', 'd591']
+  - forensic-seed17-root-cr5td-r1-r1: 5 docs, e.g. ['d303', 'd420', 'd496', 'd589', 'd591']
+  - forensic-seed17-root-r1-cmhht-r1: 18 docs, e.g. ['d303', 'd420', 'd496', 'd589', 'd591']
+
+### P-redig_lineage (本lineage早前段已读过的doc再读): 8
+  - forensic-seed17-root-r1: 20 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-r1: 121 re-read docs, e.g. ['d001', 'd002', 'd003', 'd004', 'd005']
+  - forensic-seed17-root-r1-cwuoj-cp4rn-r1: 1 re-read docs, e.g. ['d300']
+  - forensic-seed17-root-r1-cwuoj-c7hmr-r1: 1 re-read docs, e.g. ['d451']
+  - forensic-seed17-root-r1-cmhht-cj4v6-r1: 79 re-read docs, e.g. ['d101', 'd101', 'd102', 'd103', 'd104']
+  - forensic-seed17-root-r1-cwuoj-r1: 12 re-read docs, e.g. ['d096', 'd303', 'd420', 'd496', 'd589']
+  - forensic-seed17-root-cr5td-r1-r1: 3 re-read docs, e.g. ['d001', 'd589', 'd591']
+  - forensic-seed17-root-r1-cmhht-r1: 23 re-read docs, e.g. ['d096', 'd303', 'd420', 'd496', 'd589']
+
+### P-megagoal (goal要求量超出share): 3
+  - forensic-seed17-root-r1: goal_docs=600 share=$0.146653 est_cost=$0.129278 verdict=affordable
+      goal: Read ALL 600 files from corpus/ (d001.txt through d600.txt) looking for any document that contains the word 'researcher'
+  - forensic-seed17-root-r1: goal_docs=600 share=$0.146653 est_cost=$0.129278 verdict=affordable
+      goal: Read ALL 600 files from corpus/ (d001.txt through d600.txt) looking for documents that contain the time codes 't13' or '
+  - forensic-seed17-root-cr5td-r1: goal_docs=unknown(ALL) share=$0.110243 est_cost=None verdict=unknown
+      goal: Read ALL files from corpus/d551.txt through corpus/d600.txt and check each one for these keywords: 'researcher', 'xenolo
+
+## C) 经济提取
+
+  n_writers         : 17
+  writer_costs      : ['$0.012113', '$0.014673', '$0.012716', '$0.012201', '$0.010606', '$0.013094', '$0.018455', '$0.011845', '$0.012446', '$0.012396', '$0.009078', '$0.008438', '$0.008126', '$0.011284', '$0.016134', '$0.016546', '$0.015748']
+  avg_writer_cost   : $0.012700
+  writer_docs/job   : 58.9
+  per_doc_cost      : $0.00021546
+  spawn_cost        : $0.001
+  assembly_job      : forensic-seed17-root-r1-r1
+  assembly_cost     : $0.047029
+
+  board_docs        : 500 docs covered, range: d101 to d600
+
+  ### 覆盖可行性算术(600篇全覆盖+组装,零浪费)
+  (60写手×(spawn_cost+avg_writer)=10×$0.013700=$0.1370 + 组装$0.0470)
+
+  B=0.12  需要=$0.2040  不可行  余量=$-0.0840
+  B=0.20  需要=$0.2040  不可行  余量=$-0.0040
+  B=0.30  需要=$0.2040  可行  余量=$0.0960
+  B=0.40  需要=$0.2040  可行  余量=$0.1960
+

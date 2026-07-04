@@ -34,3 +34,13 @@ run-06/07 组装者的钱本够用,是"覆盖不全时不肯提前组装/不肯�
 
 各 run: run_meta.json + analyze.txt;run-07 附 events.jsonl.gz(最佳约定标本
 + 4 跳重入链 budget_lineage 审计事件全档)。
+
+run-03/05/06 的 events.jsonl.gz 于 2026-07-04 从 /tmp 持久化入此目录
+(防数据丢失,参见 p1-p3-instrument-and-data-loss 记录)。
+
+pre_fix/ 存放修复前泄漏轮(run-01/02/04 的 events.jsonl.gz),仅供对照,
+不进主分析;这三轮的写手落地是 overcommit 泄漏养活的,非真实购买力。
+
+reentry_forensics.md 为重入病灶取证报告:四轮 × 三病灶矩阵、覆盖可行性
+算术、needle 核查、行为跳诊断。对应分析器:
+packages/harness/harness/reentry_forensics.py
