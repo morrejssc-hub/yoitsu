@@ -62,11 +62,17 @@ root-r1-r1-r1: granted=0.2778   settled_spend=0.0024   ← 仍 ~0.28
 
 守 `v1-next-plan.md` 八条纪律,尤其 #5 仪器可信先于测量、#2 解耦混淆。
 
-1. **修 refund 使守恒真成立**(阻塞级,先做):重入可用额必须扣掉 **inflight 已授
-   份额**,不只是已终结子树实花——即 `B − own − Σ(已终结子树实花) − Σ(未终结child
-   全额授予份额)`(这正是 9be643a 守恒公式的形状;refund 的价值只在 child **终结后**
-   把"授予 − 实花"的差额归还,child 在飞时一分不退)。守恒测试改为**在真重入 fixture
-   上**断言全树 nominal ≤ B(合成树不变式不算数)。
+1. **修 refund 使守恒真成立**(阻塞级,先做)——**✅ 已完成,且以更深的切法**:
+   不修公式,改为**持久化预算账本**(`trenni/ledger.py`,BudgetLedger)。账户按
+   task 血统,生命周期与 scriptio 解耦;钱只铸一次(open_root),此后只**转移**
+   (spawn=transfer、spawn_cost=fee、completed=charge、join 时静默子树=reclaim)——
+   守恒是构造出来的,inflight 子树的钱在子树自己的账上,parent 结构上花不到,
+   "漏扣 inflight"这一类公式 bug 不再可能。重入预算=账户余额快照(非公式);
+   spawn-rejected 重入扣 spent_cost 盖戳(顺带关闭原文档化 slack)。逐操作守恒
+   断言(Σ余额+Σ实花+fees==B)+ journal 落事件流(`agent.job.ledger`,可 replay
+   恢复/审计)。`HARNESS_SHARE_REFUND` 已删;`HARNESS_LEDGER_RECLAIM`(默认开)
+   =0 时精确复现搁浅经济(对照臂)。守恒测试换成**真 inflight 场景**(孙代在飞时
+   祖父 join → 断言不回收 + 全树守恒),取代旧合成树假不变式(inflight==0)。
 2. **修完重跑 2×2**,B 作真硬约束:此时才有资格判读"refund 退还 vs 反馈规划"谁的功。
    预期:多数 refund 轮会重新落回饿死(因为 seed23/round1_refund 的 solve 靠的是超支);
    若某轮在 B 内仍 solve,那才是真信号。
@@ -82,7 +88,10 @@ root-r1-r1-r1: granted=0.2778   settled_spend=0.0024   ← 仍 ~0.28
   驾驶器、`run_round` 注入 hook + 测试。
 - fixtures:B 阶梯 needle 翻案(README 修订 + `reentry_forensics.md` + 补存 log)、
   `probe_m3_feedback_2026-07-04/` 完整 11 轮 2×2(诚实留档,含泄漏伪象)。
-- 债清单:① **refund inflight 泄漏(§2.1,阻塞)** ② enforcement slack(per-job
-  `max_total_cost` 非紧,与①叠加放大超支) ③ 守恒单测改用真重入 fixture(不再信合成树
-  不变式) ④ seed13 残余诊断(修复后)。已修:injector spent 计价改机制口径 + depth
-  off-by-one + 两仪器交叉一致性测试。
+- 债清单:① ~~refund inflight 泄漏~~(**已由账本结构性关闭**,见 §2.1) ② enforcement
+  slack(per-job `max_total_cost` 非紧;账本诚实记录 overdraft 不掩盖,P4 前收)
+  ③ ~~守恒单测改用真重入 fixture~~(已换真 inflight 场景测试) ④ seed13 残余诊断
+  (重跑后) ⑤ 深链部分回流:祖父 join 时子树未静默 → 钱守恒但滞留子树账上,若祖父
+  无后续重入则不回流(诚实半退,严格 ≥ 搁浅经济;要不要加"子树静默触发祖先重入"
+  是开放设计题)。已修:injector spent 计价改机制口径 + depth off-by-one + 两仪器
+  交叉一致性测试 + spawn-rejected 重入漏计当前 scriptio 花费(spent_cost 盖戳关闭)。

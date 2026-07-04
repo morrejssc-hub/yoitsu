@@ -34,10 +34,15 @@ class SpawnHandler:
         state: SupervisorState,
         role_reader: RoleMetadataReader | None = None,
         config: TrenniConfig | None = None,
+        budget_provider=None,
     ) -> None:
         self.state = state
         self._role_reader = role_reader  # ADR-0004 D1a: for max_cost / min_cost validation
         self._config = config  # Phase 1: credit clamp parameters
+        # Optional callable(parent_job) -> float | None: live budget base for the
+        # allocation (the orchestrator wires the ledger account balance). None or
+        # a None return falls back to the static launch grant (parent_job.budget).
+        self._budget_provider = budget_provider
 
     def expand(self, event) -> SpawnPlan:
         payload = SpawnRequestData.model_validate(event.data)
@@ -64,6 +69,13 @@ class SpawnHandler:
             sc = 0.001  # 2026-07-03: matches TrenniConfig.spawn_cost default
 
         parent_budget = parent_job.budget if parent_job is not None else 0.0
+        # Live ledger balance beats the static launch grant: it already reflects
+        # shares granted by earlier spawns in the same scriptio and all landed
+        # charges. (The requester's own in-flight cost is covered by spent_cost.)
+        if self._budget_provider is not None and parent_job is not None:
+            _live = self._budget_provider(parent_job)
+            if _live is not None:
+                parent_budget = _live
         k = len(payload.tasks)
 
         # Live-spend affordability: the requester stamps its cumulative LLM cost

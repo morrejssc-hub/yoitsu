@@ -511,7 +511,7 @@ async def run_forensic_agent_round(
     _min_cost_knob = _agent_meta.min_cost if _agent_meta else None
     from trenni.config import TrenniConfig as _TC
     _spawn_cost_knob = _TC().spawn_cost
-    from trenni.local_orchestrator import _share_refund_enabled as _sre
+    from trenni.local_orchestrator import _ledger_reclaim_enabled as _lre
     (run_dir / "run_meta.json").write_text(
         json.dumps({
             "task": "forensic-agent", "seed": seed, "n_questions": n_questions,
@@ -524,9 +524,11 @@ async def run_forensic_agent_round(
             "root_budget": root_budget,
             "min_cost": _min_cost_knob,
             "spawn_cost": _spawn_cost_knob,
-            # Refund switch state at run time (HARNESS_SHARE_REFUND env var).
-            # Allows bisect and cross-arm comparison of refund vs. legacy runs.
-            "share_refund": _sre(),
+            # Settle-reclaim switch state at run time (HARNESS_LEDGER_RECLAIM env,
+            # default ON). OFF reproduces the stranded-share economy (control arm).
+            # Replaces the removed HARNESS_SHARE_REFUND ("share_refund" in older
+            # run_meta — that implementation had the inflight leak).
+            "ledger_reclaim": _lre(),
             **_bundle_provenance(),
         }, indent=2),
         encoding="utf-8",
