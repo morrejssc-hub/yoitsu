@@ -511,6 +511,7 @@ async def run_forensic_agent_round(
     _min_cost_knob = _agent_meta.min_cost if _agent_meta else None
     from trenni.config import TrenniConfig as _TC
     _spawn_cost_knob = _TC().spawn_cost
+    from trenni.local_orchestrator import _share_refund_enabled as _sre
     (run_dir / "run_meta.json").write_text(
         json.dumps({
             "task": "forensic-agent", "seed": seed, "n_questions": n_questions,
@@ -523,6 +524,9 @@ async def run_forensic_agent_round(
             "root_budget": root_budget,
             "min_cost": _min_cost_knob,
             "spawn_cost": _spawn_cost_knob,
+            # Refund switch state at run time (HARNESS_SHARE_REFUND env var).
+            # Allows bisect and cross-arm comparison of refund vs. legacy runs.
+            "share_refund": _sre(),
             **_bundle_provenance(),
         }, indent=2),
         encoding="utf-8",
@@ -555,6 +559,14 @@ async def run_forensic_agent_round(
     bus.set_control(orch.control_types, orch.on_event)
     bus.start()
 
+    # --- M3 cross-round failure feedback injection (minimal hook) -------------
+    # HARNESS_INJECT_FROM=<prior_run_dir>: append factual end-state notice to
+    # the root agent's goal for the treatment arm of the M3 probe.
+    # When unset (control arm), goal is unchanged — zero perturbation.
+    _agent_goal = case.agent_goal()
+    from harness.failure_feedback import apply_injection as _apply_injection
+    _agent_goal = _apply_injection(_agent_goal)
+
     # --- Online token guardrail (Defect 1 fix) --------------------------------
     # The event log is per-batch flushed (JsonlSink._write_sync calls fh.flush()
     # after every batch write), so _tally_round_tokens can safely read a live log.
@@ -583,7 +595,7 @@ async def run_forensic_agent_round(
     try:
         await orch.run_round(
             task_id=case.task_id,
-            goal=case.agent_goal(),
+            goal=_agent_goal,
             role="agent",
             bundle="",
             repo="",

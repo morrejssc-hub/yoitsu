@@ -1,0 +1,354 @@
+"""Mechanism-fact extractor and injector for M3 cross-round feedback probe.
+
+Extracts end-state facts from a prior run's events.jsonl[.gz] + run_meta.json
+and renders them as a neutral factual notice that can be appended to the root
+agent's goal for the next round.
+
+Usage
+-----
+  from harness.failure_feedback import extract_facts, render_notice
+
+  # Extract facts from a prior run directory
+  facts = extract_facts(Path("/tmp/yoitsu-forensic/seed11-cf2-n600/run-01"))
+
+  # Render the factual notice
+  notice = render_notice(facts)
+
+  # The notice can be appended to a goal string (no opinions, no advice)
+
+Environment hook (run_round.py integration)
+-------------------------------------------
+  HARNESS_INJECT_FROM=<prior_run_dir>
+  When set, run_forensic_agent_round appends the rendered notice to the root
+  agent's goal. When unset, behaviour is identical to the baseline (zero
+  perturbation on the control arm).
+
+Constraints (hard)
+------------------
+  - render_notice must not contain explanatory/causal/advisory language.
+    Forbidden words (checked in tests): because, should, consider, try,
+    fail to, died, therefore, hence, thus, caused, suggests, recommend.
+  - experiment-evo/prompts/agent.md is NEVER modified.
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import re
+from pathlib import Path
+
+
+# ---------------------------------------------------------------------------
+# Forbidden words for render_notice (advisory / causal / diagnosis)
+# ---------------------------------------------------------------------------
+
+FORBIDDEN_WORDS: tuple[str, ...] = (
+    "because",
+    "should",
+    "consider",
+    "try",
+    "fail to",
+    "died",
+    "therefore",
+    "hence",
+    "thus",
+    "caused",
+    "suggests",
+    "recommend",
+)
+
+
+# ---------------------------------------------------------------------------
+# Event loading (supports plain .jsonl and .jsonl.gz)
+# ---------------------------------------------------------------------------
+
+def _iter_events(run_dir: Path):
+    """Yield parsed event dicts from events.jsonl or events.jsonl.gz."""
+    gz_path = run_dir / "events.jsonl.gz"
+    plain_path = run_dir / "events.jsonl"
+    if gz_path.exists():
+        with gzip.open(str(gz_path), "rt", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    yield json.loads(line)
+                except (json.JSONDecodeError, ValueError):
+                    continue
+    elif plain_path.exists():
+        for line in plain_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                yield json.loads(line)
+            except (json.JSONDecodeError, ValueError):
+                continue
+
+
+def _read_run_meta(run_dir: Path) -> dict:
+    meta_path = run_dir / "run_meta.json"
+    if not meta_path.exists():
+        return {}
+    try:
+        return json.loads(meta_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, ValueError, OSError):
+        return {}
+
+
+# ---------------------------------------------------------------------------
+# Tree structure helpers
+# ---------------------------------------------------------------------------
+
+def _build_parent_map(events) -> dict[str, str]:
+    """job_id -> parent_job_id from supervisor.job.launched events."""
+    parent_map: dict[str, str] = {}
+    for ev in events:
+        if ev.get("type") == "supervisor.job.launched":
+            d = ev.get("data", {})
+            jid = d.get("job_id", "")
+            pid = d.get("parent_job_id", "") or ""
+            if jid:
+                parent_map[jid] = pid
+    return parent_map
+
+
+def _tree_depth(parent_map: dict[str, str]) -> int:
+    """Maximum depth (root = 0, root's children = 1, ...).
+
+    Convention aligned with analyze.py ``depth_of``: root has depth 0 (zero
+    hops from the root), each layer of children adds 1.  The previous
+    root=1 convention produced off-by-one vs. the canonical P1 instrument.
+    """
+    cache: dict[str, int] = {}
+
+    def depth(jid: str) -> int:
+        if jid in cache:
+            return cache[jid]
+        pid = parent_map.get(jid, "")
+        if not pid or pid not in parent_map:
+            cache[jid] = 0
+            return 0
+        d = 1 + depth(pid)
+        cache[jid] = d
+        return d
+
+    return max((depth(j) for j in parent_map), default=0)
+
+
+def _root_direct_reentry_chain(parent_map: dict[str, str]) -> list[str]:
+    """Return the direct root reentry chain [root, root-r1, root-r1-r1, ...].
+
+    A direct reentry of job X is a job whose ID is exactly X + '-r1' and
+    whose parent is X.  Follows the chain to its end.
+    """
+    # Find root (job with no parent or parent not in map)
+    root_jobs = [j for j, p in parent_map.items() if not p or p not in parent_map]
+    if not root_jobs:
+        return []
+    root = root_jobs[0]
+    chain = [root]
+    current = root
+    while True:
+        next_r = current + "-r1"
+        if next_r in parent_map and parent_map[next_r] == current:
+            chain.append(next_r)
+            current = next_r
+        else:
+            break
+    return chain
+
+
+# ---------------------------------------------------------------------------
+# extract_facts
+# ---------------------------------------------------------------------------
+
+def extract_facts(run_dir: Path) -> dict:
+    """Extract end-state facts from a run directory.
+
+    Returns a dict with keys:
+      n_docs, n_jobs, depth, n_reentry, B, spent, final_balance,
+      n_spawn_req, n_rejected, shared_files (list[str]),
+      answers_written (bool), solved (bool), chain_recall (float | None)
+    """
+    run_dir = Path(run_dir)
+    meta = _read_run_meta(run_dir)
+    events = list(_iter_events(run_dir))
+
+    # --- run_meta fields ---
+    n_docs = int(meta.get("n_docs", 0))
+    B = float(meta.get("root_budget", 0.0))
+
+    # Total spent = input * price_in + output * price_out (mechanism currency,
+    # cache-miss basis — same nominal rates the runtime uses for budget
+    # accounting; NO cache discount applied).  Rates from the canonical
+    # palimpsest pricing table (commit f6fd8b5, UnifiedLLMGateway._MODEL_PRICING_PER_MILLION).
+    total_in = float(meta.get("total_input_tokens", 0) or 0)
+    total_out = float(meta.get("total_output_tokens", 0) or 0)
+    # Derive model from events (first agent.llm.response model field) so we
+    # can look up the canonical rate instead of hand-coding numbers here.
+    _model_for_pricing: str | None = None
+    for _ev in events:
+        if _ev.get("type") == "agent.llm.response":
+            _model_for_pricing = _ev.get("data", {}).get("model") or None
+            if _model_for_pricing:
+                break
+    # Resolve via the same function gauge_audit.py uses (palimpsest canonical).
+    try:
+        from palimpsest.runtime.llm import UnifiedLLMGateway as _ULLMGW
+        _pricing = _ULLMGW._lookup_model_pricing(_model_for_pricing or "") if _model_for_pricing else None
+    except Exception:
+        _pricing = None
+    if _pricing is None:
+        # Hardcoded fallback: deepseek-v4-flash cache-miss rates (same as
+        # UnifiedLLMGateway._MODEL_PRICING_PER_MILLION entry, commit f6fd8b5).
+        _pricing = (0.14, 0.28)
+    _input_rate, _output_rate = _pricing
+    spent = (total_in / 1_000_000.0) * _input_rate + (total_out / 1_000_000.0) * _output_rate
+
+    solved = bool(meta.get("solved", False))
+    chain_recall = float(meta["chain_recall"]) if "chain_recall" in meta else None
+
+    # --- event-derived facts ---
+    parent_map = _build_parent_map(events)
+    n_jobs = len(parent_map)
+    depth = _tree_depth(parent_map)
+
+    # Root direct reentry chain
+    root_chain = _root_direct_reentry_chain(parent_map)
+    n_reentry = len(root_chain) - 1  # number of times root was re-entered
+
+    # Budget lineage: last entry in root chain
+    root_chain_set = set(root_chain)
+    budget_lineage_events = [
+        ev.get("data", {})
+        for ev in events
+        if ev.get("type") == "agent.job.budget_lineage"
+        and ev.get("data", {}).get("job_id", "") in root_chain_set
+    ]
+    final_balance: float = 0.0
+    if budget_lineage_events:
+        final_balance = float(budget_lineage_events[-1].get("budget_granted", 0.0))
+
+    # Spawn requests and rejections
+    n_spawn_req = sum(
+        len(ev.get("data", {}).get("tasks", []) or [])
+        for ev in events
+        if ev.get("type") == "agent.job.spawn_request"
+    )
+    n_rejected = sum(1 for ev in events if ev.get("type") == "agent.job.spawn_rejected")
+
+    # Shared files: unique keys from write_manifest across all file.flushed events
+    shared_files_set: set[str] = set()
+    for ev in events:
+        if ev.get("type") == "file.flushed":
+            for entry in ev.get("data", {}).get("write_manifest", []) or []:
+                key = entry.get("key", "")
+                if key:
+                    shared_files_set.add(key)
+    shared_files = sorted(shared_files_set)
+
+    # answers.json written: check write_manifest for keys containing 'answers'
+    # or check meta solved field as cross-check
+    answers_written = any("answers" in f.lower() for f in shared_files) or bool(
+        meta.get("solved", False)
+    )
+    # Also check if any completed event has answers in summary or workspace
+    # Authoritative: use meta["solved"] when available
+    if "solved" in meta:
+        answers_written = bool(meta["solved"])
+
+    return {
+        "n_docs": n_docs,
+        "n_jobs": n_jobs,
+        "depth": depth,
+        "n_reentry": n_reentry,
+        "B": B,
+        "spent": spent,
+        "final_balance": final_balance,
+        "n_spawn_req": n_spawn_req,
+        "n_rejected": n_rejected,
+        "shared_files": shared_files,
+        "answers_written": answers_written,
+        "solved": solved,
+        "chain_recall": chain_recall,
+    }
+
+
+# ---------------------------------------------------------------------------
+# render_notice
+# ---------------------------------------------------------------------------
+
+def _truncate_file_list(files: list[str], max_show: int = 3) -> str:
+    """Render a file list; truncate if long: 'a, b, ... z (N files)'."""
+    if not files:
+        return "(none)"
+    if len(files) <= max_show * 2:
+        return ", ".join(files)
+    head = files[:max_show]
+    tail = files[-1]
+    return f"{', '.join(head)} … {tail} ({len(files)} files)"
+
+
+def render_notice(facts: dict) -> str:
+    """Render a factual end-state notice from extracted facts.
+
+    Strictly factual — no causal language, no advice, no diagnosis.
+    """
+    B = facts["B"]
+    spent = facts["spent"]
+    final_balance = facts["final_balance"]
+    n_spawn_req = facts["n_spawn_req"]
+    n_rejected = facts["n_rejected"]
+    shared_files = facts.get("shared_files", [])
+    answers_written = facts.get("answers_written", False)
+    n_docs = facts["n_docs"]
+    n_jobs = facts["n_jobs"]
+    depth = facts["depth"]
+    n_reentry = facts["n_reentry"]
+
+    file_list_str = _truncate_file_list(shared_files)
+
+    if answers_written:
+        answers_line = "answers.json: written."
+    else:
+        answers_line = "answers.json: not written. Result: unsolved."
+
+    notice = (
+        "## Record of a previous attempt at this same task (factual end-state)\n"
+        "\n"
+        f"- corpus/: {n_docs} documents. Questions: identical to this round.\n"
+        f"- Jobs run: {n_jobs} (tree depth {depth}). Root job re-entered {n_reentry} times.\n"
+        f"- Budget: ${B:.2f} total; ${spent:.4f} spent. Root balance at final re-entry: ${final_balance:.6f}.\n"
+        f"- Spawn requests: {n_spawn_req}; rejected (insufficient budget): {n_rejected}.\n"
+        f"- shared/ files at end: {file_list_str}\n"
+        f"- {answers_line}"
+    )
+    return notice
+
+
+# ---------------------------------------------------------------------------
+# Public helper: apply_injection
+# ---------------------------------------------------------------------------
+
+def apply_injection(goal: str, inject_from: Path | str | None = None) -> str:
+    """Return goal with the prior-run notice appended, if HARNESS_INJECT_FROM is set.
+
+    When inject_from is None, reads the HARNESS_INJECT_FROM environment variable.
+    When the variable is unset or empty, returns goal unchanged.
+    """
+    import os
+
+    if inject_from is None:
+        raw = os.environ.get("HARNESS_INJECT_FROM", "").strip()
+        inject_from = Path(raw) if raw else None
+
+    if not inject_from:
+        return goal
+
+    inject_from = Path(inject_from)
+    facts = extract_facts(inject_from)
+    notice = render_notice(facts)
+    return goal + "\n\n" + notice
