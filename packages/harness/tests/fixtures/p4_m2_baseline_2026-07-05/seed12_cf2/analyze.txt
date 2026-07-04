@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/p4_m2_baseline_2026-07-05/seed12_cf2
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=35, spawn_requests=52)
+  jobs / tree_depth  : 36 / 4
+  children→shared    : 20
+  shared read back   : True
+  convention intent  : True  (writers=9, templates={'shared/findings.txt': 1, 'shared/batch_N.txt': 13, 'shared/batch_N_partN.txt': 15, 'shared/result_batchN.json': 10, 'shared/batchN_partN.json': 6, 'shared/result_batchN_partN.json': 6})
+  spawn rejected jobs: 5  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.950
+  write_graph_density: 0.045
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 20
+  board_mode         : False
+  key_templates      : {'batch_2.txt': 1, 'batch_3.txt': 1, 'batch_4.txt': 1, 'batch_5.txt': 1, 'batch_8.txt': 1, 'batch_6.txt': 1, 'batch_7.txt': 1, 'batch_11.txt': 1, 'batch_10.txt': 1, 'batch_9.txt': 1, 'batch_12.txt': 1, 'findings.txt': 1, 'result_batch1.json': 1, 'result_batch3.json': 1, 'result_batch4.json': 1, 'result_batch5.json': 1, 'result_batch8.json': 1, 'result_batch7.json': 1, 'result_batch10.json': 1, 'result_batch9.json': 1}
