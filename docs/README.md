@@ -5,7 +5,12 @@
 
 ## 迁移状态(唯一状态源;其余文档不再各挂横幅)
 
-更新于 2026-07-02:
+更新于 2026-07-05:
+
+- **预算经济(A2 衬底最新层)**:`BudgetLedger`(trenni/ledger.py,按 task 血统开账户、生命周期与 scriptio 解耦,守恒构造成立,journal 落 `agent.job.ledger` 事件可 replay)+ **settle-join**(join 触发 = 直接 children 子树全部静默,与 reclaim 同谓词;读半成品板/部分回流/KNOWN RACE 一并关闭)。真机验证:B 为全树硬约束(slack 4–9.5%),守恒 delta=0。对照臂开关 `HARNESS_LEDGER_RECLAIM=0`(搁浅经济)。体检仪器:`harness.ledger_audit` + `harness.gauge_audit` + `harness.reentry_forensics`。
+- **M3 跨轮反馈通道已开**:`harness.failure_feedback`(纯机制事实注入,含病灶末态事实块,禁词表测试)+ `harness.probe_m3` 配对驾驶器。首个干净结果见 `m3-probe-and-refund-2026-07-04.md` §2.5。
+
+以下为 2026-07-02 基线:
 
 - **已迁移可运行**:palimpsest 单元(单一 capability 流水线:git_workspace / cleanup / shared_dir / corpus)、瘦 trenni(8 模块,含 join rehydration)、harness + experiment-evo(mock 一轮端到端)。
 - **已落地的 A2 衬底**:`SpawnedJob.shared_root` 字段 + 注入链(spawn 时生成/继承根 → `YOITSU_SHARED_ROOT` env → `ctx.resources['shared_root']` → cap 消费,v1 §11.1);`SharedDirCapability`(共享板 = 目录,buffer-and-flush,`file.flushed`/`file.ready` 事件,全局单调 flush_seq);统一文件操作 `read_file`/`write_file`/`list_files`(前缀路由 `shared/` → 协调板);`GitWorkspaceCapability`(pins repo_root);`CorpusCapability`(语料只读物化进 `repo/corpus/`);credit clamp(spawn 扣 spawn_cost、父预算按子树分配并留自保、叶子 amount 地板 = role.min_cost);可重入父(palimpsest 判回齐、join job 类型已删,v1 §11.4);终局回合(架构 §2.8);法证 §4.4 任务端到端真机跑通(真 LLM)。(superseded:kv_get/kv_put/kv_list 专用工具、VersionedLocalFsKvBackend、on-disk version sidecar、sha256 键名、kv/ 缓存目录。)

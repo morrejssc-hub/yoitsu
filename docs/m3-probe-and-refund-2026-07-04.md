@@ -1,9 +1,11 @@
-# M3 探针 + share-refund:findings 与前向计划(2026-07-04)
+# M3 探针 + 预算经济修复:findings 全记录(2026-07-04 → 07-05,已结题)
 
-> 承接 `v1-next-plan.md` §0 更新点。记录 B 阶梯完结后启动的 M3 跨轮失败反馈探针 pilot。
-> **⚠️ 结论要点先行:pilot 挖出的"端到端 solve"是被一个 refund 实现 bug 制造的
-> 预算泄漏伪象——solve 被超支买来,不是被正确记账买来。这是 `reentry-budget-leak`
-> (run-02,10–21×B)的鬼魂从 refund 路径重新进来。因果主张暂时作废,先修衬底。**
+> 承接 `v1-next-plan.md` §0。记录一个完整的"发现伪象 → 深切衬底 → 干净重测"弧:
+> refund pilot 的 solve 是泄漏伪象(§1)→ 账本 + settle-join 两刀重铸经济(§2.1)
+> → 配对 6 轮干净重测(§2.5)。**终态结论:正确记账单独使 1/3 seed 真实可解
+> (seed17,无注入);泄漏时代全部 solve 归因泄漏;跨轮机制事实注入稳定消减
+> 派发病灶(失败下移一档)但不翻转 solve。** 本文档为归档记录;活计划在
+> `v1-next-plan.md`。
 
 ## 1. 三个发现(一真、一伪象、一被污染)
 
@@ -138,16 +140,22 @@ slack 4–9.5%,对照泄漏时代 2.5–3×)。reclaim 真流动($0.03–0.17/�
 方向对、幅度不够——下一杠杆按计划评估 heir/挡位(分配代理权归还)或
 提高反馈消化级别,而非继续调 B。
 
-## 3. 未 commit / 债
+## 3. 收尾账(2026-07-05 结题时点)
 
-- 代码(WIP,refund 默认关不影响主路):`HARNESS_SHARE_REFUND`(trenni,**有 §1.2 泄漏
-  bug,待修**)、`failure_feedback` 注入器、`reentry_forensics` 病灶分析器、`probe_m3`
-  驾驶器、`run_round` 注入 hook + 测试。
-- fixtures:B 阶梯 needle 翻案(README 修订 + `reentry_forensics.md` + 补存 log)、
-  `probe_m3_feedback_2026-07-04/` 完整 11 轮 2×2(诚实留档,含泄漏伪象)。
-- 债清单:① ~~refund inflight 泄漏~~(**已由账本结构性关闭**,见 §2.1) ② enforcement
-  slack(per-job `max_total_cost` 非紧;账本诚实记录 overdraft 不掩盖,P4 前收)
-  ③ ~~守恒单测改用真重入 fixture~~(已换真 inflight 场景测试) ④ seed13 残余诊断
-  (重跑后) ⑤ ~~深链部分回流~~(**已由 settle-join 关闭**:join 必等子树静默,
-  回收必全额,见 §2.1 补切)。已修:injector spent 计价改机制口径 + depth off-by-one + 两仪器
-  交叉一致性测试 + spawn-rejected 重入漏计当前 scriptio 花费(spent_cost 盖戳关闭)。
+**已全部 commit**:BudgetLedger + settle-join(trenni)、注入器(含病灶事实块)、
+reentry_forensics、probe_m3 驾驶器、ledger_audit 体检件、全部测试与 fixtures
+(泄漏时代 11 轮 `probe_m3_feedback_2026-07-04/` 诚实留档 + 干净 6 轮
+`probe_m3_ledger_2026-07-05/`)。
+
+**已关闭的债**:refund inflight 泄漏(账本结构性关闭)、深链部分回流(settle-join)、
+守恒假不变式测试(真 inflight 场景)、spawn-rejected 漏计当前 scriptio(spent_cost
+盖戳)、injector 计价口径 + depth off-by-one。
+
+**存续的债(转入活计划)**:
+① enforcement slack(per-job `max_total_cost` 非紧,实测 4–9.5%;账本记 overdraft
+  不掩盖)——P4 放量前收;
+② board_docs 覆盖解析对命名约定敏感(内容式命名低估,seed13/r2 20 文件计 0)——P4 前修;
+③ seed13/seed23 残余病灶精读(honest 经济下的 budget 级失败,组装前预算尽)——
+  服务于下一杠杆选型;
+④ 候选变量 heir(`inherit` 字段)+ 挡位:分配代理权归还,一次 schema 变更,
+  作为下一个独立实验变量(见 §2.1 末)。
