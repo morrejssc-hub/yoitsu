@@ -1,0 +1,23 @@
+{
+  "task": "forensic-agent",
+  "seed": 17,
+  "n_questions": 4,
+  "n_docs": 600,
+  "coupling_factor": 2,
+  "corpus_gen_version": 2,
+  "root_budget": 0.4,
+  "min_cost": 0.002,
+  "spawn_cost": 0.001,
+  "ledger_reclaim": true,
+  "prompt_sha256": "cdfdfa780987afb4",
+  "bundle_git_sha": "52ec3a3f73c32c7384196f5b433b07cc122edf5c",
+  "prompt_dirty": false,
+  "total_input_tokens": 2064118,
+  "total_output_tokens": 145461,
+  "cache_hit_tokens": 1742848,
+  "cache_miss_tokens": 321270,
+  "solved": true,
+  "chain_recall": 1.0,
+  "citation_validity": 1.0,
+  "precision": 1.0
+}

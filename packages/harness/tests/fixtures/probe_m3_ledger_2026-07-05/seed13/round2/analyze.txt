@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/probe_m3_ledger_2026-07-05/seed13/round2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=55, spawn_requests=60)
+  jobs / tree_depth  : 56 / 3
+  children→shared    : 20
+  shared read back   : True
+  convention intent  : True  (writers=7, templates={'shared/batchN_results.txt': 20, 'shared/batchN.json': 15, 'shared/batchN_N.json': 5, 'shared/chemist_engineer_searchN.txt': 5, 'shared/batch_dN_dN.txt': 8, 'shared/search_dN_dN.txt': 3})
+  spawn rejected jobs: 2  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 1.000
+  write_graph_density: 0.082
+  rewrite_rate       : 0.111
+  dag_overlap        : 0.000
+  non_memo_writes    : 20
+  board_mode         : False
+  key_templates      : {'batch1_results.txt': 1, 'batch2_results.txt': 1, 'batch3_results.txt': 1, 'batch2.json': 1, 'batch4_results.txt': 2, 'batch5.json': 1, 'batch5_results.txt': 2, 'batch8.json': 1, 'batch7.json': 1, 'batch9.json': 1, 'batch13.json': 1, 'batch9_results.txt': 1, 'batch13_results.txt': 1, 'batch15_results.txt': 1, 'ROLE_ROLE_search3.txt': 1, 'ROLE_ROLE_search4.txt': 1, 'ROLE_ROLE_search1.txt': 1, 'search_d551_d600.txt': 1}

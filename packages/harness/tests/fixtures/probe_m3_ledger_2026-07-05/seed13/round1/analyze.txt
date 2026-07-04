@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/probe_m3_ledger_2026-07-05/seed13/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:spawn_rejected
+  decomposed         : True  (children=77, spawn_requests=258)
+  jobs / tree_depth  : 78 / 4
+  children→shared    : 0
+  shared read back   : False
+  convention intent  : True  (writers=12, templates={'shared/batchN.txt': 10, 'shared/results_batchN.txt': 11, 'shared/result_dN_dN.txt': 10, 'shared/auditor_dN_dN.txt': 10, 'shared/found_auditor.txt': 4, 'shared/range_N_N.txt': 4, 'shared/batchN_results.json': 14, 'shared/results_N_N.txt': 12, 'shared/batch_N_N.json': 12, 'shared/batchN.json': 24})
+  spawn rejected jobs: 28  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : addressing convention EMERGED in spawn goals (['shared/auditor_dN_dN.txt', 'shared/batchN.json', 'shared/batchN.txt', 'shared/batchN_results.json', 'shared/batch_N_N.json', 'shared/found_auditor.txt', 'shared/range_N_N.txt', 'shared/result_dN_dN.txt', 'shared/results_N_N.txt', 'shared/results_batchN.txt']) but 28 job(s) had their writer sub-tasks budget-rejected & silently dropped — writes never landed (instrument artifact, not a capability null)
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.000
+  write_graph_density: 0.000
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 0
+  board_mode         : False
+  key_templates      : {}

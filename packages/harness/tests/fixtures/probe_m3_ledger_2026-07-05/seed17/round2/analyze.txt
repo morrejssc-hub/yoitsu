@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/probe_m3_ledger_2026-07-05/seed17/round2
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=34, spawn_requests=32)
+  jobs / tree_depth  : 35 / 4
+  children→shared    : 26
+  shared read back   : True
+  convention intent  : True  (writers=6, templates={'shared/batchN_N.json': 20, 'shared/batch_N_N.json': 10, 'shared/verify_N_N.json': 1})
+  spawn rejected jobs: 2  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.947
+  write_graph_density: 0.087
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 26
+  board_mode         : False
+  key_templates      : {'batch_021_040.json': 1, 'batch_041_060.json': 1, 'batch_061_080.json': 1, 'batch_001_020.json': 1, 'batch_081_100.json': 1, 'batch_101_120.json': 1, 'batch_121_140.json': 1, 'batch_141_160.json': 1, 'batch201_225.json': 1, 'batch_181_200.json': 1, 'batch_161_180.json': 1, 'batch251_275.json': 1, 'batch276_300.json': 1, 'batch226_250.json': 1, 'batch301_325.json': 1, 'batch326_350.json': 1, 'batch351_375.json': 1, 'batch376_400.json': 1, 'batch201_400.json': 1, 'batch441_480.json': 1, 'batch401_440.json': 1, 'batch481_520.json': 1, 'batch521_560.json': 1, 'batch561_600.json': 1, 'batch401_600.json': 1, 'batch1_200.json': 1}
