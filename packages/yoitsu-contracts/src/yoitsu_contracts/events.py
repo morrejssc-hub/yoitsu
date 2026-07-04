@@ -358,23 +358,3 @@ class SupervisorCheckpointData(BaseModel):
     pending_jobs: list[str] = Field(default_factory=list)
     ready_queue_size: int = 0
     tasks: dict[str, str] = Field(default_factory=dict)
-
-
-# ADR-0021: Control-plane bundle trust boundary events.
-# Back-ported into this contracts checkout to match trenni 7afb87c, which imports
-# them. The local-process experiment bypasses the control-plane capability path
-# (roles declare needs=[]), so these models only need to (1) import cleanly and
-# (2) validate the bootstrap "switched" event that seeds control_plane_shas.
-class BundleControlPlaneSwitched(BaseEvent):
-    event_type: ClassVar[str] = "bundle.control_plane.switched"
-    bundle: str
-    sha: str
-    switched_by: str = ""
-    reason: str = ""
-
-
-class ControlPlaneLaunchApplied(BaseEvent):
-    event_type: ClassVar[str] = "control_plane.launch_applied"
-    bundle: str = ""
-    master_sha: str = ""
-    capabilities: list[str] = Field(default_factory=list)

@@ -58,7 +58,7 @@ from palimpsest.runtime import (
     RoleManager,
     UnifiedToolGateway,
 )
-from palimpsest.runtime.capability import JobContext, get_capability, BUILTIN_CAPABILITIES, get_capability_tools
+from palimpsest.runtime.capability import JobContext, get_capability, get_capability_tools
 from yoitsu_contracts import AnalyzerVersion, RoleMetadata
 from palimpsest.runtime.roles import JobSpec
 from palimpsest.stages import (

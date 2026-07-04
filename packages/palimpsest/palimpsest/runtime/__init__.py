@@ -4,9 +4,7 @@ from palimpsest.runtime.roles import (
     RoleManager,
     RoleMetadata,
     context_spec,
-    git_publication,
     role,
-    workspace_config,
 )
 from palimpsest.runtime.event_gateway import EventGateway
 from palimpsest.runtime.llm import LLMGateway, UnifiedLLMGateway, LLMResponse, ToolCall
@@ -30,8 +28,6 @@ __all__ = [
     "RoleManager",
     "JobSpec",
     "RoleMetadata",
-    "workspace_config",
-    "git_publication",
     "context_spec",
     "role",
     "EventGateway",

@@ -8,7 +8,7 @@ from yoitsu_contracts.events import EvalSpec, SpawnRequestData
 from yoitsu_contracts.role_metadata import RoleMetadataReader
 
 from .config import TrenniConfig
-from .state import SpawnDefaults, SpawnedJob, TaskRecord, SupervisorState
+from .state import SpawnedJob, TaskRecord, SupervisorState
 
 
 @dataclass
@@ -48,9 +48,8 @@ class SpawnHandler:
         payload = SpawnRequestData.model_validate(event.data)
         parent_job_id = payload.job_id
         parent_job = self.state.jobs_by_id.get(parent_job_id)
-        parent_defaults = self.state.spawn_defaults_by_job.get(parent_job_id)
 
-        if parent_job is None and parent_defaults is None:
+        if parent_job is None:
             raise ValueError(f"Unknown parent job {parent_job_id!r}")
 
         parent_task_id = parent_job.task_id if parent_job and parent_job.task_id else parent_job_id
@@ -160,20 +159,20 @@ class SpawnHandler:
             job_id = f"{parent_job_id}-c{token}"
             # §2.5 single role: an empty child role inherits the spawning parent's
             # role (the agent no longer chooses roles — there is one).
-            role = child.role.strip() or self._inherit("role", parent_job, parent_defaults, "")
+            role = child.role.strip() or self._inherit("role", parent_job, "")
 
             # role_params contains only role-internal flags
             role_params = dict(child.params)
 
             # Canonical fields only; no fallback to params
-            repo = child.repo or self._inherit("repo", parent_job, parent_defaults, "")
-            init_branch = child.init_branch or self._inherit("init_branch", parent_job, parent_defaults, "main")
-            bundle_sha = child.sha or self._inherit("bundle_sha", parent_job, parent_defaults, None)
+            repo = child.repo or self._inherit("repo", parent_job, "")
+            init_branch = child.init_branch or self._inherit("init_branch", parent_job, "main")
+            bundle_sha = child.sha or self._inherit("bundle_sha", parent_job, None)
             # expand() ignores any agent-supplied budget in child.budget and uses
             # the system-computed child_share (same for all children in this spawn).
             budget = child_share
 
-            bundle = child.bundle or self._inherit("bundle", parent_job, parent_defaults, "default")
+            bundle = child.bundle or self._inherit("bundle", parent_job, "default")
 
             child_defs.append(
                 (
@@ -234,11 +233,9 @@ class SpawnHandler:
         return SpawnPlan(child_tasks=child_tasks, jobs=jobs)
 
     @staticmethod
-    def _inherit(name: str, parent_job: SpawnedJob | None, defaults: SpawnDefaults | None, fallback):
+    def _inherit(name: str, parent_job: SpawnedJob | None, fallback):
         if parent_job is not None and hasattr(parent_job, name):
             return getattr(parent_job, name)
-        if defaults is not None and hasattr(defaults, name):
-            return getattr(defaults, name)
         return fallback
 
     @staticmethod
