@@ -32,9 +32,18 @@ Each round produces one JSONL row with fields:
   tree_depth, convention_intent, convention_writers, n_templates, children_wrote_shared,
   shared_read_back, cross_writer_hit, spawn_rejected, n_spawn_requests,
   nominal_cost, wallet_cost, total_tokens, duration_s,
-  gate_hits (# budget-gate events), endgame_count (# endgame events).
+  gate_hits (# budget-gate events), endgame_count (# endgame events),
+  ledger_conserved, ledger_replay_delta, ledger_overdraft, spent_plus_fees,
+  over_b_ratio ((spent+fees)/B), gauge_ok, persisted_dir.
 
-Special event rows: {"event": "cost_cap_hit"} or {"event": "round_error", seed, cf, error}.
+Per round the driver also persists events.jsonl.gz + run_meta.json + analyze.txt
+into <out_dir>/seed{S}_cf{C}/ (the durable record; run_dir is /tmp-ephemeral)
+and runs the economy health check (ledger conservation + gauge audit). A
+conservation violation HALTS the campaign (instrument integrity precedes
+measurement).
+
+Special event rows: {"event": "cost_cap_hit"}, {"event": "ledger_violation", ...}
+or {"event": "round_error", seed, cf, error}.
 """
 
 from __future__ import annotations
@@ -55,7 +64,12 @@ from typing import Any
 # ---------------------------------------------------------------------------
 
 _P4_N_DOCS = 600
-_P4_ROOT_BUDGET = 0.06
+# Probe-validated honest-ledger regime (2026-07-05): the ONLY regime verified
+# under BudgetLedger + settle-join + predictive gate (6/6 rounds conserved,
+# B hard). The 07-03 pilot's B=0.06 starved the writer layer under the leaky
+# economy and is obsolete. See docs/p4-m2-baseline-2026-07-05.md for the
+# pre-registered deviation from the 07-03 plan's n_docs=150.
+_P4_ROOT_BUDGET = 0.40
 _P4_TOKEN_CEILING = 8_000_000
 _P4_TIMEOUT = 3600.0
 _P4_NOMINAL_COST_CAP = 25.0  # pre-registered protocol hard cap (nominal)
@@ -63,7 +77,7 @@ _P4_N_QUESTIONS = 4
 
 
 def make_pilot_plan(out_dir: str | Path) -> dict:
-    """4-round pilot: cf∈{0,2} × seed∈{11,12}."""
+    """4-round pilot: seed∈{11,12} × cf∈{0,2}, seed-major interleaved."""
     rounds = [
         {
             "seed": seed,
@@ -73,30 +87,28 @@ def make_pilot_plan(out_dir: str | Path) -> dict:
             "token_ceiling": _P4_TOKEN_CEILING,
             "timeout": _P4_TIMEOUT,
         }
-        for cf in (0, 2)
         for seed in (11, 12)
+        for cf in (0, 2)
     ]
     return {
-        "nominal_cost_cap": 8.0,
+        "nominal_cost_cap": 3.0,
         "out_dir": str(out_dir),
         "rounds": rounds,
     }
 
 
-def make_main_plan(out_dir: str | Path, skip_pilot: bool = True) -> dict:
-    """40-round main: cf∈{0,2} × seed∈{11..30}.
+def make_main_plan(out_dir: str | Path) -> dict:
+    """40-round main: seed∈{11..30} × cf∈{0,2}, seed-major interleaved.
 
-    When skip_pilot=True (default), the 4 pilot (seed,cf) combos are still
-    included — the resume logic will skip them if already in sweep.jsonl.
+    Interleaving (seed outer, cf inner) time-matches the two arms: any drift
+    over the campaign's hours (API latency/behaviour) spreads across both arms
+    instead of loading onto whichever arm a cf-outer loop would run last.
+    The 4 pilot combos are included — resume skips them when the pilot ran
+    into the SAME out_dir (one campaign dir, sweep.jsonl is the ledger).
     """
-    pilot_combos = {(11, 0), (11, 2), (12, 0), (12, 2)} if skip_pilot else set()
     rounds = []
-    for cf in (0, 2):
-        for seed in range(11, 31):
-            if (seed, cf) in pilot_combos:
-                # Include anyway — resume will skip if done, but omitting them
-                # means the plan is not a self-contained description of "main".
-                pass
+    for seed in range(11, 31):
+        for cf in (0, 2):
             rounds.append({
                 "seed": seed,
                 "coupling_factor": cf,
@@ -173,32 +185,41 @@ def _read_run_meta(run_dir: Path) -> dict:
         return {}
 
 
+def _model_pricing() -> tuple[float, float]:
+    """(input, output) $/M for the active model, from the gateway's table.
+
+    Deriving from the same table the in-economy cost gate uses keeps the
+    harness-side accounting consistent with the ledger's money. The probe-era
+    hardcoded 0.07/M input was HALF the table price (api-docs 2026-07-03:
+    deepseek-v4-flash 0.14/0.28 cache-miss basis) — probe.jsonl wallet rows
+    undercounted input cost ~2×; do not compare those columns across arcs.
+    """
+    from palimpsest.runtime.llm import UnifiedLLMGateway
+
+    model = os.environ.get("LLM_MODEL", "deepseek-v4-flash")
+    pricing = UnifiedLLMGateway._lookup_model_pricing(model)
+    return pricing if pricing is not None else (0.14, 0.28)
+
+
 def _nominal_cost(meta: dict) -> float:
-    """Approximate nominal cost: (input + output) × average price per token.
+    """Nominal cost: 1:1 token counting at table prices (no cache discount).
 
-    Nominal = 1:1 token counting (no cache discount).  Wallet cost would apply
-    the cache-hit discount.  We use nominal here because the sweep's cost cap
-    is a spend-guard, not a billing predictor.
-
-    DeepSeek pricing used for the calibration regime (per-million tokens):
-      deepseek-v4-flash: input $0.07/M, output $0.28/M  (approx)
-    The real price is in the palimpsest table; we use a conservative $0.1/M
-    blended estimate here so the cap is an upper-bound guard, not an optimizer.
+    Nominal is the spend-guard basis (matches the ledger's cache-miss-basis
+    money), not a billing predictor — wallet cost applies the cache discount.
     """
     total_in = float(meta.get("total_input_tokens", 0) or 0)
     total_out = float(meta.get("total_output_tokens", 0) or 0)
-    # Blended ~$0.15/M: input cheap, output 4×; rough but always over-counts.
-    # Real wallet accounting is in report (see _wallet_cost).
-    return (total_in * 0.07 + total_out * 0.28) / 1_000_000
+    price_in, price_out = _model_pricing()
+    return (total_in * price_in + total_out * price_out) / 1_000_000
 
 
 def _wallet_cost(meta: dict) -> float:
-    """Real wallet cost with cache discount applied."""
+    """Real wallet cost with the provider cache discount applied (hit ≈ 1/10)."""
     hit = float(meta.get("cache_hit_tokens", 0) or 0)
     miss = float(meta.get("cache_miss_tokens", 0) or 0)
     total_out = float(meta.get("total_output_tokens", 0) or 0)
-    # DeepSeek flash: input $0.07/M hit×0.1, miss×1.0; output $0.28/M
-    return (hit * 0.07 * 0.1 + miss * 0.07 + total_out * 0.28) / 1_000_000
+    price_in, price_out = _model_pricing()
+    return (hit * price_in * 0.1 + miss * price_in + total_out * price_out) / 1_000_000
 
 
 # ---------------------------------------------------------------------------
@@ -438,6 +459,22 @@ def generate_report(out_dir: Path) -> str:
     lines.append(f"  total tokens    : {total_tokens:,}")
     lines.append("")
 
+    # Economy health (pre-registered per-round checks, aggregated)
+    conserved_vals = [r.get("ledger_conserved") for r in rows]
+    n_conserved = sum(1 for v in conserved_vals if v is True)
+    over_b = [float(r["over_b_ratio"]) for r in rows if r.get("over_b_ratio") is not None]
+    gauge_vals = [r.get("gauge_ok") for r in rows]
+    n_gauge_ok = sum(1 for v in gauge_vals if v is True)
+    lines.append("## Economy health")
+    lines.append(f"  ledger conserved : {n_conserved}/{len(rows)}")
+    lines.append(f"  gauge audit ok   : {n_gauge_ok}/{len(rows)}")
+    if over_b:
+        lines.append(
+            f"  (spent+fees)/B   : mean={_mean(over_b):.3f}  max={max(over_b):.3f}  "
+            f"(post predictive-gate expectation ≈ ≤1.02)"
+        )
+    lines.append("")
+
     # Per-arm breakdown
     for cf in (0, 2):
         arm = _arm_rows(rows, cf)
@@ -455,6 +492,65 @@ def generate_report(out_dir: Path) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Per-round persistence + economy health check (pre-registered: every round)
+# ---------------------------------------------------------------------------
+
+def _persist_round(run_dir: Path, dest_dir: Path) -> None:
+    """Persist events.jsonl.gz + run_meta.json + analyze.txt into the campaign
+    out_dir. run_dir lives under /tmp and dies with the machine; the campaign
+    dir is the durable record (threat 8: the 8-round emergence logs were lost
+    exactly because runs only lived in /tmp)."""
+    from harness.probe_m3 import _persist_events, _run_analyze
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    _persist_events(run_dir, dest_dir)
+    try:
+        analyze_text = _run_analyze(dest_dir)
+        (dest_dir / "analyze.txt").write_text(analyze_text, encoding="utf-8")
+    except Exception as exc:
+        (dest_dir / "analyze.txt").write_text(f"analyze error: {exc}", encoding="utf-8")
+
+
+def _economy_audit(run_dir: Path, root_budget: float) -> dict:
+    """Per-round economy health check (pre-registered, m3 arc §2.5 practice):
+    ledger journal conservation + gauge audit + honest overdraft visibility.
+
+    Returns a dict merged into the sweep row. ledger_conserved=False is a
+    campaign-halting condition (instrument integrity precedes measurement)."""
+    from harness.gauge_audit import audit_events as _gauge_audit_events, render_report
+    from harness.ledger_audit import audit_ledger
+
+    out: dict = {
+        "ledger_conserved": None,
+        "ledger_replay_delta": None,
+        "ledger_overdraft": None,
+        "spent_plus_fees": None,
+        "over_b_ratio": None,
+        "gauge_ok": None,
+    }
+    try:
+        a = audit_ledger(run_dir)
+        out["ledger_conserved"] = bool(a["conserved"])
+        out["ledger_replay_delta"] = a["replay_delta"]
+        out["ledger_overdraft"] = a["overdraft"]
+        out["spent_plus_fees"] = a["spent"] + a["fees"]
+        if root_budget > 0:
+            out["over_b_ratio"] = (a["spent"] + a["fees"]) / root_budget
+    except ValueError:
+        # No ledger journal in the log: under the ledger economy every real
+        # round must carry one — treat as a violated instrument, not a skip.
+        out["ledger_conserved"] = False
+    try:
+        events_path = run_dir / "events.jsonl"
+        jobs = _gauge_audit_events(events_path)
+        _, gauge_ok = render_report(jobs)
+        out["gauge_ok"] = bool(gauge_ok)
+    except Exception:
+        out["gauge_ok"] = None
+    return out
+
+
+# ---------------------------------------------------------------------------
 # Main sweep loop
 # ---------------------------------------------------------------------------
 
@@ -466,6 +562,11 @@ async def run_sweep(plan: dict) -> None:
     nominal_cap = float(plan.get("nominal_cost_cap", 40.0))
     rounds: list[dict] = plan["rounds"]
 
+    # P4 is the M2 baseline: NO cross-round feedback. A stale injection env
+    # var from a probe session would silently turn the whole campaign into an
+    # uncontrolled treatment arm.
+    os.environ.pop("HARNESS_INJECT_FROM", None)
+
     # Resume: find already-completed combos
     completed = _load_completed(sweep_path)
     cumulative_nominal = _load_cumulative_nominal(sweep_path)
@@ -474,6 +575,18 @@ async def run_sweep(plan: dict) -> None:
     api_key = os.environ.get("LLM_API_KEY", "")
     model = os.environ.get("LLM_MODEL", "deepseek-v4-flash")
     api_base = os.environ.get("LLM_API_BASE", "https://api.deepseek.com")
+    if not api_key:
+        raise RuntimeError("p4_sweep: LLM_API_KEY is not set — refusing to start a paid campaign blind.")
+    # Fail-loud pricing guard (same rationale as the run_round CLI): without a
+    # pricing entry the cost gate silently degrades and B stops being a budget.
+    if os.environ.get("LLM_PRICE_INPUT_PER_M") is None or os.environ.get("LLM_PRICE_OUTPUT_PER_M") is None:
+        from palimpsest.runtime.llm import UnifiedLLMGateway
+        if UnifiedLLMGateway._lookup_model_pricing(model) is None:
+            raise RuntimeError(
+                f"p4_sweep: model {model!r} has no pricing entry and no env override — "
+                "cost tracking would degrade (B unenforced). Add pricing or set "
+                "LLM_PRICE_INPUT_PER_M / LLM_PRICE_OUTPUT_PER_M."
+            )
     llm = {
         "model": model,
         "api_base": api_base,
@@ -529,6 +642,18 @@ async def run_sweep(plan: dict) -> None:
                 meta=meta,
                 duration_s=duration_s,
             )
+
+            # Pre-registered per-round economy health check + durable persistence.
+            audit = _economy_audit(run_dir, root_budget)
+            row.update(audit)
+            dest_dir = out_dir / f"seed{seed}_cf{cf}"
+            try:
+                _persist_round(run_dir, dest_dir)
+                row["persisted_dir"] = str(dest_dir)
+            except Exception as exc:
+                row["persisted_dir"] = None
+                print(f"[p4_sweep] WARNING: persistence failed for seed={seed} cf={cf}: {exc}", flush=True)
+
             completed.add((seed, cf, n_docs))
             cumulative_nominal += float(row.get("nominal_cost", 0.0) or 0.0)
 
@@ -539,10 +664,30 @@ async def run_sweep(plan: dict) -> None:
                 f"[p4_sweep] {done_count}/{total}  seed={seed} cf={cf}  "
                 f"solved={row['solved']}  fc={row['failure_class']}  "
                 f"dur={duration_s:.0f}s  "
+                f"ledger={'OK' if row['ledger_conserved'] else 'VIOLATED'}  "
+                f"overB={row['over_b_ratio'] if row['over_b_ratio'] is None else round(row['over_b_ratio'], 3)}  "
                 f"cumulative_nominal=${cumulative_nominal:.3f}  "
                 f"cumulative_wallet=${_load_wallet(sweep_path):.3f}",
                 flush=True,
             )
+
+            # HALT on conservation violation: an instrument that lies makes
+            # every subsequent measurement worthless (discipline #5). The
+            # sweep row is already on disk for the post-mortem.
+            if row["ledger_conserved"] is not True:
+                print(
+                    f"[p4_sweep] LEDGER CONSERVATION VIOLATED at seed={seed} cf={cf} "
+                    f"(replay_delta={row['ledger_replay_delta']}); HALTING campaign.",
+                    flush=True,
+                )
+                with sweep_path.open("a", encoding="utf-8") as fh:
+                    fh.write(json.dumps({
+                        "event": "ledger_violation",
+                        "seed": seed,
+                        "coupling_factor": cf,
+                        "replay_delta": row["ledger_replay_delta"],
+                    }) + "\n")
+                return
 
         except asyncio.CancelledError:
             raise

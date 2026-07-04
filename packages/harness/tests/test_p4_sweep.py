@@ -82,11 +82,18 @@ class TestMainPlan:
 
     def test_main_includes_pilot_combos(self, tmp_path):
         """Main plan includes the 4 pilot combos so it is a self-contained description."""
-        plan = make_main_plan(tmp_path, skip_pilot=True)
+        plan = make_main_plan(tmp_path)
         combos = {(r["seed"], r["coupling_factor"]) for r in plan["rounds"]}
         for seed in (11, 12):
             for cf in (0, 2):
                 assert (seed, cf) in combos
+
+    def test_main_interleaves_arms(self, tmp_path):
+        """Seed-major ordering: both arms of a seed run back-to-back, so time
+        drift over the campaign spreads across arms instead of loading onto one."""
+        plan = make_main_plan(tmp_path)
+        order = [(r["seed"], r["coupling_factor"]) for r in plan["rounds"]]
+        assert order[:4] == [(11, 0), (11, 2), (12, 0), (12, 2)]
 
     def test_main_n_docs(self, tmp_path):
         plan = make_main_plan(tmp_path)
@@ -188,6 +195,14 @@ class TestResumeLogic:
 # Cost cap tests
 # ---------------------------------------------------------------------------
 
+_MINIMAL_JOURNAL = json.dumps({
+    "type": "agent.job.ledger",
+    "data": {"seq": 1, "op": "open", "src": "", "dst": "fake-root", "amount": 0.4,
+             "src_balance": None, "dst_balance": 0.4, "conservation_delta": 0.0,
+             "overdraft": 0},
+}) + "\n"
+
+
 class TestCostCap:
     def test_cost_cap_stops_sweep(self, tmp_path, monkeypatch):
         """When cumulative nominal exceeds cap, sweep appends cost_cap_hit and stops."""
@@ -203,7 +218,7 @@ class TestCostCap:
             # Fake run_dir with empty events
             run_dir = tmp_path / f"run_{seed}_{coupling_factor}"
             run_dir.mkdir(parents=True, exist_ok=True)
-            (run_dir / "events.jsonl").write_text("", encoding="utf-8")
+            (run_dir / "events.jsonl").write_text(_MINIMAL_JOURNAL, encoding="utf-8")
             meta = {
                 "task": "forensic-agent",
                 "seed": seed,
@@ -221,6 +236,7 @@ class TestCostCap:
             return run_dir, meta
 
         monkeypatch.setattr(p4_sweep, "_run_one_round", fake_run_one)
+        monkeypatch.setenv("LLM_API_KEY", "test-key")
 
         plan = make_pilot_plan(tmp_path)
         # Set a tiny cap that the first round will exceed
@@ -247,7 +263,7 @@ class TestCostCap:
                              token_ceiling, timeout, api_key, llm):
             run_dir = tmp_path / f"run_{seed}_{coupling_factor}"
             run_dir.mkdir(parents=True, exist_ok=True)
-            (run_dir / "events.jsonl").write_text("", encoding="utf-8")
+            (run_dir / "events.jsonl").write_text(_MINIMAL_JOURNAL, encoding="utf-8")
             meta = {
                 "task": "forensic-agent", "seed": seed,
                 "n_questions": 4, "n_docs": n_docs,
@@ -260,6 +276,7 @@ class TestCostCap:
             return run_dir, meta
 
         monkeypatch.setattr(p4_sweep, "_run_one_round", cheap_run)
+        monkeypatch.setenv("LLM_API_KEY", "test-key")
 
         plan = make_pilot_plan(tmp_path)
         plan["nominal_cost_cap"] = 1000.0  # very high
@@ -292,7 +309,7 @@ class TestRoundError:
                 raise RuntimeError(f"synthetic error for seed {seed}")
             run_dir = tmp_path / f"run_{seed}_{coupling_factor}"
             run_dir.mkdir(parents=True, exist_ok=True)
-            (run_dir / "events.jsonl").write_text("", encoding="utf-8")
+            (run_dir / "events.jsonl").write_text(_MINIMAL_JOURNAL, encoding="utf-8")
             meta = {
                 "task": "forensic-agent", "seed": seed, "n_questions": 4,
                 "n_docs": n_docs, "coupling_factor": coupling_factor,
@@ -303,6 +320,7 @@ class TestRoundError:
             return run_dir, meta
 
         monkeypatch.setattr(p4_sweep, "_run_one_round", sometimes_fail)
+        monkeypatch.setenv("LLM_API_KEY", "test-key")
 
         plan = make_pilot_plan(tmp_path)
         plan["nominal_cost_cap"] = 1000.0
@@ -333,6 +351,7 @@ class TestRoundError:
             raise RuntimeError("always fails")
 
         monkeypatch.setattr(p4_sweep, "_run_one_round", always_fail)
+        monkeypatch.setenv("LLM_API_KEY", "test-key")
 
         # Pre-fill sweep.jsonl with a round_error row for (11, 0, 600)
         sweep_path = tmp_path / "sweep.jsonl"
