@@ -254,3 +254,54 @@ def test_cross_consistency_n_jobs_and_depth_vs_analyze(facts_run07):
     assert facts_run07["depth"] == diag.tree_depth, (
         f"depth mismatch: failure_feedback={facts_run07['depth']} vs analyze={diag.tree_depth}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Pathology end-state facts (2026-07-05 extension): the injection channel must
+# CARRY the facts it is claimed to move (construct validity) — board coverage,
+# blind spawns, re-reads of covered docs, goal/share pairs.
+# ---------------------------------------------------------------------------
+
+def test_pathology_facts_present_and_cross_consistent(facts_run07):
+    """Cross-instrument consistency: injector pathology facts == reentry_forensics."""
+    from harness.reentry_forensics import analyze as forensics_analyze
+
+    result = forensics_analyze(FIXTURE_RUN07)
+    pathogen = result["pathogen"]
+
+    assert facts_run07["board_docs_covered"] == len(result["board_docs"]) == 100
+    assert facts_run07["reentry_spawn_segments_no_shared_read"] == len(pathogen.p_blind)
+    assert facts_run07["docs_read_already_on_board"] == sum(
+        len(d) for _j, d in pathogen.p_redig_covered
+    )
+    # run-07 had blind spawning segments — the fact must be non-trivial here.
+    assert facts_run07["reentry_spawn_segments_no_shared_read"] >= 2
+
+
+def test_pathology_lines_rendered_and_clean(notice_run07):
+    """The new factual lines appear, and the forbidden-word discipline holds
+    (already checked globally, but assert the pathology lines specifically)."""
+    import re
+
+    assert "covered by shared/ files at end: 100 of 600" in notice_run07
+    assert "read zero shared/ files before spawning" in notice_run07
+    lower = notice_run07.lower()
+    violations = [
+        w for w in FORBIDDEN_WORDS if re.search(r"\b" + re.escape(w) + r"\b", lower)
+    ]
+    assert violations == []
+
+
+def test_pathology_facts_degrade_gracefully(tmp_path):
+    """A run dir the analyzer cannot process yields None/empty keys and a
+    notice without the pathology lines — no crash."""
+    import json as _json
+
+    (tmp_path / "run_meta.json").write_text(_json.dumps({
+        "n_docs": 10, "root_budget": 0.1, "solved": False,
+    }))
+    (tmp_path / "events.jsonl").write_text("")
+    facts = extract_facts(tmp_path)
+    assert facts["board_docs_covered"] in (None, 0)
+    notice = render_notice(facts)
+    assert "Record of a previous attempt" in notice

@@ -260,7 +260,7 @@ def extract_facts(run_dir: Path) -> dict:
     if "solved" in meta:
         answers_written = bool(meta["solved"])
 
-    return {
+    facts = {
         "n_docs": n_docs,
         "n_jobs": n_jobs,
         "depth": depth,
@@ -274,6 +274,73 @@ def extract_facts(run_dir: Path) -> dict:
         "answers_written": answers_written,
         "solved": solved,
         "chain_recall": chain_recall,
+    }
+    facts.update(_pathology_facts(run_dir))
+    return facts
+
+
+def _pathology_facts(run_dir: Path) -> dict:
+    """End-state pathology FACTS via the reentry_forensics analyzer.
+
+    Purely factual counts (mechanism-not-policy): what the board covered, how
+    many spawning re-entry segments read zero shared/ files first, how many
+    corpus reads targeted documents already covered on the board, and which
+    spawn goals named document counts at what granted share. The analyzer's
+    VERDICT fields (e.g. affordability judgments) are NOT passed through —
+    a verdict is diagnosis, not end-state.
+
+    Without these facts the injection channel cannot even in principle move
+    the P-blind/P-redig/P-megagoal pathologies (construct validity: the knob
+    must carry the information it is claimed to carry).
+
+    Degrades gracefully: if the analyzer cannot process the run (old or
+    partial logs), keys are present with None/empty values and render_notice
+    omits the corresponding lines.
+    """
+    empty = {
+        "board_docs_covered": None,
+        "reentry_spawn_segments": None,
+        "reentry_spawn_segments_no_shared_read": None,
+        "docs_read_already_on_board": None,
+        "goal_share_pairs": [],
+    }
+    try:
+        from harness.reentry_forensics import analyze as _forensics_analyze
+
+        result = _forensics_analyze(Path(run_dir))
+    except Exception:
+        return empty
+
+    pathogen = result.get("pathogen")
+    board_docs = result.get("board_docs") or set()
+    reentry_jobs = result.get("reentry_jobs") or {}
+    if pathogen is None:
+        return empty
+
+    spawning_segments = [
+        jid for jid, rj in reentry_jobs.items() if getattr(rj, "spawned_goals", None)
+    ]
+    docs_reread = sum(len(docs) for _jid, docs in pathogen.p_redig_covered)
+
+    # Factual (goal_docs, granted_share) pairs from spawn goals that named an
+    # explicit document count. Deduplicated, capped at 5 pairs.
+    goal_share_pairs: list[tuple[int, float]] = []
+    seen: set[tuple[int, float]] = set()
+    for entry in pathogen.p_megagoal:
+        gd, share = entry.get("goal_docs"), entry.get("share")
+        if isinstance(gd, int) and isinstance(share, (int, float)):
+            pair = (gd, float(share))
+            if pair not in seen:
+                seen.add(pair)
+                goal_share_pairs.append(pair)
+    goal_share_pairs = goal_share_pairs[:5]
+
+    return {
+        "board_docs_covered": len(board_docs),
+        "reentry_spawn_segments": len(spawning_segments),
+        "reentry_spawn_segments_no_shared_read": len(pathogen.p_blind),
+        "docs_read_already_on_board": docs_reread,
+        "goal_share_pairs": goal_share_pairs,
     }
 
 
@@ -316,17 +383,45 @@ def render_notice(facts: dict) -> str:
     else:
         answers_line = "answers.json: not written. Result: unsolved."
 
-    notice = (
-        "## Record of a previous attempt at this same task (factual end-state)\n"
-        "\n"
-        f"- corpus/: {n_docs} documents. Questions: identical to this round.\n"
-        f"- Jobs run: {n_jobs} (tree depth {depth}). Root job re-entered {n_reentry} times.\n"
-        f"- Budget: ${B:.2f} total; ${spent:.4f} spent. Root balance at final re-entry: ${final_balance:.6f}.\n"
-        f"- Spawn requests: {n_spawn_req}; rejected (insufficient budget): {n_rejected}.\n"
-        f"- shared/ files at end: {file_list_str}\n"
-        f"- {answers_line}"
-    )
-    return notice
+    lines = [
+        "## Record of a previous attempt at this same task (factual end-state)",
+        "",
+        f"- corpus/: {n_docs} documents. Questions: identical to this round.",
+        f"- Jobs run: {n_jobs} (tree depth {depth}). Root job re-entered {n_reentry} times.",
+        f"- Budget: ${B:.2f} total; ${spent:.4f} spent. Root balance at final re-entry: ${final_balance:.6f}.",
+        f"- Spawn requests: {n_spawn_req}; rejected (insufficient budget): {n_rejected}.",
+        f"- shared/ files at end: {file_list_str}",
+    ]
+
+    # Pathology end-state facts (present only when the analyzer produced them).
+    board_covered = facts.get("board_docs_covered")
+    if board_covered is not None:
+        lines.append(
+            f"- Corpus documents covered by shared/ files at end: {board_covered} of {n_docs}."
+        )
+    seg_total = facts.get("reentry_spawn_segments")
+    seg_blind = facts.get("reentry_spawn_segments_no_shared_read")
+    if seg_total is not None and seg_blind is not None and seg_total > 0:
+        lines.append(
+            f"- Re-entry segments that spawned sub-tasks: {seg_total}; "
+            f"of these, {seg_blind} read zero shared/ files before spawning."
+        )
+    reread = facts.get("docs_read_already_on_board")
+    if reread:
+        lines.append(
+            f"- Corpus documents read while a shared/ file covering them already "
+            f"existed: {reread}."
+        )
+    pairs = facts.get("goal_share_pairs") or []
+    if pairs:
+        pair_str = "; ".join(
+            f"goal named {gd} documents at granted share ${share:.4f}"
+            for gd, share in pairs
+        )
+        lines.append(f"- Spawn goals naming an explicit document count: {pair_str}.")
+
+    lines.append(f"- {answers_line}")
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------

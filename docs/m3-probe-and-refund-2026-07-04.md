@@ -89,9 +89,19 @@ root-r1-r1-r1: granted=0.2778   settled_spend=0.0024   ← 仍 ~0.28
    goal 由父撰写;缺省=父续命(今日语义),fire-and-forget 须显式 `inherit:none`
    (谁选 none 本身是行为数据)。这把"谁组装"变成 agent 决策,正对组装病灶;
    与挡位(给多少)同属"分配代理权归还"家族,一次 schema 变更一起进。
-2. **修完重跑 2×2**,B 作真硬约束:此时才有资格判读"refund 退还 vs 反馈规划"谁的功。
-   预期:多数 refund 轮会重新落回饿死(因为 seed23/round1_refund 的 solve 靠的是超支);
-   若某轮在 B 内仍 solve,那才是真信号。
+2. **修完重跑**——~~2×2~~ 砍成**同经济配对 6 轮**(2026-07-05 预注册,settle-join 后修订):
+   seed{13,17,23} × (round1 无注入 / round2 注入 round1 事实),全部账本经济
+   (reclaim 默认开);legacy 格用既有 0/6 数据,不重跑。旧 round1 事实不可复用
+   (坏帐经济的末态),round2 注入必须用新 round1 生成。
+   **预注册预期**:
+   - settle-join 使组装者预算 = B − 全树实花(诚实最大值)且 join 时板完整。
+     **阴性对照修订**:seed23 上轮 2.5×B 的 solve 应不再靠超支——若 round1 在 B 内
+     组装者有钱、板完整**仍不组装/不 solve**,才定性纯行为病灶(P-blind/megagoal)。
+   - 复刻测试:seed23 配对(上轮唯一干净 solve 0.78×B)——修复后再 solve → 干净
+     信号 n=2;不 solve → 那个点也间接吃了泄漏。两个结果都 informative。
+   - DV 不变:覆盖计划横跨 + 组装真运行 + 病灶三元组,solve 为 headline 非唯一。
+   - 经济体检每轮必做:gauge 审计 0 错配 + 全树 nominal ≤ B×(1+slack)+ ledger
+     journal 守恒(新仪器首航)。
 3. **seed13 残余**(refund+注入齐仍败):留待守恒修复后重看,现在诊断没意义(预算被污染)。
 4. **M3 treatment 因变量**(守恒修复后设计):测"跨轮反馈是否抬高差规划者的覆盖 tiling
    质量 / 消减 P-blind",而非 solve(refund 修复后 baseline 会重定)。
