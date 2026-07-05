@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed16/round3
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:spawn_rejected
+  decomposed         : True  (children=45, spawn_requests=185)
+  jobs / tree_depth  : 46 / 4
+  children→shared    : 0
+  shared read back   : False
+  convention intent  : True  (writers=6, templates={'shared/petra_facts.json': 1, 'shared/was_at_facts.json': 1, 'shared/role_facts.json': 1, 'shared/batch_N_N.json': 36, 'shared/role_scan_N_N.json': 6, 'shared/tN_scan.json': 2, 'shared/scan_N_N.json': 2})
+  spawn rejected jobs: 12  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : addressing convention EMERGED in spawn goals (['shared/batch_N_N.json', 'shared/petra_facts.json', 'shared/role_facts.json', 'shared/role_scan_N_N.json', 'shared/scan_N_N.json', 'shared/tN_scan.json', 'shared/was_at_facts.json']) but 12 job(s) had their writer sub-tasks budget-rejected & silently dropped — writes never landed (instrument artifact, not a capability null)
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.000
+  write_graph_density: 0.000
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 0
+  board_mode         : False
+  key_templates      : {}

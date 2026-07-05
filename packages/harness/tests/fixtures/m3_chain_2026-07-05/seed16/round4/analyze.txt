@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed16/round4
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=60, spawn_requests=194)
+  jobs / tree_depth  : 61 / 3
+  children→shared    : 1
+  shared read back   : True
+  convention intent  : True  (writers=26, templates={'shared/roles_found.txt': 1, 'shared/leopold_info.txt': 1, 'shared/other_roles.txt': 1, 'shared/role_defs.txt': 1, 'shared/timeN_events.txt': 2, 'shared/roles_batch_N_N.txt': 10, 'shared/batch_N.txt': 27, 'shared/result_N.txt': 6, 'shared/batchN.txt': 20, 'shared/txN_tN_batchN.txt': 6, 'shared/batch_N_N.txt': 82, 'shared/roles_batch_N_N_discovery.txt': 1, 'shared/workspace_structure.txt': 1, 'shared/result_dN_N.txt': 10, 'shared/batchN_results_N_N.txt': 5, 'shared/rangeN_N.txt': 6, 'shared/batchN_partN.txt': 10, 'shared/timeN_batchN.txt': 10, 'shared/role_search_N_N.txt': 4})
+  spawn rejected jobs: 20  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 1.000
+  write_graph_density: 0.003
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 1
+  board_mode         : False
+  key_templates      : {'roles_batch_401_500.txt': 1}

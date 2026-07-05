@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed14/round4
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=60, spawn_requests=164)
+  jobs / tree_depth  : 61 / 4
+  children→shared    : 9
+  shared read back   : True
+  convention intent  : True  (writers=20, templates={'shared/roles_found.txt': 1, 'shared/timeN_N_found.txt': 1, 'shared/format_found.txt': 1, 'shared/batchN_results.txt': 6, 'shared/batch_N_N.txt': 54, 'shared/batchN_partN.txt': 10, 'shared/batchN_results_N_N.txt': 10, 'shared/batch_dN_N.txt': 12, 'shared/role_definitions.txt': 2, 'shared/time_mappings.txt': 1, 'shared/corpus_catalog.txt': 1, 'shared/': 6, 'shared/scan_N_N.txt': 6, 'shared/corpus_inventory.txt': 1, 'shared/batch_dN_dN_results.txt': 6, 'shared/batch_N_N_results.txt': 15, 'shared/batch_N_N_timecheck.txt': 13, 'shared/locations_tN.txt': 2, 'shared/person_actions.txt': 1, 'shared/batchN.txt': 12})
+  spawn rejected jobs: 14  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 1.000
+  write_graph_density: 0.064
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 9
+  board_mode         : False
+  key_templates      : {'format_found.txt': 1, 'batch1_results.txt': 1, 'batch_001_030.txt': 1, 'batch_031_060.txt': 1, 'batch_091_120.txt': 1, 'batch_121_150.txt': 1, 'batch_181_210.txt': 1, 'batch_211_240.txt': 1, 'batch_241_270.txt': 1}

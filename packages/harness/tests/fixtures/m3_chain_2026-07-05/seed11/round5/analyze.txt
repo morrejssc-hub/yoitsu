@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed11/round5
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=45, spawn_requests=108)
+  jobs / tree_depth  : 46 / 3
+  children→shared    : 11
+  shared read back   : True
+  convention intent  : True  (writers=13, templates={'shared/anomalies.txt': 1, 'shared/time_places.txt': 1, 'shared/names_places.txt': 1, 'shared/batch_N_N.txt': 8, 'shared/batchN.txt': 6, 'shared/batchN_results.txt': 6, 'shared/batchN_partN.txt': 36, 'shared/batch_N_N_results.txt': 24, 'shared/batchN_results_N_N.txt': 5, 'shared/search_dN_N.txt': 6, 'shared/batch_dN_N.txt': 5})
+  spawn rejected jobs: 10  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.980
+  write_graph_density: 0.082
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 12
+  board_mode         : False
+  key_templates      : {'time_places.txt': 1, 'batch_051_075.txt': 1, 'batch_001_025.txt': 1, 'batch_026_050.txt': 1, 'batch_076_100.txt': 1, 'batch_151_175.txt': 1, 'batch_176_200.txt': 1, 'batch1.txt': 1, 'batch6.txt': 1, 'batch_101_125.txt': 1, 'names_places.txt': 1, 'batch5_results.txt': 1}

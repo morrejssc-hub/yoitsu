@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed17/round4
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=18, spawn_requests=16)
+  jobs / tree_depth  : 19 / 2
+  children→shared    : 8
+  shared read back   : True
+  convention intent  : True  (writers=1, templates={'shared/result_dN_N.txt': 10})
+  spawn rejected jobs: 0  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.944
+  write_graph_density: 0.050
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 8
+  board_mode         : False
+  key_templates      : {'result_d211_220.txt': 1, 'result_d221_230.txt': 1, 'result_d241_250.txt': 1, 'result_d231_240.txt': 1, 'result_d261_270.txt': 1, 'result_d281_290.txt': 1, 'result_d271_280.txt': 1, 'result_d291_300.txt': 1}

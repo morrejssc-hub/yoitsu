@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed14/round5
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=52, spawn_requests=83)
+  jobs / tree_depth  : 53 / 5
+  children→shared    : 30
+  shared read back   : True
+  convention intent  : True  (writers=10, templates={'shared/role_definitions.txt': 1, 'shared/batch_N_N.txt': 48, 'shared/doc_search_N_N.txt': 7, 'shared/search_N_N.txt': 13, 'shared/xenologist_planner.txt': 1, 'shared/tN_tN_docs.txt': 1, 'shared/dimitri_docs.txt': 1, 'shared/tilda_docs.txt': 1, 'shared/role_docs.txt': 1, 'shared/dimitri_all.txt': 1, 'shared/tN_found.txt': 2})
+  spawn rejected jobs: 3  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.985
+  write_graph_density: 0.091
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 30
+  board_mode         : False
+  key_templates      : {'batch_151_200.txt': 1, 'batch_101_150.txt': 1, 'batch_51_100.txt': 1, 'batch_1_50.txt': 1, 'batch_251_300.txt': 1, 'batch_201_250.txt': 1, 'batch_301_350.txt': 1, 'batch_351_400.txt': 1, 'batch_401_450.txt': 1, 'batch_451_500.txt': 1, 'batch_501_550.txt': 1, 'batch_551_600.txt': 1, 'role_definitions.txt': 1, 'doc_search_201_400.txt': 1, 'search_421_440.txt': 1, 'search_401_420.txt': 1, 'search_441_460.txt': 1, 'search_461_480.txt': 1, 'search_501_520.txt': 1, 'search_561_580.txt': 1, 'search_581_600.txt': 1, 'doc_search_101_150.txt': 1, 'doc_search_001_050.txt': 1, 'search_481_500.txt': 1, 'search_541_560.txt': 1, 'doc_search_1_200.txt': 1, 'ROLE_ROLE.txt': 1, 'NAME_docs.txt': 2, 'role_docs.txt': 1}

@@ -29,30 +29,25 @@ uv run python -m harness.run_round forensic-agent 11 4 150 2    # 4 题共 2 hub
 
 标定看三件事(v1-roadmap §2):① 是否真分解(spawn 树规模/深度)② 是否被 credit clamp 夹住不爆炸 ③ `shared/` 上是否自发记忆化。真测量档 `n_docs≈150–200`,标定确认成本后再上。花钱轮次先小案子、限额兜底。
 
-## 后备 LLM 渠道 A:sensenova(优先后备,已验证忠实转发)
+## 后备 LLM 渠道:均不适配并发 workload(2026-07-05 实测降级,谨慎使用)
 
-官方余额不足/不可用时的**首选后备**。已验证:同名 `deepseek-v4-flash`、响应形状与官方一致
-(含 reasoning_content);唯一差异是 usage 不报 cache hit/miss,wallet 成本列会按全 miss
-高估,机制层 nominal 不受影响。
+forensic-agent 单轮会并发发起多个子任务 LLM 调用(root 常见 4–6 路,偶发更多)。
+两条后备渠道单请求都能通(回声/低并发测过),但**并发下均有问题**,实测记录见
+`docs/m3-chain-crystallization-2026-07-05.md` §6.4:
 
-- **Key**:`/root/novole/.sensenova.key`(仓库外,不入 git,权限 600)。
-- **Base**:`https://token.sensenova.cn/v1`(**含 `/v1`**)。
-- **Model**:`deepseek-v4-flash`(与官方同名,切换只改 KEY/BASE 两个变量)。
+- **sensenova**(`https://token.sensenova.cn/v1`,key `/root/novole/.sensenova.key`):
+  单请求忠实转发(同名 `deepseek-v4-flash`,响应形状同官方)。**但并发下 rpm 限额
+  过低**——5–6 路并发子任务几乎立刻 429,重试耗尽后异常未被兜住、直接顶穿子进程,
+  root 卡死等待已死子任务(表现为"假死",非真正超时)。**不要用于 forensic-agent
+  这类并发子任务 workload**;仅在确认单请求、无子任务并发的场景可用。
+- **wzw 中转**(`https://wzw.pp.ua/v1`,key `/root/novole/.wzw-deepseek.key`,
+  model `deepseek-ai/deepseek-v4-flash`):并发压测(5/6/7/8 并发)呈**不可预测抖动**
+  ——5 并发稳定 200,6 并发崩 4/5(503),8 并发出现真实连接超时(非快速拒绝)。
+  没有干净的并发上限,不要押上生产轮次。
 
-```bash
-export LLM_API_KEY=$(tr -d '\r\n' < /root/novole/.sensenova.key)
-export LLM_API_BASE=https://token.sensenova.cn/v1
-export LLM_MODEL=deepseek-v4-flash
-```
-
-## 后备 LLM 渠道 B:wzw 中转(次选)
-
-第三方合租代理,非官方直连;仅作**后备**,默认仍优先上面的官方 DeepSeek 渠道。
-
-- **Key**：`/root/novole/.wzw-deepseek.key`(仓库外,不入 git,权限 600)。
-- **Base**：`https://wzw.pp.ua/v1`(**含 `/v1`**,与官方 DeepSeek base 的拼法不同,别搞混)。
-- **Model**：`deepseek-ai/deepseek-v4-flash`(已验证可通,`"在的"` 回声测过)/ `deepseek-ai/deepseek-v4-pro`。
-- 该渠道上其他模型(如 `gpt-5.5`)对通用 API 客户端有指纹限制(`channel:client_restricted`,检测到 curl 即拒),不适用,勿尝试绕过。
+**结论**:官方渠道是当前唯一验证过在本 workload 并发规模下干净的选项。官方余额
+不足时,优先缩小 workload 规模(降 seed 数/降并发分支)在官方跑,而不是切后备渠道;
+两条后备仅作纯单请求场景(如渠道健在性回声测试)的备用。
 
 ```bash
 export LLM_API_KEY=$(tr -d '\r\n' < /root/novole/.wzw-deepseek.key)

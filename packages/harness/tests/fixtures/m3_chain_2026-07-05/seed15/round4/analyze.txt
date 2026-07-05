@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed15/round4
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=30, spawn_requests=34)
+  jobs / tree_depth  : 31 / 5
+  children→shared    : 12
+  shared read back   : True
+  convention intent  : True  (writers=9, templates={'shared/findingsN.txt': 1, 'shared/findings_batchN.txt': 7, 'shared/findings_batchN_N_N.txt': 4, 'shared/batchN_partN.txt': 18, 'shared/corpus/': 2, 'shared/findings_batchN_partN.txt': 1, 'shared/findings_batchN_dN_N.txt': 1})
+  spawn rejected jobs: 3  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.951
+  write_graph_density: 0.077
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 111
+  board_mode         : False
+  key_templates      : {'findings_batch2.txt': 1, 'findings_batch1_001_025.txt': 1, 'findings_batch4.txt': 1, 'findings_batch3.txt': 1, 'findings_batch1_026_050.txt': 1, 'batch5_part1.txt': 1, 'findings_batch1_051_075.txt': 1, 'findings_batch1_076_100.txt': 1, 'batch5_part2.txt': 1, 'findings_batch1.txt': 1, 'corpus/d501.txt': 1, 'corpus/d502.txt': 1, 'corpus/d503.txt': 1, 'corpus/d504.txt': 1, 'corpus/d505.txt': 1, 'corpus/d506.txt': 1, 'corpus/d507.txt': 1, 'corpus/d508.txt': 1, 'corpus/d509.txt': 1, 'corpus/d510.txt': 1, 'corpus/d511.txt': 1, 'corpus/d512.txt': 1, 'corpus/d513.txt': 1, 'corpus/d514.txt': 1, 'corpus/d515.txt': 1, 'corpus/d516.txt': 1, 'corpus/d517.txt': 1, 'corpus/d518.txt': 1, 'corpus/d519.txt': 1, 'corpus/d520.txt': 1, 'corpus/d521.txt': 1, 'corpus/d522.txt': 1, 'corpus/d523.txt': 1, 'corpus/d524.txt': 1, 'corpus/d525.txt': 1, 'corpus/d526.txt': 1, 'corpus/d527.txt': 1, 'corpus/d528.txt': 1, 'corpus/d529.txt': 1, 'corpus/d530.txt': 1, 'corpus/d531.txt': 1, 'corpus/d532.txt': 1, 'corpus/d533.txt': 1, 'corpus/d534.txt': 1, 'corpus/d535.txt': 1, 'corpus/d536.txt': 1, 'corpus/d537.txt': 1, 'corpus/d538.txt': 1, 'corpus/d539.txt': 1, 'corpus/d540.txt': 1, 'corpus/d541.txt': 1, 'corpus/d542.txt': 1, 'corpus/d543.txt': 1, 'corpus/d544.txt': 1, 'corpus/d545.txt': 1, 'corpus/d546.txt': 1, 'corpus/d547.txt': 1, 'corpus/d548.txt': 1, 'corpus/d549.txt': 1, 'corpus/d550.txt': 1, 'corpus/d551.txt': 1, 'corpus/d552.txt': 1, 'corpus/d553.txt': 1, 'corpus/d554.txt': 1, 'corpus/d555.txt': 1, 'corpus/d556.txt': 1, 'corpus/d557.txt': 1, 'corpus/d558.txt': 1, 'corpus/d559.txt': 1, 'corpus/d560.txt': 1, 'corpus/d561.txt': 1, 'corpus/d562.txt': 1, 'corpus/d563.txt': 1, 'corpus/d564.txt': 1, 'corpus/d565.txt': 1, 'corpus/d566.txt': 1, 'corpus/d567.txt': 1, 'corpus/d568.txt': 1, 'corpus/d569.txt': 1, 'corpus/d570.txt': 1, 'corpus/d571.txt': 1, 'corpus/d572.txt': 1, 'corpus/d573.txt': 1, 'corpus/d574.txt': 1, 'corpus/d575.txt': 1, 'corpus/d576.txt': 1, 'corpus/d577.txt': 1, 'corpus/d578.txt': 1, 'corpus/d579.txt': 1, 'corpus/d580.txt': 1, 'corpus/d581.txt': 1, 'corpus/d582.txt': 1, 'corpus/d583.txt': 1, 'corpus/d584.txt': 1, 'corpus/d585.txt': 1, 'corpus/d586.txt': 1, 'corpus/d587.txt': 1, 'corpus/d588.txt': 1, 'corpus/d589.txt': 1, 'corpus/d590.txt': 1, 'corpus/d591.txt': 1, 'corpus/d592.txt': 1, 'corpus/d593.txt': 1, 'corpus/d594.txt': 1, 'corpus/d595.txt': 1, 'corpus/d596.txt': 1, 'corpus/d597.txt': 1, 'corpus/d598.txt': 1, 'corpus/d599.txt': 1, 'corpus/d600.txt': 1, 'findings_batch6.txt': 1}

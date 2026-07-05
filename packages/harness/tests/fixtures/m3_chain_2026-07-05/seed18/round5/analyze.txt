@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed18/round5
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=57, spawn_requests=104)
+  jobs / tree_depth  : 58 / 4
+  children→shared    : 6
+  shared read back   : True
+  convention intent  : True  (writers=16, templates={'shared/result_N_N.json': 9, 'shared/batch_N_N.json': 76, 'shared/dN_result.json': 1, 'shared/role_search.json': 1, 'shared/time_search.json': 1, 'shared/batchN.json': 10, 'shared/consultant_results.json': 1, 'shared/dispatcher_results.json': 1, 'shared/validator_results.json': 1, 'shared/tN_results.json': 1})
+  spawn rejected jobs: 9  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.989
+  write_graph_density: 0.027
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 6
+  board_mode         : False
+  key_templates      : {'result_1_100.json': 1, 'batch_061_120.json': 1, 'batch_121_180.json': 1, 'batch_241_300.json': 1, 'batch_301_360.json': 1, 'batch_421_480.json': 1}
