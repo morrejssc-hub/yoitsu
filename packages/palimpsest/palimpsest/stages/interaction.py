@@ -52,12 +52,13 @@ _ENDGAME_BLOCKED_TOOLS = frozenset({"spawn", "write_file"})
 
 # Legacy note (遗训): fired once on every root-lineage scriptio that terminates
 # WITHOUT spawning (idle-complete, endgame, or hard budget death) — i.e. at the
-# moments the round may be ending. The audience is the NEXT round's root on the
-# same task family, so the note must be procedural, not factual: strategy that
-# would transfer to a different corpus, not answers to this one. Content-
-# blindness is additionally enforced by a mechanical filter at the injection
-# site — this prompt just stops the model wasting its final tokens on content
-# that would be stripped anyway.
+# moments the round may be ending. The audience is the NEXT round's root, who
+# under the primary chain design faces a FRESH case (rotated seed: new docs,
+# names, answers) — so task facts are inert to them and only procedural
+# knowledge transfers. That design, not a filter, is what neutralizes leakage;
+# no injection-side filter exists yet (if added, it is token hygiene, not a
+# validity requirement). This prompt's job is to stop the model spending its
+# final tokens on content the successor cannot use.
 _LEGACY_PROMPT = (
     "Final question, tools disabled — any tool call will be discarded. "
     "Address the note below to YOUR SUCCESSOR: an agent who will attempt a "
@@ -71,9 +72,11 @@ _LEGACY_PROMPT = (
     "all be different.\n"
     "Therefore write only advice about the invariants: how to split the "
     "work, how to phase the budget, what coordination worked, what you "
-    "would do differently. Do NOT mention document ids/positions, entity "
-    "or role names, or answer content — they will not exist in the "
-    "successor's task and will be redacted anyway."
+    "would do differently. Apply this test to every item before writing "
+    "it: would it still be useful if every document, name, and answer "
+    "were replaced? Drop anything that fails — document ids/positions, "
+    "entity or role names, and answer content all fail; patterns, "
+    "procedures, and budget strategy can pass."
 )
 
 # Root lineage per trenni's job-id construction: root = "{task}-root",
