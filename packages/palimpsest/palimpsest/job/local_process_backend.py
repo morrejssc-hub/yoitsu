@@ -49,12 +49,17 @@ class _Launch:
     env: dict[str, str]
     cwd: str
     log_path: Path
+    job_id: str = ""
+    task_id: str = ""
     proc: asyncio.subprocess.Process | None = None
     log_fh: Any = None
     # Agent-unit event pipe (set only when a bus is wired in).
     event_read_fd: int | None = None
     event_transport: Any = None
     drain_task: asyncio.Task | None = None
+    # Silent-death watchdog: did any terminal event pass through this pipe?
+    # One pipe == one child == one job, so pipe-level tracking is job-level.
+    saw_terminal: bool = False
 
 
 def _resolve_palimpsest_bin(explicit: str | None) -> str:
@@ -130,6 +135,9 @@ class LocalProcessBackend:
         for job_id in list(self._launches):
             launch = self._launches.get(job_id)
             if launch and launch.proc and launch.proc.returncode is None:
+                # Teardown kill, not a silent death: suppress the watchdog so
+                # round shutdown does not synthesize failure events post-hoc.
+                launch.saw_terminal = True
                 launch.proc.kill()
                 await launch.proc.wait()
             await self._finish_event_drain(launch)
@@ -165,6 +173,8 @@ class LocalProcessBackend:
             env=env,
             cwd=cwd,
             log_path=log_path,
+            job_id=spec.job_id,
+            task_id=spec.labels.get("io.yoitsu.task-id", "") or spec.job_id,
         )
         # container_id == container_name: a stable local ref (no real container).
         return JobHandle(
@@ -250,9 +260,15 @@ class LocalProcessBackend:
         read_obj = os.fdopen(launch.event_read_fd, "rb", buffering=0)
         transport, _ = await loop.connect_read_pipe(lambda: protocol, read_obj)
         launch.event_transport = transport
-        launch.drain_task = asyncio.create_task(self._drain_events(reader))
+        launch.drain_task = asyncio.create_task(self._drain_events(reader, launch))
 
-    async def _drain_events(self, reader: asyncio.StreamReader) -> None:
+    # The lineage events that settle a job. If a child exits without emitting
+    # one (crash, kill, unhandled exception blowing through the runner), the
+    # orchestrator would wait on it forever — the "false-hang" class observed
+    # with concurrency-limited LLM channels (429 storms killing children).
+    _TERMINAL_EVENT_TYPES = frozenset({"agent.job.completed", "agent.job.failed"})
+
+    async def _drain_events(self, reader: asyncio.StreamReader, launch: _Launch) -> None:
         bus = self._bus
         assert bus is not None
         while True:
@@ -273,8 +289,39 @@ class LocalProcessBackend:
             except json.JSONDecodeError as exc:
                 logger.warning("Dropping malformed event frame: %s raw=%r", exc, line[:200])
                 continue
+            if event.get("type") in self._TERMINAL_EVENT_TYPES:
+                launch.saw_terminal = True
             plane = self._plane_of(event.get("type", ""))
             bus.publish(event, plane)
+        # Silent-death watchdog. EOF alone is not death (a child could close its
+        # fd early and keep working), so cross-check: wait for the process to
+        # actually exit before judging. EOF also guarantees every event the
+        # child ever wrote has been forwarded above — no in-flight-terminal
+        # race. Only then synthesize the missing terminal event, which drives
+        # the ordinary settle path (reap, join, ledger reclaim of the subtree)
+        # instead of leaving the parent waiting forever.
+        if launch.proc is not None:
+            await launch.proc.wait()
+        if not launch.saw_terminal:
+            rc = launch.proc.returncode if launch.proc is not None else None
+            logger.warning(
+                "Job %s exited (code %s) without a terminal event — synthesizing agent.job.failed",
+                launch.job_id, rc,
+            )
+            bus.publish(
+                {
+                    "source_id": "local_process_backend",
+                    "type": "agent.job.failed",
+                    "data": {
+                        "job_id": launch.job_id,
+                        "task_id": launch.task_id or launch.job_id,
+                        "error": f"job process exited with code {rc} and no terminal event was reported",
+                        "exit_code": rc,
+                        "synthetic": True,
+                    },
+                },
+                self._plane_of("agent.job.failed"),
+            )
 
     async def inspect(self, handle: JobHandle) -> ContainerState:
         launch = self._launches.get(handle.job_id)

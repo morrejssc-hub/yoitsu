@@ -177,6 +177,90 @@ async def test_spawn_failure_closes_pipe_fds(tmp_path, monkeypatch):
     await bus.stop()
 
 
+async def test_silent_death_synthesizes_failed_event(tmp_path):
+    # A child that exits WITHOUT emitting a terminal event (crash / unhandled
+    # exception blowing through the runner) must produce a synthesized
+    # agent.job.failed, so the orchestrator settles the subtree instead of
+    # waiting forever (the "false-hang" class).
+    child = r"""
+import os, json, sys
+fd = int(os.environ["PALIMPSEST_EVENT_FD"])
+e = {"source_id": "child", "type": "agent.job.started", "data": {"job_id": "c0"}}
+os.write(fd, (json.dumps(e) + "\n").encode())
+sys.exit(3)
+"""
+    log = tmp_path / "events.jsonl"
+    bus = EventBus(JsonlSink(log))
+    bus.start()
+    backend = LocalProcessBackend(
+        _defaults(), palimpsest_bin=sys.executable, work_root=str(tmp_path), bus=bus,
+    )
+    spec = JobRuntimeSpec(
+        job_id="job-crash", source_event_id="e", container_name="yoitsu-job-crash",
+        image="", pod_name=None, labels={"io.yoitsu.task-id": "root/t1"}, env={},
+        command=("palimpsest", "-c", child), config_payload_b64="", volume_mounts=(),
+    )
+    handle = await backend.prepare(spec)
+    await backend.start(handle)
+    await _wait_exit(backend, handle)
+    await backend.remove(handle)
+    await bus.stop()
+
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line]
+    failed = [r for r in rows if r["type"] == "agent.job.failed"]
+    assert len(failed) == 1
+    data = failed[0]["data"]
+    assert data["job_id"] == "job-crash"
+    assert data["task_id"] == "root/t1"
+    assert data["exit_code"] == 3
+    assert data["synthetic"] is True
+
+
+async def test_terminal_event_suppresses_synthesis(tmp_path):
+    # A child that DID report its terminal event gets no synthesized double.
+    log = tmp_path / "events.jsonl"
+    bus = EventBus(JsonlSink(log))
+    bus.start()
+    backend = LocalProcessBackend(
+        _defaults(), palimpsest_bin=sys.executable, work_root=str(tmp_path), bus=bus,
+    )
+    handle = await backend.prepare(_spec())
+    await backend.start(handle)
+    await _wait_exit(backend, handle)
+    await backend.remove(handle)
+    await bus.stop()
+
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line]
+    assert [r["type"] for r in rows].count("agent.job.failed") == 0
+
+
+async def test_close_teardown_kill_does_not_synthesize(tmp_path):
+    # close() killing still-running children is round teardown, not silent
+    # death: no failure events may appear post-hoc.
+    child = r"""
+import time
+time.sleep(60)
+"""
+    log = tmp_path / "events.jsonl"
+    bus = EventBus(JsonlSink(log))
+    bus.start()
+    backend = LocalProcessBackend(
+        _defaults(), palimpsest_bin=sys.executable, work_root=str(tmp_path), bus=bus,
+    )
+    spec = JobRuntimeSpec(
+        job_id="job-sleep", source_event_id="e", container_name="yoitsu-job-sleep",
+        image="", pod_name=None, labels={}, env={},
+        command=("palimpsest", "-c", child), config_payload_b64="", volume_mounts=(),
+    )
+    handle = await backend.prepare(spec)
+    await backend.start(handle)
+    await backend.close()
+    await bus.stop()
+
+    rows = [json.loads(line) for line in log.read_text().splitlines() if line]
+    assert [r["type"] for r in rows].count("agent.job.failed") == 0
+
+
 async def test_no_bus_means_no_pipe_regression(tmp_path):
     # Without a bus the backend stays a plain runner (no event fd, no drain task).
     backend = LocalProcessBackend(

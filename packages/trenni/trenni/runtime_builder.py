@@ -142,6 +142,10 @@ class RuntimeSpecBuilder:
         labels = {
             **self.defaults.labels,
             "io.yoitsu.job-id": job_id,
+            # Task lineage for the backend's silent-death watchdog: a synthesized
+            # terminal event must carry task_id or collect_child_outcomes cannot
+            # attribute the failure to the child when the parent's join rehydrates.
+            "io.yoitsu.task-id": task_id or job_id,
             "io.yoitsu.source-event-id": source_event_id,
             "io.yoitsu.runtime": self.defaults.kind,
             "io.yoitsu.bundle-sha": bundle_sha or "",

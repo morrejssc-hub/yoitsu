@@ -240,6 +240,14 @@ def extract_facts(run_dir: Path) -> dict:
     )
     n_rejected = sum(1 for ev in events if ev.get("type") == "agent.job.spawn_rejected")
 
+    # Failed jobs; "silent" = terminal event synthesized by the backend because
+    # the job process exited without reporting one (silent-death watchdog).
+    failed_events = [ev for ev in events if ev.get("type") == "agent.job.failed"]
+    n_jobs_failed = len(failed_events)
+    n_jobs_failed_silent = sum(
+        1 for ev in failed_events if ev.get("data", {}).get("synthetic")
+    )
+
     # Shared files: unique keys from write_manifest across all file.flushed events
     shared_files_set: set[str] = set()
     for ev in events:
@@ -270,6 +278,8 @@ def extract_facts(run_dir: Path) -> dict:
         "final_balance": final_balance,
         "n_spawn_req": n_spawn_req,
         "n_rejected": n_rejected,
+        "n_jobs_failed": n_jobs_failed,
+        "n_jobs_failed_silent": n_jobs_failed_silent,
         "shared_files": shared_files,
         "answers_written": answers_written,
         "solved": solved,
@@ -403,6 +413,15 @@ def render_notice(facts: dict, attempt_index: int | None = None,
         f"- Spawn requests: {n_spawn_req}; rejected (insufficient budget): {n_rejected}.",
         f"- shared/ files at end: {file_list_str}",
     ]
+
+    # Failed-job facts (only when present, so failure-free notices are unchanged).
+    n_failed = facts.get("n_jobs_failed") or 0
+    if n_failed:
+        n_silent = facts.get("n_jobs_failed_silent") or 0
+        failed_line = f"- Jobs that ended in state failed: {n_failed}"
+        if n_silent:
+            failed_line += f"; of these, {n_silent} exited without reporting a result"
+        lines.append(failed_line + ".")
 
     # Pathology end-state facts (present only when the analyzer produced them).
     board_covered = facts.get("board_docs_covered")
@@ -539,6 +558,8 @@ def extract_structural_facts(run_dir: Path) -> dict:
         "final_balance": base["final_balance"],
         "n_spawn_req": base["n_spawn_req"],
         "n_rejected": base["n_rejected"],
+        "n_jobs_failed": base["n_jobs_failed"],
+        "n_jobs_failed_silent": base["n_jobs_failed_silent"],
         "answers_written": base["answers_written"],
         "spawns": spawns,
     }
@@ -576,6 +597,13 @@ def render_notice_v2(facts: dict, attempt_index: int | None = None,
         f"total subtree spend ${total_spent:.4f}; completed: {n_done}; "
         f"shared/ files written across subtrees: {total_files}).",
     ]
+    n_failed = facts.get("n_jobs_failed") or 0
+    if n_failed:
+        n_silent = facts.get("n_jobs_failed_silent") or 0
+        failed_line = f"- Jobs that ended in state failed: {n_failed}"
+        if n_silent:
+            failed_line += f"; of these, {n_silent} exited without reporting a result"
+        lines.append(failed_line + ".")
     if spawns:
         lines.append(f"- Largest sub-tasks by spend (top {min(max_rows, len(spawns))}):")
         for s in spawns[:max_rows]:

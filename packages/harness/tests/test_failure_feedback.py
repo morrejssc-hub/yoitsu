@@ -384,3 +384,63 @@ def test_inject_level_2_env_switch(monkeypatch):
     monkeypatch.setenv("HARNESS_INJECT_LEVEL", "1")
     result1 = apply_injection("GOAL.", inject_from=FIXTURE_RUN07)
     assert "shared/ files at end" in result1
+
+
+# ---------------------------------------------------------------------------
+# Failed-job facts (silent-death watchdog counts)
+# ---------------------------------------------------------------------------
+
+def _write_min_run(tmp_path, extra_events):
+    """Minimal run dir: root launch + completed, plus extra events."""
+    import json as _json
+    events = [
+        {"type": "supervisor.job.launched",
+         "data": {"job_id": "t-root", "parent_job_id": "", "task_id": "t"}},
+        *extra_events,
+        {"type": "agent.job.completed", "data": {"job_id": "t-root", "task_id": "t"}},
+    ]
+    (tmp_path / "events.jsonl").write_text(
+        "\n".join(_json.dumps(e) for e in events) + "\n", encoding="utf-8")
+    (tmp_path / "run_meta.json").write_text(
+        '{"n_docs": 10, "root_budget": 1.0, "solved": false}', encoding="utf-8")
+    return tmp_path
+
+
+def test_extract_failed_and_silent_counts(tmp_path):
+    run = _write_min_run(tmp_path, [
+        {"type": "supervisor.job.launched",
+         "data": {"job_id": "t-c1", "parent_job_id": "t-root", "task_id": "t/c1"}},
+        {"type": "agent.job.failed",
+         "data": {"job_id": "t-c1", "task_id": "t/c1", "error": "boom"}},
+        {"type": "supervisor.job.launched",
+         "data": {"job_id": "t-c2", "parent_job_id": "t-root", "task_id": "t/c2"}},
+        {"type": "agent.job.failed",
+         "data": {"job_id": "t-c2", "task_id": "t/c2",
+                  "exit_code": 1, "synthetic": True}},
+    ])
+    facts = extract_facts(run)
+    assert facts["n_jobs_failed"] == 2
+    assert facts["n_jobs_failed_silent"] == 1
+    notice = render_notice(facts)
+    assert "Jobs that ended in state failed: 2" in notice
+    assert "1 exited without reporting a result" in notice
+
+
+def test_failed_line_absent_when_no_failures(tmp_path):
+    run = _write_min_run(tmp_path, [])
+    facts = extract_facts(run)
+    assert facts["n_jobs_failed"] == 0
+    assert "state failed" not in render_notice(facts)
+
+
+def test_failed_line_no_forbidden_words(tmp_path):
+    import re
+    run = _write_min_run(tmp_path, [
+        {"type": "agent.job.failed",
+         "data": {"job_id": "t-c1", "task_id": "t/c1", "synthetic": True}},
+    ])
+    notice = render_notice(extract_facts(run)).lower()
+    violations = [
+        w for w in FORBIDDEN_WORDS if re.search(r"\b" + re.escape(w) + r"\b", notice)
+    ]
+    assert violations == []
