@@ -29,7 +29,23 @@ uv run python -m harness.run_round forensic-agent 11 4 150 2    # 4 题共 2 hub
 
 标定看三件事(v1-roadmap §2):① 是否真分解(spawn 树规模/深度)② 是否被 credit clamp 夹住不爆炸 ③ `shared/` 上是否自发记忆化。真测量档 `n_docs≈150–200`,标定确认成本后再上。花钱轮次先小案子、限额兜底。
 
-## 后备 LLM 渠道(第三方中转,官方限流/不可用时用)
+## 后备 LLM 渠道 A:sensenova(优先后备,已验证忠实转发)
+
+官方余额不足/不可用时的**首选后备**。已验证:同名 `deepseek-v4-flash`、响应形状与官方一致
+(含 reasoning_content);唯一差异是 usage 不报 cache hit/miss,wallet 成本列会按全 miss
+高估,机制层 nominal 不受影响。
+
+- **Key**:`/root/novole/.sensenova.key`(仓库外,不入 git,权限 600)。
+- **Base**:`https://token.sensenova.cn/v1`(**含 `/v1`**)。
+- **Model**:`deepseek-v4-flash`(与官方同名,切换只改 KEY/BASE 两个变量)。
+
+```bash
+export LLM_API_KEY=$(tr -d '\r\n' < /root/novole/.sensenova.key)
+export LLM_API_BASE=https://token.sensenova.cn/v1
+export LLM_MODEL=deepseek-v4-flash
+```
+
+## 后备 LLM 渠道 B:wzw 中转(次选)
 
 第三方合租代理,非官方直连;仅作**后备**,默认仍优先上面的官方 DeepSeek 渠道。
 
