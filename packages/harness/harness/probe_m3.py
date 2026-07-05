@@ -253,17 +253,22 @@ async def _run_one(
     llm: dict,
     inject_from: Path | None = None,
     round_label: str | None = None,
+    round_dir: Path | None = None,
 ) -> tuple[Path, dict, float]:
     """Run one round, persist artifacts, return (round_dir, meta, duration_s).
 
     round_label: if set, overrides the default "round{round_num}" directory name.
     This is used by the refund arm to write into e.g. "round2_refund/" instead of
     "round2/" so both arms coexist under the same seed directory.
+
+    round_dir: if set, overrides the full destination path (used by drivers
+    whose layout is not keyed by seed, e.g. legacy_chain's chain{N}/round{k}).
     """
     from harness.run_round import run_forensic_agent_round
 
-    dir_name = round_label if round_label else f"round{round_num}"
-    round_dir = out_dir / f"seed{seed}" / dir_name
+    if round_dir is None:
+        dir_name = round_label if round_label else f"round{round_num}"
+        round_dir = out_dir / f"seed{seed}" / dir_name
     round_dir.mkdir(parents=True, exist_ok=True)
 
     # Set env vars for this round

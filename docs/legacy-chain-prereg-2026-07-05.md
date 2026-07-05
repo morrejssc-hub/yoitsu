@@ -1,0 +1,111 @@
+# 预注册:传承层轮转 seed 链 campaign(2026-07-05,草案待签)
+
+> 状态:**已签认开跑**(2026-07-05,用户签认 §5 两决策均按建议采纳)。
+> 执行件已落(`harness.legacy_chain`,注入钩子在 `run_round.py`),
+> wiring 冒烟另记 §7。上游:裁决折入 `v1-next-plan.md` §0(⏩⏩⏩⏩ 块),探针
+> `m3-legacy-note-probe-2026-07-05.md`。
+
+## 1. 问题与假设
+
+M3 链式结晶 campaign(v2 通告,同 seed)已收 informative null:反馈能推
+单轮行为,不能维持超过一轮。本 campaign 换掉两个设计件再问同一问题:
+
+- **载体**:我们手工挤的 8 个数字 → root 自著遗训(总结策略本身归 agent)。
+- **反压**:无回执单向堆积 → 读者侧显式处置(KEEP/ADAPT/DROP)+ 只注入
+  上一轮遗训(条目要存活必须被每代重新携带 = 选择环)。
+
+**H-L1(主)**:轮转 seed 链上,遗训携带的程序性知识使后续轮次表现优于
+首轮(solve / 病灶指标),且改善可追溯到存活的遗训条目。
+**H-L2(选择环)**:处置留痕存在且非平凡(既有 KEEP 也有 DROP);跨代
+存活的条目偏向 seed 不变的程序性知识,任务事实条目被 DROP 或自然失效。
+
+## 2. 设计
+
+- **主臂 rotate**:每轮 `seed = chain + 100*(k-1)` 全新案子;唯一跨轮
+  搬运物 = 上轮 root 遗训(verbatim 注入 + 处置指令)。任务事实泄漏
+  自动失效 → 无注入侧过滤(LLM 闸门 = 卫生措施,后置)。
+- **记忆化臂 memo**:同 driver,seed 固定。该臂继承事实合法(v1 记忆化
+  初衷)。措辞按臂切换(`HARNESS_LEGACY_TASK=same|fresh`)。
+- **round1 全新跑**(P4 基线无 legacy 字段不可复用);空遗训不截断链,
+  作无载体轮记录(`legacy_in_len=0`)。
+- regime:600-doc P4 档,B=0.40,cf2,n_q=4;渠道 opencode go
+  (deepseek-v4-flash),并发已验证干净。
+
+## 3. 终点(预注册)
+
+1. **主终点**:round 层 solve 轨迹(按 k 汇总)+ 链层"连续 ≥2 轮 solve
+   维持"(前 campaign 零例的那件事)。病灶三元组(P-blind / redig /
+   拒发)为次级轨迹。
+2. **遗训存活率**(质量口径,裁决定案):条目 = 遗训中一条建议单元
+   (bullet/编号/段落级,离线人工切分);第 k 代存活 = 继任者处置为
+   KEEP/ADAPT **且** 该条目(或其改写)出现在继任者自己的出向遗训中。
+   存活率 = 存活条目 / 总条目,按代与按内容类别(程序性 vs 任务事实)
+   分层报告。编码 rubric 先在冒烟链上试切一次再冻结。
+3. **判据对齐检查**:每条存活条目标注"换任务仍有用?"(裁决判据);
+   H-L2 预测存活集内该比例接近 1。
+
+## 4. 预注册的混杂与防误读
+
+- **噪音识别规则 = 预期结晶第一项**(生成器模板池为模块级常量、噪音/
+  needle 实体池按构造不相交 → 该规则 100% seed 不变,一条即砍
+  ~590/600 搜索空间)。**r2 跳变优先归因于它**,勿读作分解策略结晶;
+  形态可能是一次性悬崖 → 平台。检查位:r1 遗训是否含格式/噪音规则,
+  r2 是否 KEEP。确认平台后才考虑扩模板池(一行改动,现不建)。
+- **轮次×seed 混杂**:rotate 臂上轮次效应与 seed 难度效应绑定。缓解:
+  seed 日程固定且预注册(任意映射,无挑选);链为重复单元;§5 决策 b
+  的配对 virgin 对照直接解耦 r2 波。
+- **经济假象**:链间预算不传递;每轮 ledger 守恒照旧由 run_meta 审计。
+
+## 5. 决策(2026-07-05 签认,已冻结)
+
+a. **规模**:rotate 6 链(11,13,14,15,17,19)× 5 轮 = 30 轮 +
+   memo 2 链(11,17)× 5 轮 = 10 轮;nominal 总帽 $20,分波闸门
+   (`--max-round` 逐波放行,r2 波后检查:遗训非空率、处置留痕出现率、
+   每轮成本)。
+b. **r2 波配对 virgin 对照:做**。在 r2 的同批 rotated seed
+   (111,113,114,115,117,119)上加跑无注入轮(+6 轮),把"轮次效应"
+   从"seed 效应"里当场解出——跨任务转移的测谎仪,H-L1 的最强对照。
+   执行零代码:virgin 轮 = `legacy_chain --chains <seed+100> --rounds 1`
+   (round1 天然无注入),独立 out-dir。
+
+## 6. 执行
+
+```bash
+export LLM_API_KEY=$(tr -d '\r\n' < /root/novole/.opencode-go.key)
+export LLM_API_BASE=https://opencode.ai/zen/go/v1
+export LLM_MODEL=deepseek-v4-flash
+
+# 主臂,r1+r2 波(闸门暂停点)
+uv run python -m harness.legacy_chain \
+  --chains 11 13 14 15 17 19 --rounds 5 --max-round 2 --arm rotate \
+  --out-dir packages/harness/tests/fixtures/legacy_chain_2026-07-05
+
+# 记忆化臂(独立 out-dir)
+uv run python -m harness.legacy_chain \
+  --chains 11 17 --rounds 5 --max-round 2 --arm memo \
+  --out-dir packages/harness/tests/fixtures/legacy_chain_memo_2026-07-05
+
+# r2 波配对 virgin 对照(§5b:同 rotated seed,无注入)
+uv run python -m harness.legacy_chain \
+  --chains 111 113 114 115 117 119 --rounds 1 --arm rotate \
+  --out-dir packages/harness/tests/fixtures/legacy_chain_virgin_2026-07-05
+```
+
+可续跑:round 完成判据 = run_meta.json 含 `solved`;重复调用自动跳过
+已完成轮。
+
+## 7. wiring 冒烟(预注册外,不计入终点)
+
+150-doc 标定档,chain 11 × 2 轮 rotate(seed 11 → 111),
+out-dir `/tmp/legacy_smoke`。验证三件:r1 遗训落盘非空;r2 goal 注入
+含遗训与处置指令;r2 transcript 出现处置留痕。
+
+**结果(2026-07-05,opencode go,三项全中)**:
+- r1 solved,遗训 3540ch;r2 注入 3540ch,solved,出向遗训 3791ch
+  (每代重新携带成立)。
+- r2 goal 含 `PREDECESSOR NOTE` 与处置指令(events 命中)。
+- r2 首响应给出**逐条处置**:4 条建议 KEEP×3 / ADAPT×1,各带一行理由
+  ——且 ADAPT 那条恰是前代泄漏的角色名(navigator 等),继任者自行
+  中和为本案角色:泄漏惰性化按设计发生,判据("invariant across
+  cases")被 agent 自发引用。
+- 成本:r1 nominal $0.212,r2 $0.034(n=1,不作 claim,仅记)。

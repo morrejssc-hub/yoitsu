@@ -572,6 +572,10 @@ async def run_forensic_agent_round(
     _agent_goal = case.agent_goal()
     from harness.failure_feedback import apply_injection as _apply_injection
     _agent_goal = _apply_injection(_agent_goal)
+    # HARNESS_LEGACY_FROM=<prior_round_dir>: append predecessor root's legacy
+    # note + reader-side disposition instruction (legacy-chain primary arm).
+    from harness.legacy_chain import apply_legacy_injection as _apply_legacy
+    _agent_goal = _apply_legacy(_agent_goal)
 
     # --- Online token guardrail (Defect 1 fix) --------------------------------
     # The event log is per-batch flushed (JsonlSink._write_sync calls fh.flush()

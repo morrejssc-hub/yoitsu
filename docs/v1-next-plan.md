@@ -90,6 +90,10 @@
 >    提拔路径 = 写进 role/prompt/context fn(制度化),彼时再启用 evo
 >    命名。代码标识符(`experiment-evo` 等)不动,仅文档层收词。
 >
+> 执行件已落地:`harness.legacy_chain`(轮转/记忆化双臂 driver +
+> `HARNESS_LEGACY_FROM` 注入钩子),预注册草案 + wiring 冒烟(2 轮全中,
+> 处置留痕成立)见 `legacy-chain-prereg-2026-07-05.md`,放量待签认其 §5。
+>
 > **⏩ 2026-07-04 更新(B 阶梯 + M3 探针 pilot 之后)——见 `m3-probe-and-refund-2026-07-04.md`。** 三件事改了地基(其中 2 的泄漏与 3 的污染已由上方 07-05 更新解决):
 > 1. **needle 翻案**:B 阶梯"root 拒绝组装 = 行为病"的定性错了。取证(reentry_forensics)证明 seed11 的 needle 全在板覆盖范围外,拒绝组装是**理性**的;真病灶是盲委派 / 重挖 / 不可负担巨目标 / 死胡同子树。
 > 2. **组装饿死的诊断对、补的药漏了**:重入 lineage 守恒扣 `shares_granted`、child 花剩份额不退 → 组装者饿死到 ε(诊断成立)。但 `HARNESS_SHARE_REFUND` 按"已终结子树实花"清算,**漏扣 inflight 授予份额** → 重入越深退还越多、root 钱包跨链不缩 → **re-开了 `reentry-budget-leak`,refund 轮花 2.5–3×B**。合成树守恒单测背书了一个真运行时不成立的不变式(谎报未遂第 9 例)。
