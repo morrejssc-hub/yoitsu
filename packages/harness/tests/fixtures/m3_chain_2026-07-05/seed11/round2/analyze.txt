@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed11/round2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=37, spawn_requests=73)
+  jobs / tree_depth  : 38 / 4
+  children→shared    : 14
+  shared read back   : True
+  convention intent  : True  (writers=8, templates={'shared/batchN_results.txt': 12, 'shared/batchN_partN.txt': 5, 'shared/batchN_partN_results.txt': 5, 'shared/batchN_results_N_N.txt': 5, 'shared/batchN_N.txt': 5, 'shared/batch_N_N.json': 20, 'shared/found_rashida_batchN.txt': 12, 'shared/batch_dN_N.txt': 6})
+  spawn rejected jobs: 6  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.944
+  write_graph_density: 0.060
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 14
+  board_mode         : False
+  key_templates      : {'batch1_results.txt': 1, 'batch2_results.txt': 1, 'batch4_results.txt': 1, 'batch3_results.txt': 1, 'batch5_results.txt': 1, 'batch6_results.txt': 1, 'batch7_results.txt': 1, 'batch8_results.txt': 1, 'batch12_results.txt': 1, 'batch11_results.txt': 1, 'batch10_results.txt': 1, 'found_NAME_batch3.txt': 1, 'found_NAME_batch5.txt': 1, 'found_NAME_batch12.txt': 1}

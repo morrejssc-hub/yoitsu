@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed19/round2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=83, spawn_requests=216)
+  jobs / tree_depth  : 84 / 5
+  children→shared    : 3
+  shared read back   : True
+  convention intent  : True  (writers=12, templates={'shared/result_N_N.txt': 19, 'shared/vera_dN_dN.txt': 10, 'shared/batch_N_N.txt': 17, 'shared/batchN.txt': 5, 'shared/dN_dN_results.txt': 6, 'shared/result_N_N_task.txt': 4, 'shared/roles_found.txt': 1, 'shared/role_assignments.json': 1, 'shared/vera_movements.json': 1, 'shared/tN_events.json': 2, 'shared/batch_N_N.json': 18, 'shared/role_defs.txt': 1})
+  spawn rejected jobs: 18  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 1.000
+  write_graph_density: 0.006
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 3
+  board_mode         : False
+  key_templates      : {'result_051_100.txt': 1, 'result_201_250.txt': 1, 'roles_found.txt': 1}

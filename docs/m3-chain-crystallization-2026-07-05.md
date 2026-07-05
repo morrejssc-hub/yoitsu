@@ -75,3 +75,26 @@
   (`failure_feedback.apply_injection` 支持 pathsep 多源)。
 
 ## 6. 执行记录(开跑后追加)
+
+### 6.1 wave1(2026-07-05,8×round2)——闸门通过
+
+| seed | rej r1→r2 | board r2 | read_back | solved | overB | nominal |
+|---|---|---|---|---|---|---|
+| 11 | 14→6 | 11 | ✓ | ✗ budget | 0.988 | $0.368 |
+| 13 | 15→0 | 150 | ✓ | **✓** | 0.399 | $0.155 |
+| 14 | 16→9 | 6 | ✓ | ✗ budget | 0.998 | $0.376 |
+| 15 | 12→20 | 12 | ✓ | ✗ budget | 0.999 | $0.350 |
+| 16 | 17→0 | 600 | ✓ | **✓** | 0.583 | $0.227 |
+| 17 | 4→9 | 600 | ✓ | ✗ budget | 1.003 | $0.365 |
+| 18 | 16→9 | 0 | ✗ | ✗ spawn_rej | 1.000 | $0.381 |
+| 19 | 15→18 | 100 | ✓ | ✗ budget | 0.999 | $0.345 |
+
+- 闸门:① ledger 守恒 8/8、gauge 8/8、overB max 1.003 ≤ ~1.02 ✓;
+  ② 注入通告在 events(supervisor.job.launched goal)抽查在场(seed11/19)✓;
+  ③ 单轮 nominal max $0.381 ≤ $0.55,wave 计 nominal $2.567 / wallet $0.842,
+  外推 4 wave ≈ $10.3 帽内 ✓;④ 拒发配对差中位数 −7(5 负 3 正)✓。
+- 行为初读(不判显著):round2 即 2/8 solve(P4 基线 20 轮 2 solve);
+  板覆盖 8 轮中 7 轮 >0(基线 r1 全 0 参照 seed13 事实通告);seed17 板打满
+  600 仍败于组装前预算尽;seed18 唯一板 0 轮。
+- 渠道:wave1 全程官方 DeepSeek;跑后余额 ¥16.92,wave2 后预计 ~¥10,
+  wave3 起切 sensenova(同名同档,仅计费方变,见 CLAUDE.md 渠道 A)。
