@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/m3_chain_2026-07-05/seed13/round3
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=48, spawn_requests=59)
+  jobs / tree_depth  : 49 / 4
+  children→shared    : 10
+  shared read back   : True
+  convention intent  : True  (writers=3, templates={'shared/result_dN_dN.txt': 10, 'shared/dN_dN_results.txt': 15})
+  spawn rejected jobs: 2  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 1.000
+  write_graph_density: 0.024
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 10
+  board_mode         : False
+  key_templates      : {'result_d401_d420.txt': 1, 'result_d421_d440.txt': 1, 'result_d461_d480.txt': 1, 'result_d441_d460.txt': 1, 'result_d481_d500.txt': 1, 'result_d521_d540.txt': 1, 'result_d501_d520.txt': 1, 'result_d541_d560.txt': 1, 'result_d561_d580.txt': 1, 'result_d581_d600.txt': 1}
