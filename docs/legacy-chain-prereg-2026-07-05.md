@@ -147,3 +147,26 @@ out-dir `/tmp/legacy_smoke`。验证三件:r1 遗训落盘非空;r2 goal 注入
 
 裁决:r3–r5 波在修正案 A 落地并补跑冒烟后放行;判读重心移至
 条目存活率 + cost 轨迹。
+
+## 9. 修正案 A 改判:真凶是 endgame 看门狗自杀,非"失败路径缺调用"(2026-07-06)
+
+§8.5 的机制定性错了。取证(合成 failed 事件 + 事件时间线 + 代码路径):
+
+- 7/22 轮(rotate 13r1/13r2/14r1/14r2/19r1 + virgin 111/115)root 重入
+  进程被 SIGKILL(-9),死点在一次 `agent.llm.request` 飞行中。排除
+  OOM(journal/cgroup oom_kill=0)与仓库内 stop/remove 路径。
+- 真凶:`_run_endgame_call` 的看门狗——endgame/遗训最终调用超过
+  `endgame_timeout_seconds`(默认 30s)即对自身进程 SIGKILL(§2.6
+  "进程退出=终局"保证)。遗训调用复用该机器,给每个 root 退出点
+  **多加了一次 30s 赌局**;两路并发拖慢渠道长尾 → 杀伤率远超历史。
+  被杀 = 终局事件 + 遗训一起丢;静默死亡看门狗(0ec34c0)把这类死
+  从"root 挂死"降级为合成 failed,chain13-r1 的兄弟重入因此活着跑完。
+- **修**:harness 侧 `HARNESS_ENDGAME_TIMEOUT`(默认 120s)注入
+  `LLMConfig.endgame_timeout_seconds`,所有 driver 生效。挂死上界仍在,
+  只是躲开慢尾。"失败异常路径不触发遗训"仍属实但本波 0 实例,不动。
+- **污染标注**:上列 7 轮的失败/空遗训部分归因于仪器(死点前的工作
+  真实,组装/遗训被截)。r1+r2 波判读(§8)方向不变——被杀轮在配对
+  表中均为双边失败或已标无载体;但 13/14/19 三链的链内轨迹进 r3+ 分析
+  时须带 kill 标注(events 内 `synthetic:true` 可机读)。不重跑。
+
+r3–r5 波:修复落地 + 150-doc 冒烟通过后按 §5 放行,两路并发维持。

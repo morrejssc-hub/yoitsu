@@ -549,7 +549,13 @@ async def run_forensic_agent_round(
     os.environ.pop("ANTHROPIC_API_KEY", None)
     if api_key:
         os.environ[_REAL_KEY_ENV] = api_key
-    default_llm = {"api_key_env": _REAL_KEY_ENV, **llm}
+    # Endgame/legacy watchdog: the 30 s LLMConfig default self-SIGKILLs the
+    # scriptio when one final no-tools call runs long — under channel load this
+    # killed 7/22 legacy-chain rounds (terminal event AND legacy note lost).
+    # 120 s keeps the hang bound while surviving the provider's slow tail.
+    _endgame_timeout = float(os.environ.get("HARNESS_ENDGAME_TIMEOUT", "120"))
+    default_llm = {"api_key_env": _REAL_KEY_ENV,
+                   "endgame_timeout_seconds": _endgame_timeout, **llm}
 
     config = _trenni_config(default_llm)
     defaults = build_runtime_defaults(config)
