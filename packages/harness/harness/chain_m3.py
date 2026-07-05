@@ -117,6 +117,7 @@ async def run_chains(
     coupling: int,
     per_round_cap: float,
     total_cap_nominal: float,
+    v2_from_round: int = 4,
 ) -> None:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -159,8 +160,14 @@ async def run_chains(
                 continue
 
             inject = os.pathsep.join(str(s) for s in sources)
+            # Prereg amendment §6.3: v1 (thin) notices through round3, v2
+            # (structural-only, content-blind) from round4 — a uniform step
+            # across all chains so a trajectory jump at r4 is attributable.
+            level = "2" if round_num >= v2_from_round else "1"
+            os.environ["HARNESS_INJECT_LEVEL"] = level
             print(f"[chain_m3] seed={seed} round{round_num} "
-                  f"inject={len(sources)} sources cumulative_nominal=${cumulative_nominal:.3f}",
+                  f"inject={len(sources)} sources level={level} "
+                  f"cumulative_nominal=${cumulative_nominal:.3f}",
                   flush=True)
             t0 = time.monotonic()
             try:
@@ -212,6 +219,8 @@ def _main(argv: list[str]) -> int:
     p.add_argument("--coupling", type=int, default=2)
     p.add_argument("--per-round-cap", type=float, default=0.55)
     p.add_argument("--total-cap-nominal", type=float, default=20.0)
+    p.add_argument("--v2-from-round", type=int, default=4,
+                   help="inject structural-only (v2) notices from this round on (default 4)")
     args = p.parse_args(argv)
 
     asyncio.run(run_chains(
@@ -226,6 +235,7 @@ def _main(argv: list[str]) -> int:
         coupling=args.coupling,
         per_round_cap=args.per_round_cap,
         total_cap_nominal=args.total_cap_nominal,
+        v2_from_round=args.v2_from_round,
     ))
     return 0
 

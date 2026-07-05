@@ -119,3 +119,22 @@
   之后 `--max-round 5`(wave3–4)。断点在 chain.jsonl(12 行)自动跳过已完成轮。
 - 成本至此:campaign nominal $3.94 / wallet ~$1.3;官方余额 ¥13.89,
   wave2 补齐(4 轮 ≈ ¥5)后剩 ~¥9,wave3 起按计划切 sensenova。
+
+### 6.3 修正案(2026-07-05,wave2 中断点上,开跑 wave3 前)——通告升 v2(结构层)
+
+**动因**:wave1/2 初读显示反馈载体贫瘠可能是瓶颈(seed13 r2 solve 后 r3 回落,
+成功通告里"怎么成的"信息量趋近零);且 v1 通告携带内容侧信息(shared 文件名、
+板覆盖数),给"solve 提升=内容搬运而非行为结晶"留了攻击口。
+
+**改动**(用户裁决:注入只准结构性事实):
+- **v2 通告 = 纯结构/经济层**,从 BudgetLedger journal 读:每个直接子任务的
+  spawn 参数(share)与结果(completed 与否、subtree spend、returned 余额、
+  写文件**计数**、子树 job 数),加原有聚合(jobs/depth/重入/预算/拒发/answers)。
+- **内容盲保证(测试卡死)**:无文件名、无 doc id、无板覆盖数、无 goal 文本
+  ——上一轮任何题目侧信息不进下一轮。v1 的 shared 文件名列表与 covered N of 600
+  行在 v2 中删除。
+- **阶跃点统一 r4**:剩余 4 轮 round3 仍用 v1(与已跑 r3 口径一致);全部 8 链
+  从 round4 起切 v2(`--v2-from-round 4`,司机在 log 记 level)。链内
+  r2/r3(v1)→ r4/r5(v2)构成统一阶跃:若轨迹在 r4 集体跳变,信息密度/内容盲
+  载体的作用可从"轮次累积"中分离。
+- H1/H2 检验不变;新增观察项:r4 阶跃差(v2−v1 相邻轮差 vs v1 内相邻轮差)。

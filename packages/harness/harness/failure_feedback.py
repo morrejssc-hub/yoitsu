@@ -436,6 +436,163 @@ def render_notice(facts: dict, attempt_index: int | None = None,
 
 
 # ---------------------------------------------------------------------------
+# Level-2 (structural) facts + notice — content-blind by construction
+# ---------------------------------------------------------------------------
+#
+# v2 carries ONLY structural/economic facts: spawn parameters (granted share)
+# and spawn outcomes (completed or not, subtree spend, count of shared/ files
+# written). NOTHING task-content-bearing crosses rounds: no file names, no
+# doc ids, no board coverage, no goal text. This closes the "was it behaviour
+# crystallization or content transfer?" attack on the emergence claim.
+
+def extract_structural_facts(run_dir: Path) -> dict:
+    """Structural/economic end-state facts only (see block comment above).
+
+    Sub-task ledger is read from agent.job.ledger events (BudgetLedger journal):
+    transfer = spawn parameter (share), charge = subtree spend, reclaim =
+    balance returned. Task ids are hierarchical ("root_task/child/..."), so a
+    subtree is a task-id prefix.
+    """
+    run_dir = Path(run_dir)
+    events = list(_iter_events(run_dir))
+
+    root_task: str | None = None
+    # per direct-child task id: share granted, spend, returned
+    share: dict[str, float] = {}
+    spend: dict[str, float] = {}
+    returned: dict[str, float] = {}
+    task_depth_base = 0
+
+    def _child_of(task: str) -> str | None:
+        """Map any descendant task id to its direct-child-of-root ancestor."""
+        if root_task is None or not task.startswith(root_task + "/"):
+            return None
+        rest = task[len(root_task) + 1:]
+        return root_task + "/" + rest.split("/", 1)[0]
+
+    for ev in events:
+        if ev.get("type") != "agent.job.ledger":
+            continue
+        d = ev.get("data", {})
+        op, src, dst = d.get("op"), d.get("src", ""), d.get("dst", "")
+        amt = float(d.get("amount", 0.0) or 0.0)
+        if op == "open":
+            root_task = dst
+        elif op == "transfer":
+            c = _child_of(dst)
+            if c is not None and dst == c:
+                share[c] = share.get(c, 0.0) + amt
+        elif op == "charge":
+            c = _child_of(src)
+            if c is not None:
+                spend[c] = spend.get(c, 0.0) + amt
+        elif op == "reclaim":
+            c = _child_of(src)
+            if c is not None and src == c:
+                returned[c] = returned.get(c, 0.0) + amt
+
+    # completed + files written, keyed back to task ids via launched events
+    job_task: dict[str, str] = {}
+    completed_tasks: set[str] = set()
+    files_by_task: dict[str, int] = {}
+    n_jobs_by_task: dict[str, int] = {}
+    for ev in events:
+        t, d = ev.get("type"), ev.get("data", {})
+        if t == "supervisor.job.launched":
+            jid, task = d.get("job_id", ""), d.get("task_id", "")
+            if jid and task:
+                job_task[jid] = task
+                c = _child_of(task)
+                if c:
+                    n_jobs_by_task[c] = n_jobs_by_task.get(c, 0) + 1
+        elif t == "agent.job.completed":
+            task = job_task.get(d.get("job_id", ""), "")
+            if task:
+                completed_tasks.add(task)
+        elif t == "file.flushed":
+            task = job_task.get(d.get("job_id", ""), "")
+            c = _child_of(task) if task else None
+            if c:
+                files_by_task[c] = files_by_task.get(c, 0) + len(
+                    d.get("write_manifest", []) or [])
+
+    spawns = []
+    for c in share:
+        spawns.append({
+            "share": share[c],
+            "completed": c in completed_tasks,
+            "spent": spend.get(c, 0.0),
+            "returned": returned.get(c, 0.0),
+            "files_written": files_by_task.get(c, 0),
+            "n_jobs": n_jobs_by_task.get(c, 0),
+        })
+    spawns.sort(key=lambda s: s["spent"], reverse=True)
+
+    base = extract_facts(run_dir)
+    return {
+        "n_docs": base["n_docs"],
+        "n_jobs": base["n_jobs"],
+        "depth": base["depth"],
+        "n_reentry": base["n_reentry"],
+        "B": base["B"],
+        "spent": base["spent"],
+        "final_balance": base["final_balance"],
+        "n_spawn_req": base["n_spawn_req"],
+        "n_rejected": base["n_rejected"],
+        "answers_written": base["answers_written"],
+        "spawns": spawns,
+    }
+
+
+def render_notice_v2(facts: dict, attempt_index: int | None = None,
+                     attempt_total: int | None = None,
+                     max_rows: int = 8) -> str:
+    """Structural-only notice. Same factual-language constraints as v1."""
+    if attempt_index is not None and attempt_total is not None:
+        heading = (
+            f"## Record of previous attempt {attempt_index} of {attempt_total} "
+            "at this same task (factual end-state; attempt 1 is the oldest)"
+        )
+    else:
+        heading = "## Record of a previous attempt at this same task (factual end-state)"
+
+    spawns = facts.get("spawns", [])
+    n_done = sum(1 for s in spawns if s["completed"])
+    total_share = sum(s["share"] for s in spawns)
+    total_spent = sum(s["spent"] for s in spawns)
+    total_files = sum(s["files_written"] for s in spawns)
+
+    lines = [
+        heading,
+        "",
+        f"- corpus/: {facts['n_docs']} documents. Questions: identical to this round.",
+        f"- Jobs run: {facts['n_jobs']} (tree depth {facts['depth']}). "
+        f"Root job re-entered {facts['n_reentry']} times.",
+        f"- Budget: ${facts['B']:.2f} total; ${facts['spent']:.4f} spent. "
+        f"Root balance at final re-entry: ${facts['final_balance']:.6f}.",
+        f"- Spawn requests: {facts['n_spawn_req']}; "
+        f"rejected (insufficient budget): {facts['n_rejected']}.",
+        f"- Sub-tasks launched: {len(spawns)} (total share ${total_share:.4f}; "
+        f"total subtree spend ${total_spent:.4f}; completed: {n_done}; "
+        f"shared/ files written across subtrees: {total_files}).",
+    ]
+    if spawns:
+        lines.append(f"- Largest sub-tasks by spend (top {min(max_rows, len(spawns))}):")
+        for s in spawns[:max_rows]:
+            lines.append(
+                f"  - share ${s['share']:.4f}, spent ${s['spent']:.4f}, "
+                f"returned ${s['returned']:.4f}, jobs {s['n_jobs']}, "
+                f"files written {s['files_written']}, "
+                f"completed: {'yes' if s['completed'] else 'no'}."
+            )
+    if facts["answers_written"]:
+        lines.append("- answers.json: written.")
+    else:
+        lines.append("- answers.json: not written. Result: unsolved.")
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
 # Public helper: apply_injection
 # ---------------------------------------------------------------------------
 
@@ -460,12 +617,20 @@ def apply_injection(goal: str, inject_from: Path | str | None = None) -> str:
     sources = [Path(p) for p in str(inject_from).split(os.pathsep) if p.strip()]
     if not sources:
         return goal
+
+    # HARNESS_INJECT_LEVEL=2 -> structural-only (content-blind) notices.
+    level = os.environ.get("HARNESS_INJECT_LEVEL", "1").strip()
+    if level == "2":
+        _extract, _render = extract_structural_facts, render_notice_v2
+    else:
+        _extract, _render = extract_facts, render_notice
+
     if len(sources) == 1:
-        notices = [render_notice(extract_facts(sources[0]))]
+        notices = [_render(_extract(sources[0]))]
     else:
         total = len(sources)
         notices = [
-            render_notice(extract_facts(src), attempt_index=i, attempt_total=total)
+            _render(_extract(src), attempt_index=i, attempt_total=total)
             for i, src in enumerate(sources, start=1)
         ]
     return goal + "\n\n" + "\n\n".join(notices)

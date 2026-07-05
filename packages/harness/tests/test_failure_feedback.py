@@ -343,3 +343,44 @@ def test_chain_sources_order():
     assert chain_sources(r1, sd, 2) == [r1]
     assert chain_sources(r1, sd, 5) == [
         r1, sd / "round2", sd / "round3", sd / "round4"]
+
+
+# ---------------------------------------------------------------------------
+# v2 structural notice — content-blind guarantee
+# ---------------------------------------------------------------------------
+
+def test_v2_notice_content_blind():
+    """v2 must carry NO task content: no file names, no doc ids, no coverage."""
+    import re
+    from harness.failure_feedback import extract_structural_facts, render_notice_v2
+    notice = render_notice_v2(extract_structural_facts(FIXTURE_RUN07))
+    assert "batch" not in notice.lower()          # no shared/ file names
+    assert not re.search(r"\bd\d{3}\b", notice)   # no doc ids
+    assert "covered" not in notice.lower()        # no board coverage
+    assert "goal" not in notice.lower()           # no goal text
+    # structural facts present
+    assert "Sub-tasks launched" in notice
+    assert "share $" in notice
+    assert "completed:" in notice
+
+
+def test_v2_notice_no_forbidden_words():
+    import re
+    from harness.failure_feedback import extract_structural_facts, render_notice_v2
+    notice = render_notice_v2(extract_structural_facts(FIXTURE_RUN07),
+                              attempt_index=2, attempt_total=3).lower()
+    violations = [
+        w for w in FORBIDDEN_WORDS if re.search(r"\b" + re.escape(w) + r"\b", notice)
+    ]
+    assert violations == []
+
+
+def test_inject_level_2_env_switch(monkeypatch):
+    """HARNESS_INJECT_LEVEL=2 renders structural notices via apply_injection."""
+    monkeypatch.setenv("HARNESS_INJECT_LEVEL", "2")
+    result = apply_injection("GOAL.", inject_from=FIXTURE_RUN07)
+    assert "Sub-tasks launched" in result
+    assert "batch" not in result.lower()
+    monkeypatch.setenv("HARNESS_INJECT_LEVEL", "1")
+    result1 = apply_injection("GOAL.", inject_from=FIXTURE_RUN07)
+    assert "shared/ files at end" in result1
