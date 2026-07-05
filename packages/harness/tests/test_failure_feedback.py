@@ -305,3 +305,41 @@ def test_pathology_facts_degrade_gracefully(tmp_path):
     assert facts["board_docs_covered"] in (None, 0)
     notice = render_notice(facts)
     assert "Record of a previous attempt" in notice
+
+
+# ---------------------------------------------------------------------------
+# Cumulative chain injection (multi-source, pathsep-joined)
+# ---------------------------------------------------------------------------
+
+def test_injection_multi_source_numbered():
+    """Two pathsep-joined sources render two numbered notices, oldest first."""
+    goal = "You are a forensic investigator."
+    joined = os.pathsep.join([str(FIXTURE_RUN07), str(FIXTURE_RUN07)])
+    result = apply_injection(goal, inject_from=joined)
+    assert result.startswith(goal)
+    assert "previous attempt 1 of 2" in result
+    assert "previous attempt 2 of 2" in result
+    assert "attempt 1 is the oldest" in result
+    assert result.index("attempt 1 of 2") < result.index("attempt 2 of 2")
+
+
+def test_multi_source_notice_no_forbidden_words():
+    import re
+    from harness.failure_feedback import extract_facts as _ef, render_notice as _rn
+    notice = _rn(_ef(FIXTURE_RUN07), attempt_index=3, attempt_total=4)
+    lower = notice.lower()
+    violations = [
+        w for w in FORBIDDEN_WORDS if re.search(r"\b" + re.escape(w) + r"\b", lower)
+    ]
+    assert violations == []
+
+
+def test_chain_sources_order():
+    """Round k injects [round1, round2, ..., round_{k-1}] in that order."""
+    from pathlib import Path as _P
+    from harness.chain_m3 import chain_sources
+    r1 = _P("/fix/p4/seed13_cf2")
+    sd = _P("/out/seed13")
+    assert chain_sources(r1, sd, 2) == [r1]
+    assert chain_sources(r1, sd, 5) == [
+        r1, sd / "round2", sd / "round3", sd / "round4"]

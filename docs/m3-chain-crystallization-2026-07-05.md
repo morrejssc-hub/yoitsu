@@ -1,0 +1,77 @@
+# M3 链式结晶实验:预注册(2026-07-05)
+
+> 承接 `v1-next-plan.md` §0(07-05 更新)与 `m3-probe-and-refund-2026-07-04.md` §2.5。
+> 配对探针已证:单次失败事实注入使派发层病灶下移一档(拒发 28→2、P-blind 5→1、
+> 板 0→20 文件),但 0/2 失败 seed 翻转 solve。本实验测的是原假设的本体——
+> **跨轮结晶**:病灶是否随累积注入逐轮消减,而非单次注入是否翻转。
+>
+> §6 之后为执行记录,预注册部分(§1–§5)开跑后不改。
+
+## 1. 假设
+
+- **H1(主,派发层单调性)**:round k 注入 round 1..k−1 的全部末态事实后,
+  派发层病灶随轮次单调消减——spawn_rejected↓、P-blind 段数↓、板覆盖↑、
+  组装读回→true 且保持。
+- **H2(次,solve)**:链内 solve 概率随轮次上升(任一轮 solve 即链 solve)。
+  探针已示单次注入不翻转;若 H1 成立而 H2 不成立,判读为"反馈消化天花板",
+  指向下一杠杆(heir/挡位 或 level-2 消化),不加轮硬试。
+- **零假设带**:无注入时各轮 i.i.d.,P4 M2 基线 cf2 臂(n=20)即平稳零假设:
+  spawn_rejected 12.35 [9.65,15.10]、shared_read_back 0.850、solve 0.100。
+  链内趋势走出此带且单调,归因注入。
+
+## 2. 设计
+
+- **链**:8 条,seed = P4 cf2 臂失败 seed 按 seed 序前 8:**11,13,14,15,16,17,18,19**
+  (排除已 solve 的 12/25;不按失败形态挑选,防 cherry-pick)。
+- **链长 5**:round1 = P4 已跑轮(fixtures `p4_m2_baseline_2026-07-05/seed{S}_cf2/`,
+  零新成本);新跑 round2–round5,共 **32 新轮**。
+- **注入口径(累积)**:round k 的 goal 尾部追加 round1..k−1 的**全部**末态事实
+  通告,按时间序编号("previous attempt i of N")。通告仍纯事实
+  (FORBIDDEN_WORDS 检查不变),`experiment-evo/prompts/agent.md` 不动。
+- **regime 锁定 P4 档,一字不改**:B=0.40、n_docs=600、n_q=4、coupling=2、
+  deepseek-v4-flash、predictive gate、ledger reclaim on、token ceiling 8M。
+  模型本弧内锁死 flash(换模型 = 换 regime,B 的实际购买力都会变)。
+- **执行序:wave-major**——先跑全部 round2(wave1),再 round3,依次;
+  wave1 结束暂停走闸门(§4)。
+- **失误处理**:round_error 不计 completed,resume 重跑;同轮二次错记
+  permanent,该链**截断**(已跑轮全部进分析,趋势检验用截断长度)。
+
+## 3. 终点与检验
+
+- **主终点**(per-round,来自 analyze + reentry_forensics 事实层):
+  `spawn_rejected`、`reentry_spawn_segments_no_shared_read`(P-blind)、
+  `board_docs_covered`、`shared_read_back`。
+- **检验**:每链对轮次算 Spearman ρ(方向按 H1),8 链符号检验
+  (两侧 p<0.05);辅以各 wave 均值 vs P4 cf2 基线 95% CI 带的目视/bootstrap。
+  P-redig 仅记录不判读(分母效应,见探针 §2.5 注 4),报 per-read 归一值。
+- **次终点**:solve(链内累计)、nominal/wallet 成本、convention_intent、
+  cross_writer_hit、注入通告 token 开销(goal 长度)。
+- **判读矩阵**(预注册,防事后编故事):
+  | H1 单调消减 | H2 solve 上升 | 判读 |
+  |---|---|---|
+  | ✓ | ✓ | 跨轮结晶成立(主张核心证据) |
+  | ✓ | ✗(平台化) | 反馈动派发层但消化有天花板 → heir/level-2 |
+  | ✗(一档后卡住) | ✗ | 单次效应=全部效应,累积无增益 → 换杠杆 |
+  | 前期✓后期回退 | — | 通告堆叠稀释/干扰(检查 goal 长度混淆) |
+
+## 4. 成本与闸门
+
+- **预估**:P4 cf2 实测 nominal ~$0.35/轮、wallet ~$0.13/轮 →
+  32 轮 ≈ nominal $11.2 / wallet $4.3。
+- **硬帽**:累计 nominal $20(司机强制,超停);单轮 wallet cap $0.55。
+- **wave1 闸门**(8×round2 后暂停,人工确认再放 wave2–4):
+  ① 经济体检:ledger 守恒 8/8、gauge 8/8、overB max ≤ ~1.02;
+  ② 注入确实生效:抽查 events 中 root goal 尾部含通告(construct validity);
+  ③ 单轮 nominal ≤ $0.55、成本外推帽内;
+  ④ wave1 方向初读(不判显著):spawn_rejected 配对差中位数符号。
+- 后续 wave 间不强制暂停,司机可续跑;任何 permanent error ≥2 链时暂停人工看。
+
+## 5. 产物
+
+- fixtures:`packages/harness/tests/fixtures/m3_chain_2026-07-05/`
+  (`seed{S}/round{2..5}/` 各含 events.jsonl.gz + run_meta.json + analyze.txt;
+  `chain.jsonl` 一轮一行;`summary.md` 自动生成轨迹表)。
+- 司机:`harness.chain_m3`(复用 probe_m3 机械件);注入器扩累积口径
+  (`failure_feedback.apply_injection` 支持 pathsep 多源)。
+
+## 6. 执行记录(开跑后追加)

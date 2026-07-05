@@ -359,10 +359,13 @@ def _truncate_file_list(files: list[str], max_show: int = 3) -> str:
     return f"{', '.join(head)} … {tail} ({len(files)} files)"
 
 
-def render_notice(facts: dict) -> str:
+def render_notice(facts: dict, attempt_index: int | None = None,
+                  attempt_total: int | None = None) -> str:
     """Render a factual end-state notice from extracted facts.
 
     Strictly factual — no causal language, no advice, no diagnosis.
+    When attempt_index/attempt_total are given (cumulative chain injection),
+    the heading numbers the attempt chronologically (1 = oldest).
     """
     B = facts["B"]
     spent = facts["spent"]
@@ -383,8 +386,16 @@ def render_notice(facts: dict) -> str:
     else:
         answers_line = "answers.json: not written. Result: unsolved."
 
+    if attempt_index is not None and attempt_total is not None:
+        heading = (
+            f"## Record of previous attempt {attempt_index} of {attempt_total} "
+            "at this same task (factual end-state; attempt 1 is the oldest)"
+        )
+    else:
+        heading = "## Record of a previous attempt at this same task (factual end-state)"
+
     lines = [
-        "## Record of a previous attempt at this same task (factual end-state)",
+        heading,
         "",
         f"- corpus/: {n_docs} documents. Questions: identical to this round.",
         f"- Jobs run: {n_jobs} (tree depth {depth}). Root job re-entered {n_reentry} times.",
@@ -429,21 +440,32 @@ def render_notice(facts: dict) -> str:
 # ---------------------------------------------------------------------------
 
 def apply_injection(goal: str, inject_from: Path | str | None = None) -> str:
-    """Return goal with the prior-run notice appended, if HARNESS_INJECT_FROM is set.
+    """Return goal with prior-run notice(s) appended, if HARNESS_INJECT_FROM is set.
 
     When inject_from is None, reads the HARNESS_INJECT_FROM environment variable.
     When the variable is unset or empty, returns goal unchanged.
+
+    Cumulative chain injection: inject_from may name several run dirs joined
+    by os.pathsep, ordered oldest first. Each renders one numbered notice.
     """
     import os
 
     if inject_from is None:
         raw = os.environ.get("HARNESS_INJECT_FROM", "").strip()
-        inject_from = Path(raw) if raw else None
+        inject_from = raw or None
 
     if not inject_from:
         return goal
 
-    inject_from = Path(inject_from)
-    facts = extract_facts(inject_from)
-    notice = render_notice(facts)
-    return goal + "\n\n" + notice
+    sources = [Path(p) for p in str(inject_from).split(os.pathsep) if p.strip()]
+    if not sources:
+        return goal
+    if len(sources) == 1:
+        notices = [render_notice(extract_facts(sources[0]))]
+    else:
+        total = len(sources)
+        notices = [
+            render_notice(extract_facts(src), attempt_index=i, attempt_total=total)
+            for i, src in enumerate(sources, start=1)
+        ]
+    return goal + "\n\n" + "\n\n".join(notices)
