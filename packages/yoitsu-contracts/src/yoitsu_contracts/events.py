@@ -40,6 +40,11 @@ class LLMResponseData(BaseEvent):
     # real-wallet accounting post-hoc.
     cache_hit_tokens: int = 0
     cache_miss_tokens: int = 0
+    # Full assistant text and provider reasoning trace (e.g. DeepSeek
+    # reasoning_content). Observability only — nothing downstream consumes
+    # these; empty when the provider reports none.
+    text: str = ""
+    reasoning: str = ""
 
 
 class ToolExecData(BaseEvent):
@@ -215,6 +220,9 @@ class JobCompletedData(BaseEvent):
     artifact_bindings: list[ArtifactBinding] = Field(default_factory=list)  # ADR-0013
     # ADR-0017: raw data for observation analysis
     tool_call_history: list[dict] = Field(default_factory=list)  # Tool call history for analyzer
+    # Legacy note (遗训): root-lineage scriptios' final strategy-retrospective
+    # addressed to the next round's root. "" for children and spawn exits.
+    legacy: str = ""
 
 
 class JobFailedData(BaseEvent):

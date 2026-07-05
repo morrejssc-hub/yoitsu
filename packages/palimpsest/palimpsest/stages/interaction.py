@@ -17,6 +17,7 @@ from __future__ import annotations
 # ---------------------------------------------------------------------------
 
 import os
+import re
 import signal
 import threading
 from dataclasses import dataclass, field
@@ -36,13 +37,49 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 
 _ENDGAME_PROMPT = (
-    "Budget nearly exhausted. Please summarize your work so far and exit "
-    "without spawning new tasks. This is your last response."
+    "Budget exhausted. This is your final response; ALL TOOLS ARE DISABLED — "
+    "any tool call you emit will not execute and its text will be discarded. "
+    "Do not attempt to continue working. Instead, output a plain-text "
+    "inventory of your findings for whoever continues this task: every fact, "
+    "entity, document reference, and conclusion gathered so far, and which "
+    "parts you did NOT cover. Negative results (ranges checked and found "
+    "empty) are valuable — include them."
 )
 
 # Tools that are blocked during the endgame round (§2.8: "工具面归零:只许文本输出,
 # 不许 spawn / 写"). Read-only tools (read_file, list_files) remain allowed.
 _ENDGAME_BLOCKED_TOOLS = frozenset({"spawn", "write_file"})
+
+# Legacy note (遗训): fired once on every root-lineage scriptio that terminates
+# WITHOUT spawning (idle-complete, endgame, or hard budget death) — i.e. at the
+# moments the round may be ending. The audience is the NEXT round's root on the
+# same task family, so the note must be procedural, not factual: strategy that
+# would transfer to a different corpus, not answers to this one. Content-
+# blindness is additionally enforced by a mechanical filter at the injection
+# site — this prompt just stops the model wasting its final tokens on content
+# that would be stripped anyway.
+_LEGACY_PROMPT = (
+    "Final question, tools disabled — any tool call will be discarded. "
+    "Address the note below to YOUR SUCCESSOR: an agent who will attempt a "
+    "task of the same kind as yours, and who sees nothing of your run "
+    "except this note.\n"
+    "What the successor INHERITS unchanged: the same total round budget "
+    "your root started with (not the smaller share this scriptio held), "
+    "the same tools, the same spawn/budget rules, and the same corpus size "
+    "and document format.\n"
+    "What CHANGES: the task content — documents, names, and answers will "
+    "all be different.\n"
+    "Therefore write only advice about the invariants: how to split the "
+    "work, how to phase the budget, what coordination worked, what you "
+    "would do differently. Do NOT mention document ids/positions, entity "
+    "or role names, or answer content — they will not exist in the "
+    "successor's task and will be redacted anyway."
+)
+
+# Root lineage per trenni's job-id construction: root = "{task}-root",
+# reentrant continuations append "-r{seq}", children append "-c{token}"
+# (spawn_handler.py / local_orchestrator.py).
+_ROOT_LINEAGE_RE = re.compile(r".*-root(-r\d+)*$")
 
 
 # ---------------------------------------------------------------------------
@@ -177,7 +214,13 @@ def _run_endgame_call(
                 [{"role": "system", "content": context["system"]}] + messages,
                 [],  # no tools during endgame (§2.8)
             )
-            result.append((response.text or "").strip() or "endgame: no summary produced")
+            text = (response.text or "").strip()
+            # No tools are bound on this call, so any tool-call attempt leaks
+            # into the text as raw markup (e.g. DeepSeek's "<｜｜DSML｜｜..."
+            # blocks). Cut at the first marker so the parent's join context
+            # receives findings, not markup.
+            text = text.split("<｜", 1)[0].strip()
+            result.append(text or "endgame: no summary produced")
         except Exception as exc:  # noqa: BLE001
             exception.append(exc)
 
@@ -207,6 +250,28 @@ def _run_endgame_call(
         return "endgame timed out"
 
     return result[0] if result else "endgame timed out"
+
+
+def _maybe_legacy_note(
+    job_id: str,
+    llm: LLMGateway,
+    context: dict,
+    messages: list[dict],
+) -> str:
+    """Fire the legacy-note call on root-lineage scriptios; "" otherwise.
+
+    Reuses the endgame machinery (one no-tools call + watchdog + markup cut).
+    Fired on every non-spawn exit of a root scriptio: only the round's LAST
+    root scriptio's note survives (last completed event wins downstream), so
+    firing on intermediate idle exits is harmless redundancy, not a bug.
+    """
+    if not _ROOT_LINEAGE_RE.match(job_id):
+        return ""
+    timeout = getattr(getattr(llm, "_config", None), "endgame_timeout_seconds", 30.0)
+    legacy_messages = messages + [{"role": "user", "content": _LEGACY_PROMPT}]
+    note = _run_endgame_call(llm, context, legacy_messages, timeout)
+    logger.info(f"Legacy note captured ({len(note)} chars)")
+    return note[:4096]
 
 
 def run_interaction_loop(
@@ -266,6 +331,7 @@ def run_interaction_loop(
                 "status": "partial",
                 "code": "budget_exhausted",
                 "budget_dim": "endgame",
+                "legacy": _maybe_legacy_note(job_id, llm, context, messages),
                 "messages": messages,
             }
 
@@ -278,6 +344,7 @@ def run_interaction_loop(
                 "status": "partial",
                 "code": "budget_exhausted",
                 "budget_dim": budget_reason,
+                "legacy": _maybe_legacy_note(job_id, llm, context, messages),
                 "messages": messages,
             }
 
@@ -325,6 +392,7 @@ def run_interaction_loop(
                 "summary": summary[:4096],
                 "status": "complete",
                 "code": "",
+                "legacy": _maybe_legacy_note(job_id, llm, context, messages),
                 "messages": messages,
             }
 

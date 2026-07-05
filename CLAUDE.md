@@ -29,6 +29,25 @@ uv run python -m harness.run_round forensic-agent 11 4 150 2    # 4 题共 2 hub
 
 标定看三件事(v1-roadmap §2):① 是否真分解(spawn 树规模/深度)② 是否被 credit clamp 夹住不爆炸 ③ `shared/` 上是否自发记忆化。真测量档 `n_docs≈150–200`,标定确认成本后再上。花钱轮次先小案子、限额兜底。
 
+## opencode go 渠道(当前主渠道候选,2026-07-05 接入,单请求已验证)
+
+- **Key**：`/root/novole/.opencode-go.key`(仓库外,不入 git)。
+- **Base**：`https://opencode.ai/zen/go/v1`(OpenAI SDK 自拼 `/chat/completions`)。
+- **Model**：在售含 `deepseek-v4-flash`/`deepseek-v4-pro`(与官方同名,可保持 regime
+  不变换渠道)及 minimax/kimi/glm/qwen/mimo 等系列。查在售:
+  `curl -H "Authorization: Bearer $KEY" https://opencode.ai/zen/go/v1/models`。
+
+```bash
+export LLM_API_KEY=$(tr -d '\r\n' < /root/novole/.opencode-go.key)
+export LLM_API_BASE=https://opencode.ai/zen/go/v1
+export LLM_MODEL=deepseek-v4-flash
+```
+
+**并发实测干净**(2026-07-05):600-doc P4 档两整轮(51 jobs / 367–404 次调用/轮,
+root 多路并发子任务)零限流零断连——官方之外第一条在本 workload 并发规模下
+存活的渠道。响应 OpenAI 兼容,含 `reasoning_content` 字段。官方余额耗尽后
+(剩 ¥0.78)本渠道已作为主渠道使用。
+
 ## 后备 LLM 渠道:均不适配并发 workload(2026-07-05 实测降级,谨慎使用)
 
 forensic-agent 单轮会并发发起多个子任务 LLM 调用(root 常见 4–6 路,偶发更多)。

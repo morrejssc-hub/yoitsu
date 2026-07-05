@@ -343,6 +343,7 @@ def _run_job_from_spec(
                     input_tokens=getattr(llm, "total_input_tokens", 0),
                     output_tokens=getattr(llm, "total_output_tokens", 0),
                     artifact_bindings=result.get("artifact_bindings", []),
+                    legacy=result.get("legacy", ""),
                 )
             )
             logger.info(f"Job {job_id} completed")

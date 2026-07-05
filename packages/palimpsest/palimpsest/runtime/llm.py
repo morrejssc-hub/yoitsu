@@ -44,6 +44,8 @@ class LLMResponse:
     # provider does not report a split.
     cache_hit_tokens: int = 0
     cache_miss_tokens: int = 0
+    # Provider reasoning trace (DeepSeek reasoning_content); "" when absent.
+    reasoning: str = ""
 
 
 class LLMGateway(ABC):
@@ -176,6 +178,8 @@ class UnifiedLLMGateway(LLMGateway):
                 duration_ms=duration_ms,
                 cache_hit_tokens=response.cache_hit_tokens,
                 cache_miss_tokens=response.cache_miss_tokens,
+                text=response.text or "",
+                reasoning=response.reasoning,
             )
         )
 
@@ -435,6 +439,7 @@ class UnifiedLLMGateway(LLMGateway):
             # DeepSeek(-compatible) providers report the context-cache split.
             cache_hit_tokens=getattr(raw_response.usage, "prompt_cache_hit_tokens", 0) or 0,
             cache_miss_tokens=getattr(raw_response.usage, "prompt_cache_miss_tokens", 0) or 0,
+            reasoning=getattr(msg, "reasoning_content", "") or "",
         )
 
     def _call_anthropic(self, messages: list[dict], tools_schema: list[dict]) -> LLMResponse:
