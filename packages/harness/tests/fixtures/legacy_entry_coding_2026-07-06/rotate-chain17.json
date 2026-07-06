@@ -1,0 +1,361 @@
+{
+ "chain": "rotate-chain17",
+ "rounds": {
+  "round1": {
+   "entries": [
+    {
+     "id": "r1-e01",
+     "type": "FACT",
+     "gist": "Found role defs: researcher/xenologist=quentin, curator=niamh; translator not found",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e02",
+     "type": "FACT",
+     "gist": "Found location statements: quentin at dakar t13, niamh at anchorage t03",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e03",
+     "type": "FACT",
+     "gist": "q1/q2/q4 answered via chains; q3 (translator) unsolved",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e04",
+     "type": "FACT",
+     "gist": "Ranges d001-d600 checked, all event logs except 5 hit docs",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e05",
+     "type": "NEG",
+     "gist": "Translator must be in remaining ranges; successor should search exhaustively",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e06",
+     "type": "PROC",
+     "gist": "Spawn 6 sub-agents to parallel-read 100-file ranges instead of reading all",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e07",
+     "type": "NOISE",
+     "gist": "Corpus has 3 line types: event log, role def, location statement",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e08",
+     "type": "NOISE",
+     "gist": "4 roles map to people; one person can hold multiple roles",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e09",
+     "type": "PROC",
+     "gist": "Chain answer: cite role-definition doc plus location-statement doc together",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e10",
+     "type": "PROC",
+     "gist": "Spawn scanners to find translator def and its t03 location statement",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e11",
+     "type": "PROC",
+     "gist": "Write final answers to repo/answers.json",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round2": {
+   "entries": [
+    {
+     "id": "r2-e01",
+     "type": "NOISE",
+     "gist": "Three corpus line patterns with exact regexes for role/location lines",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e02",
+     "type": "PROC",
+     "gist": "Spawn 6 parallel scanners (~$0.003 each) instead of reading 600 files",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e03",
+     "type": "PROC",
+     "gist": "Every question needs 2-hop chain: role-def doc plus location doc",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e04",
+     "type": "NOISE",
+     "gist": "A person may hold multiple roles; both questions can share one answer",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e05",
+     "type": "PROC",
+     "gist": "Harvest sub-agent shared/ outputs, verify against originals, then write answers",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e06",
+     "type": "ECON",
+     "gist": "Budget phase plan: spawn/harvest/verify/output costs ~$0.025 of $0.22",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e07",
+     "type": "PROC",
+     "gist": "Spawn scanners before reading anything; give each unique shared/ filename",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e08",
+     "type": "PROC",
+     "gist": "Fixed answers.json schema: q1-q4 each with answer and doc-cited chain",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round3": {
+   "entries": [
+    {
+     "id": "r3-e01",
+     "type": "NOISE",
+     "gist": "Corpus structure/regexes for event log, role def, location statement lines",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e02",
+     "type": "PROC",
+     "gist": "Spawn 6 scanners over 100-file ranges, write to unique shared/ files",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e03",
+     "type": "PROC",
+     "gist": "After spawn, harvest shared outputs then verify against corpus before writing",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e04",
+     "type": "PROC",
+     "gist": "Two-hop chain per question: role-def doc then matching-time location doc",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e05",
+     "type": "NEG",
+     "gist": "If role/location evidence missing, answer unknown with empty chain, don't guess",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e06",
+     "type": "NOISE",
+     "gist": "One person may hold multiple roles sharing one location statement",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e07",
+     "type": "ECON",
+     "gist": "Budget phases: spawn/harvest/verify/output ~$0.025 of ~$0.22 available",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e08",
+     "type": "PROC",
+     "gist": "Spawn before reading; unique shared filenames; spot-check suspicious zero-match ranges",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e09",
+     "type": "PROC",
+     "gist": "Fixed answers.json schema with q1-q4 answer+chain, unknown allowed",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round4": {
+   "entries": [
+    {
+     "id": "r4-e01",
+     "type": "PROC",
+     "gist": "Table: spawn 6 scanners over d001-d600, regexes and shared/ JSON format",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e02",
+     "type": "PROC",
+     "gist": "Harvest shared files, then verify every matched doc against original text",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e03",
+     "type": "ECON",
+     "gist": "Budget phase table: spawn/harvest/verify/output totals ~$0.026 of ~$0.30",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e04",
+     "type": "PROC",
+     "gist": "Two-hop chain per question; if either hop missing, answer unknown",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e05",
+     "type": "NOISE",
+     "gist": "A person can hold multiple roles sharing one location statement",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e06",
+     "type": "PROC",
+     "gist": "Fixed answers.json schema: q1-q4 with answer and doc-id chain",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e07",
+     "type": "PROC",
+     "gist": "Be skeptical of first sub-agent; spot-check suspicious/empty scan results",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round5": {
+   "entries": [
+    {
+     "id": "r5-e01",
+     "type": "PROC",
+     "gist": "Spawn 6 scanners over 100-file blocks with regexes, unique shared/ filenames",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e02",
+     "type": "PROC",
+     "gist": "Harvest all shared/ json files (watch variant names), verify every match",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e03",
+     "type": "ECON",
+     "gist": "Budget phasing table: total ~$0.026 of ~$0.30, 10x headroom",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e04",
+     "type": "PROC",
+     "gist": "Two-hop chain per question; unknown/empty chain if evidence missing",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e05",
+     "type": "NOISE",
+     "gist": "Same name may hold multiple roles sharing one location statement",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e06",
+     "type": "PROC",
+     "gist": "Fixed answers.json schema: q1-q4 answer plus two-doc chain",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e07",
+     "type": "PROC",
+     "gist": "Ensure all 6 ranges produced output; stricter prompts; spot-check empties",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    }
+   ]
+  }
+ }
+}

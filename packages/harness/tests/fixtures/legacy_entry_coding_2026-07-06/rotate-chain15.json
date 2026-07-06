@@ -1,0 +1,529 @@
+{
+ "chain": "rotate-chain15",
+ "rounds": {
+  "round1": {
+   "entries": [
+    {
+     "id": "r1-e01",
+     "type": "PROC",
+     "gist": "Survey corpus via list_files; read inherited shared/ scan reports first",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e02",
+     "type": "PROC",
+     "gist": "Read a few scattered docs early to learn schema fast",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e03",
+     "type": "PROC",
+     "gist": "Spawn one child per corpus range aggressively instead of serial reading",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e04",
+     "type": "ECON",
+     "gist": "Budget phases: 10% survey/60% spawn scans/20% chain hits/10% write+verify",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r1-e05",
+     "type": "PROC",
+     "gist": "Scan children should report only hits, not verbose negatives",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e06",
+     "type": "PROC",
+     "gist": "Evidence needs a two-hop chain: role->person, person->place",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r1-e07",
+     "type": "PROC",
+     "gist": "Final answer object format: answer string + chain of fact/doc_id",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r1-e08",
+     "type": "PROC",
+     "gist": "Use spawn, write shared checkpoints, batch reads, don't over-read",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r1-e09",
+     "type": "ECON",
+     "gist": "If budget low, prioritize role docs then location docs; partial answer ok",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r1-e10",
+     "type": "NOISE",
+     "gist": "Tentative corpus sentence templates (filler/role/location), verify with sample reads",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round2": {
+   "entries": [
+    {
+     "id": "r2-e01",
+     "type": "NOISE",
+     "gist": "Corpus confirmed: 600 files d001-d600, each one sentence",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r2-e02",
+     "type": "NOISE",
+     "gist": "Filler pattern description with concrete example sentence",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r2-e03",
+     "type": "NOISE",
+     "gist": "Role assignment pattern: 'The <role> is <name>.'",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r2-e04",
+     "type": "FACT",
+     "gist": "d015 found: 'The consultant is javier.'",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e05",
+     "type": "NOISE",
+     "gist": "Location fact pattern expected, not yet found; t-labels lack 'x'",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r2-e06",
+     "type": "FACT",
+     "gist": "Findings table: d001-014 filler, d015 hit, d016-075 filler",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e07",
+     "type": "FACT",
+     "gist": "Unfound list: chemist/planner/curator roles, javier's location, etc.",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e08",
+     "type": "ECON",
+     "gist": "Budget exhaustion analysis: $0.024/$0.027 spent, extrapolated 600-file cost, spawn required",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e09",
+     "type": "PROC",
+     "gist": "Predecessor's stale shared/ scan files irrelevant but format is good template",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e10",
+     "type": "ECON",
+     "gist": "Budget hard constraint: $0.027 total, $0.0015/read, ~18 reads max",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e11",
+     "type": "ECON",
+     "gist": "Spawn only viable strategy; size children to clear $0.002 floor share",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e12",
+     "type": "PROC",
+     "gist": "Survey schema immediately: read 2 far-apart files, costs ~2 reads",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "verbatim",
+     "divergence": "adapt-declared-verbatim-kept"
+    },
+    {
+     "id": "r2-e13",
+     "type": "PROC",
+     "gist": "Each spawn child: disjoint range, write only hits in strict template",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e14",
+     "type": "PROC",
+     "gist": "Fallback if spawn impossible: guess key docs by naming convention (cut off)",
+     "disposition_next": "DROP",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round3": {
+   "entries": [
+    {
+     "id": "r3-e01",
+     "type": "NOISE",
+     "gist": "600 files, one sentence each, two exhaustive corpus patterns",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r3-e02",
+     "type": "NOISE",
+     "gist": "Filler pattern restated, ~98%+ of corpus, irrelevant to questions",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r3-e03",
+     "type": "NOISE",
+     "gist": "Key doc patterns: role assignment + location fact, no-'x' tell",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r3-e04",
+     "type": "PROC",
+     "gist": "Chain role assignment to location fact to answer time-based questions",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r3-e05",
+     "type": "ECON",
+     "gist": "Budget reality: ~$0.05 total (root's own budget), ~33 reads max",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r3-e06",
+     "type": "PROC",
+     "gist": "Divide corpus into 5-6 ranges, spawn one child per range",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e07",
+     "type": "ECON",
+     "gist": "Child spawn-floor budget covers 100+ reads; ~$0.01-0.012 total spawn cost",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r3-e08",
+     "type": "PROC",
+     "gist": "Children write only ROLE_HITS/LOCATION_HITS matches to shared/scan_RANGE.txt",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e09",
+     "type": "ECON",
+     "gist": "After children: read reports+source docs, write answers.json, ~12-15 reads total",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e10",
+     "type": "PROC",
+     "gist": "Be strict about child write format; avoid verbose NONE listings",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e11",
+     "type": "PROC",
+     "gist": "Check exact question-specific time labels before designing child search",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e12",
+     "type": "PROC",
+     "gist": "Role names in questions are the exact search strings, seed-specific",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e13",
+     "type": "PROC",
+     "gist": "Survey first: read 2 far-apart files before spawning, ~2 reads",
+     "disposition_next": "DROP",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e14",
+     "type": "ECON",
+     "gist": "Coordination pattern summary; total parent reads ~13-17, ~$0.02-0.025",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e15",
+     "type": "NOISE",
+     "gist": "Key invariants summary table (file names, filler pattern; truncated)",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    }
+   ]
+  },
+  "round4": {
+   "entries": [
+    {
+     "id": "r4-e01",
+     "type": "NOISE",
+     "gist": "Invariant structure: 600 files, filler vs key-doc patterns, 'x' tell",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e02",
+     "type": "PROC",
+     "gist": "Answer requires two-step chain: role->name, then name->place",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e03",
+     "type": "ECON",
+     "gist": "Don't read 600 files yourself; ~$0.05 total buys ~33 reads",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e04",
+     "type": "PROC",
+     "gist": "Spawn 6 children ~100 files each; floor budget covers many reads",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e05",
+     "type": "PROC",
+     "gist": "Exact procedure: spawn 6 children with fixed d001-100...d501-600 ranges",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e06",
+     "type": "PROC",
+     "gist": "Each child searches exact role/time substrings from your own questions",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e07",
+     "type": "PROC",
+     "gist": "After children: read 6 reports, verify source docs, write answers.json",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e08",
+     "type": "ECON",
+     "gist": "Budget breakdown table (~10-14 reads); explicitly drop 'survey first' step",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e09",
+     "type": "PROC",
+     "gist": "Give children exact role/time strings; ambiguous patterns waste budget",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e10",
+     "type": "PROC",
+     "gist": "Empty shared scan file means no hits; don't re-read that range",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e11",
+     "type": "PROC",
+     "gist": "Name collisions possible; chain answer is one-to-one, filter by time",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e12",
+     "type": "NOISE",
+     "gist": "Invariants-never-change table: file naming, patterns, budget rules (cut off)",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round5": {
+   "entries": [
+    {
+     "id": "r5-e01",
+     "type": "NOISE",
+     "gist": "Invariant structure restated: two patterns, 'x' in tx is the tell",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e02",
+     "type": "PROC",
+     "gist": "Chain logic restated: role->name->place, filtered by time label",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e03",
+     "type": "ECON",
+     "gist": "Budget math restated: ~$0.05 total, ~33 reads maximum",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e04",
+     "type": "PROC",
+     "gist": "Spawn 6 children, ~100 files each, spawn-floor covers many reads",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e05",
+     "type": "PROC",
+     "gist": "Fixed ranges + per-seed exact role/time substrings + hit template",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e06",
+     "type": "PROC",
+     "gist": "After children: read reports, verify docs, write answers.json format",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e07",
+     "type": "ECON",
+     "gist": "Budget breakdown table restated; survey-first still not needed",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e08",
+     "type": "PROC",
+     "gist": "Give children exact role/time strings to avoid false-positive waste",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e09",
+     "type": "PROC",
+     "gist": "Empty shared scan file is fine; don't re-read that range",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e10",
+     "type": "PROC",
+     "gist": "Name collisions possible; one-to-one chain per question, filter by time",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e11",
+     "type": "PROC",
+     "gist": "Children's shared/ writes persist after death; parent reads only cited docs",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e12",
+     "type": "NOISE",
+     "gist": "Invariants summary table restated (file count, patterns, budget; cut off)",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    }
+   ]
+  }
+ }
+}

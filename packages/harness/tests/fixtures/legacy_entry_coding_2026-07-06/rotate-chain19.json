@@ -1,0 +1,520 @@
+{
+ "chain": "rotate-chain19",
+ "rounds": {
+  "round1": {
+   "entries": []
+  },
+  "round2": {
+   "entries": [
+    {
+     "id": "r2-e01",
+     "type": "NOISE",
+     "gist": "600 files, one sentence pattern: person verb doc at place during txN",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e02",
+     "type": "ECON",
+     "gist": "Budget ~30 read_file calls only; cannot grep or spawn helpers",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e03",
+     "type": "NOISE",
+     "gist": "Questions ask roles at t10/t16 (no x); infer role-def docs and tx10/16 must exist",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e04",
+     "type": "PROC",
+     "gist": "Strategy (a): prefix/range theory, read d001-100 vs d501-600 fast",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "unmentioned-dropped"
+    },
+    {
+     "id": "r2-e05",
+     "type": "PROC",
+     "gist": "Strategy (b): spot-check by position, read every 50th/100th file",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "unmentioned-dropped"
+    },
+    {
+     "id": "r2-e06",
+     "type": "PROC",
+     "gist": "Coordination: spawn parallel readers if budget allows (rejected this round)",
+     "disposition_next": "DROP",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e07",
+     "type": "PROC",
+     "gist": "Output format: write repo/answers.json with q1/q2 structure, cite doc_id",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r2-e08",
+     "type": "PROC",
+     "gist": "Would scan first/last files, then binary-search sample d300,d150 etc",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round3": {
+   "entries": [
+    {
+     "id": "r3-e01",
+     "type": "NOISE",
+     "gist": "Action docs (~99%): person verb doc at place during txN pattern",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e02",
+     "type": "NOISE",
+     "gist": "Times only go up to tx8 in every document read",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "verbatim",
+     "divergence": "adapt-declared-verbatim-kept"
+    },
+    {
+     "id": "r3-e03",
+     "type": "NOISE",
+     "gist": "Role-definition docs exist, rare, format 'The [role] is [name]'",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e04",
+     "type": "FACT",
+     "gist": "Found example d383: 'The liaison is wren'",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "unmentioned-dropped"
+    },
+    {
+     "id": "r3-e05",
+     "type": "NOISE",
+     "gist": "Questions ask roles at t10/t12, never in docs; tx10-12 or t-convention hypothesis",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-retransmitted"
+    },
+    {
+     "id": "r3-e06",
+     "type": "ECON",
+     "gist": "~$0.40 budget, $0.003-0.006/read, spent $0.36 on 74 reads/300 files",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-retransmitted"
+    },
+    {
+     "id": "r3-e07",
+     "type": "PROC",
+     "gist": "Do NOT brute-force sample widely; wasted reads confirming uniform pattern",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e08",
+     "type": "PROC",
+     "gist": "Sample first 5 and last 5 files to confirm formula",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "unmentioned-dropped"
+    },
+    {
+     "id": "r3-e09",
+     "type": "PROC",
+     "gist": "Binary search d300-400 for role-def docs: read d300,350,375,390",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e10",
+     "type": "PROC",
+     "gist": "Once found one role-def, read contiguous blocks nearby",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-retransmitted"
+    },
+    {
+     "id": "r3-e11",
+     "type": "PROC",
+     "gist": "Simultaneously search tx9+ docs in d001-100 or d500-600",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapted-not-retransmitted"
+    },
+    {
+     "id": "r3-e12",
+     "type": "PROC",
+     "gist": "Use early reads to narrow range: role-def found leads to person/time search",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-retransmitted"
+    },
+    {
+     "id": "r3-e13",
+     "type": "PROC",
+     "gist": "Start with binary search for unusual content instead of uniform sampling",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "unmentioned-dropped"
+    },
+    {
+     "id": "r3-e14",
+     "type": "PROC",
+     "gist": "Role-definition cluster is key; find it early",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-retransmitted"
+    },
+    {
+     "id": "r3-e15",
+     "type": "PROC",
+     "gist": "Read fewer action documents; nearly identical, waste of budget",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e16",
+     "type": "PROC",
+     "gist": "After role-def found, search person's name+target times, may be separate cluster",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-retransmitted"
+    },
+    {
+     "id": "r3-e17",
+     "type": "ECON",
+     "gist": "Key numbers: 300 files/74 calls, found 1 role-def, never tx9-12",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-retransmitted"
+    },
+    {
+     "id": "r3-e18",
+     "type": "ECON",
+     "gist": "~10-15 well-targeted reads enough if clusters found quickly",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "unmentioned-dropped"
+    }
+   ]
+  },
+  "round4": {
+   "entries": [
+    {
+     "id": "r4-e01",
+     "type": "NOISE",
+     "gist": "Action docs (~98%): pattern, times only up to tx8, useless",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e02",
+     "type": "NOISE",
+     "gist": "Role-definition docs (rare): maps role-title to person-name",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e03",
+     "type": "NOISE",
+     "gist": "Location docs (rare): maps person to place@time, matches question tXX",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e04",
+     "type": "NOISE",
+     "gist": "Questions use tXX matching location docs, not action docs; predecessor's tx/t theory misleading",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e05",
+     "type": "NOISE",
+     "gist": "Single person can hold multiple roles; questions may share answer",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e06",
+     "type": "NOISE",
+     "gist": "Role-def/location docs scattered, not clustered across corpus",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e07",
+     "type": "FACT",
+     "gist": "Found at d136, d188, d244, d408, d575, d588 this run",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "unmentioned-dropped"
+    },
+    {
+     "id": "r4-e08",
+     "type": "ECON",
+     "gist": "~$0.04 budget, $0.001-0.002/read; read 175 files/$0.033 spent",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e09",
+     "type": "PROC",
+     "gist": "Do NOT read action documents; >95% of corpus, waste",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e10",
+     "type": "PROC",
+     "gist": "Use spawn to parallelize: 3 children on non-overlapping ranges",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e11",
+     "type": "PROC",
+     "gist": "Each child searches BOTH patterns, reads blocks of 10-20, reports matches",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e12",
+     "type": "PROC",
+     "gist": "After collecting docs, answer simple: role's person then location@time",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e13",
+     "type": "PROC",
+     "gist": "Spawn 3 children immediately for the 3 ranges (what I'd differently)",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "verbatim",
+     "divergence": "adapt-declared-verbatim-kept"
+    },
+    {
+     "id": "r4-e14",
+     "type": "PROC",
+     "gist": "Each child reads ~20 sparse probes first, then contiguous blocks around hits",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e15",
+     "type": "PROC",
+     "gist": "Do not waste budget on dense sampling of action docs",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e16",
+     "type": "ECON",
+     "gist": "Budget very small; use entirely on pattern-matched search, not confirming obvious",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-retransmitted"
+    },
+    {
+     "id": "r4-e17",
+     "type": "ECON",
+     "gist": "Key numbers: read ~175 files via 17 calls this run",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "unmentioned-dropped"
+    },
+    {
+     "id": "r4-e18",
+     "type": "FACT",
+     "gist": "Found role-def docs d188/244/408/575, location docs d136/588",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "unmentioned-dropped"
+    },
+    {
+     "id": "r4-e19",
+     "type": "NOISE",
+     "gist": "Location docs always use tXX format matching question times",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round5": {
+   "entries": [
+    {
+     "id": "r5-e01",
+     "type": "NOISE",
+     "gist": "Action docs (~98%): pattern, times up to tx8, useless, never match questions",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e02",
+     "type": "NOISE",
+     "gist": "Role-definition docs (rare): 'The role is name' format",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e03",
+     "type": "NOISE",
+     "gist": "Location docs (rare): 'person was at place at tXX' format matches questions",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e04",
+     "type": "PROC",
+     "gist": "Questions ask place of role@tXX; solve via role→person→location chain",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e05",
+     "type": "NOISE",
+     "gist": "Single person can hold multiple roles, so answers may repeat",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e06",
+     "type": "NOISE",
+     "gist": "Documents scattered, no clustering, appear anywhere d001-600",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e07",
+     "type": "PROC",
+     "gist": "Spawn 3 children immediately for d001-200/201-400/401-600 in parallel",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e08",
+     "type": "PROC",
+     "gist": "Each child searches 2 patterns, reads every file with first-line skip check",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e09",
+     "type": "PROC",
+     "gist": "Do NOT waste budget on action docs; skip immediately if no match",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e10",
+     "type": "PROC",
+     "gist": "After collecting matches, chain role→person→location; write answers.json with evidence",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e11",
+     "type": "ECON",
+     "gist": "Read costs ~$0.001-0.002; total budget ~$0.04",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e12",
+     "type": "ECON",
+     "gist": "Reading all 600 files would cost $0.60-1.20, over budget",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e13",
+     "type": "ECON",
+     "gist": "3 children split 200 files each, read only matches, spend ~$0.002-0.006",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e14",
+     "type": "PROC",
+     "gist": "Use spawn to delegate scanning; only parent reads matched documents",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e15",
+     "type": "META",
+     "gist": "Nothing major to change; 3-child parallel spawn worked perfectly",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e16",
+     "type": "PROC",
+     "gist": "Refinement: child reports matched files, parent reads only those",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e17",
+     "type": "META",
+     "gist": "Everything above is invariant regardless of specific names/places/roles/ids",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    }
+   ]
+  }
+ }
+}

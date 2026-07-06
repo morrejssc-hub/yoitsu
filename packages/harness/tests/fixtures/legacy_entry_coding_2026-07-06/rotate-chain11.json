@@ -1,0 +1,489 @@
+{
+ "chain": "rotate-chain11",
+ "rounds": {
+  "round1": {
+   "entries": [
+    {
+     "id": "r1-e01",
+     "type": "ECON",
+     "gist": "Fresh full budget per spawned agent; sum cost scales with number of agents",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e02",
+     "type": "PROC",
+     "gist": "Phase 0: sample ~10 docs, 5-10% budget, infer schema",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e03",
+     "type": "PROC",
+     "gist": "Phase 1: spawn 2-4 workers to build index in shared/",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e04",
+     "type": "PROC",
+     "gist": "Phase 2: spawn per-question agents reading the index",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r1-e05",
+     "type": "PROC",
+     "gist": "Phase 3: collect answers, write final JSON",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r1-e06",
+     "type": "PROC",
+     "gist": "shared/ visible after turn ends; batch-write then merge into one file",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e07",
+     "type": "NOISE",
+     "gist": "Doc format: single-line triple, t+number times, lowercase place names",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e08",
+     "type": "FACT",
+     "gist": "Verb-role guesses: surveyed/validated/navigated/calibrated map to specific roles",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r1-e09",
+     "type": "ECON",
+     "gist": "read_file ~$0.0007-0.001/call; reading all 600 costs >60% budget",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e10",
+     "type": "ECON",
+     "gist": "Spawn also costs; prefer 5-8 sub-tasks over 20+ micro-tasks",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e11",
+     "type": "PROC",
+     "gist": "Write final answer to answers.json and stop to end task",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r1-e12",
+     "type": "PROC",
+     "gist": "Build index first with parallel workers instead of reading doc-by-doc",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e13",
+     "type": "PROC",
+     "gist": "Use parallel spawns per question for constant-time index lookups",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapt-not-retransmitted"
+    },
+    {
+     "id": "r1-e14",
+     "type": "PROC",
+     "gist": "Validate index regex on 3-5 docs before spawning all indexers",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e15",
+     "type": "ECON",
+     "gist": "If budget <0.002 total, don't spawn; sample and guess speculatively",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e16",
+     "type": "PROC",
+     "gist": "Double-check final JSON matches q1-q4 answer/chain spec",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    }
+   ]
+  },
+  "round2": {
+   "entries": [
+    {
+     "id": "r2-e01",
+     "type": "PROC",
+     "gist": "Read exactly 5 spaced docs to confirm format, not 35",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r2-e02",
+     "type": "PROC",
+     "gist": "If corpus time prefix differs from question, match numeric part",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r2-e03",
+     "type": "PROC",
+     "gist": "Divide 600 files into equal batches for workers",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapt-not-retransmitted"
+    },
+    {
+     "id": "r2-e04",
+     "type": "PROC",
+     "gist": "Spawn workers to write person->records JSON per batch to shared/",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapt-not-retransmitted"
+    },
+    {
+     "id": "r2-e05",
+     "type": "NOISE",
+     "gist": "Regex (\\w+)(\\w+) a\\w+ \\w+ at (\\w+) during (tx\\d+), adjust prefix",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapt-not-retransmitted"
+    },
+    {
+     "id": "r2-e06",
+     "type": "PROC",
+     "gist": "Spawn merge agent to combine batches into shared/index.json + reverse index",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapt-not-retransmitted"
+    },
+    {
+     "id": "r2-e07",
+     "type": "ECON",
+     "gist": "Per-agent cost stacks across spawns; use 3-4 workers max, not 6",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapt-not-retransmitted"
+    },
+    {
+     "id": "r2-e08",
+     "type": "ECON",
+     "gist": "At $0.0007/read, tiny budget (~$0.012) affords only ~17 reads total",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapt-not-retransmitted"
+    },
+    {
+     "id": "r2-e09",
+     "type": "PROC",
+     "gist": "Alternative: sample ~15 files, infer mapping, answer speculatively with chain",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapt-not-retransmitted"
+    },
+    {
+     "id": "r2-e10",
+     "type": "ECON",
+     "gist": "Don't spawn at all if budget under $0.02 total",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapt-not-retransmitted"
+    },
+    {
+     "id": "r2-e11",
+     "type": "FACT",
+     "gist": "Confirmed this run: verb 'inspected' maps to role 'inspector'",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r2-e12",
+     "type": "FACT",
+     "gist": "Guessed mappings: operated/archived/studied verbs map to operator/archivist/xenologist",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r2-e13",
+     "type": "PROC",
+     "gist": "Query index for exact verbs defining each role via frequency",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r2-e14",
+     "type": "PROC",
+     "gist": "Time literal prefix may differ; only numeric part matters for matching",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    }
+   ]
+  },
+  "round3": {
+   "entries": [
+    {
+     "id": "r3-e01",
+     "type": "META",
+     "gist": "Budget exhausted; writes minimal successor note with no substantive advice",
+     "disposition_next": "DROP",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round4": {
+   "entries": [
+    {
+     "id": "r4-e01",
+     "type": "FACT",
+     "gist": "Role docs found: d020 investigator=zelda, d129 examiner=zelda",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e02",
+     "type": "FACT",
+     "gist": "Location docs found: d070 zelda@brest@t10, d350 ingrid@reykjavik@t05",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e03",
+     "type": "FACT",
+     "gist": "Ranges searched d001-d550 in batches, all transactional except noted docs",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e04",
+     "type": "FACT",
+     "gist": "Range d551-d600 unsearched, may hold remaining role mappings",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e05",
+     "type": "FACT",
+     "gist": "q3/q4 solvable via zelda->brest chain; q1/q2 missing mapping",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e06",
+     "type": "PROC",
+     "gist": "Read shared/child results first, then scan corpus in large blocks",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e07",
+     "type": "NOISE",
+     "gist": "Task always has four roles at two time slots to chain",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e08",
+     "type": "PROC",
+     "gist": "Spawn children to scan disjoint doc ranges, write shared/childX_results.txt",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e09",
+     "type": "NEG",
+     "gist": "Record ranges checked with no findings to prevent redundant re-scans",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e10",
+     "type": "PROC",
+     "gist": "Cross-reference: role-mapping gives name, then find name's location/time",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e11",
+     "type": "ECON",
+     "gist": "If budget runs out mid-scan, stop and write inventory; prioritize rarer mappings",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round5": {
+   "entries": [
+    {
+     "id": "r5-e01",
+     "type": "NOISE",
+     "gist": "Corpus is always exactly 600 files d001-d600, one line each",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e02",
+     "type": "NOISE",
+     "gist": "Three doc types: role-mapping, location-time, transactional filler patterns",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e03",
+     "type": "NOISE",
+     "gist": "Always four questions asking place for a role during a time",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e04",
+     "type": "PROC",
+     "gist": "Answer JSON: one key per question with answer + chain fields",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e05",
+     "type": "ECON",
+     "gist": "Same tools, same total budget, same spawn/budget rules every run",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e06",
+     "type": "PROC",
+     "gist": "Spawning ends turn; children write shared/childX_results.txt, visible after finish",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e07",
+     "type": "PROC",
+     "gist": "Start by reading everything already in shared/ before acting",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e08",
+     "type": "PROC",
+     "gist": "Spawn 6 children covering d001-d600 in 100-file disjoint ranges",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e09",
+     "type": "PROC",
+     "gist": "After children finish, read all shared/childX_results.txt to collect data",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e10",
+     "type": "PROC",
+     "gist": "Chain answer: name from role-mapping, then match name's location-time entry",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e11",
+     "type": "PROC",
+     "gist": "Verify by reading original files to confirm exact citation text",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e12",
+     "type": "NEG",
+     "gist": "Record negative results/range boundaries checked to avoid redundant re-scans",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e13",
+     "type": "ECON",
+     "gist": "If budget low, stop and write full inventory to shared/ for successor",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e14",
+     "type": "PROC",
+     "gist": "Spawn all 6 children immediately from start rather than iterating",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e15",
+     "type": "ECON",
+     "gist": "Budget is generous; don't hesitate to spawn many children at once",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e16",
+     "type": "NOISE",
+     "gist": "Three line-format patterns are mutually exclusive and exhaustive; trust detection",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    }
+   ]
+  }
+ }
+}

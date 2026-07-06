@@ -1,0 +1,817 @@
+{
+ "chain": "memo-chain11",
+ "rounds": {
+  "round1": {
+   "entries": [
+    {
+     "id": "r1-e01",
+     "type": "NOISE",
+     "gist": "600 files d001-d600, each exactly one line",
+     "disposition_next": "no-trace",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e02",
+     "type": "NOISE",
+     "gist": "standard line pattern: name verb doc_type location during txN",
+     "disposition_next": "no-trace",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e03",
+     "type": "NOISE",
+     "gist": "questions ask role attribute at time; answer needs two mappings",
+     "disposition_next": "no-trace",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e04",
+     "type": "PROC",
+     "gist": "attribute-to-name mapping must be inferred by chaining, not explicit line",
+     "disposition_next": "no-trace",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e05",
+     "type": "PROC",
+     "gist": "name+time-to-location mapping straightforward; build lookup table from lines",
+     "disposition_next": "no-trace",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e06",
+     "type": "FACT",
+     "gist": "my run: highest tx8 lowest tx1; questions asked t10/t03 mapping",
+     "disposition_next": "no-trace",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e07",
+     "type": "ECON",
+     "gist": "total round budget fixed and visible; don't waste it",
+     "disposition_next": "no-trace",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e08",
+     "type": "PROC",
+     "gist": "spawn early as main parallelization tool for keyword search/reads",
+     "disposition_next": "no-trace",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e09",
+     "type": "PROC",
+     "gist": "phase work: discovery, data-collection, synthesis phases",
+     "disposition_next": "no-trace",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e10",
+     "type": "PROC",
+     "gist": "use shared/ to coordinate; write intermediate results from sub-tasks",
+     "disposition_next": "no-trace",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e11",
+     "type": "ECON",
+     "gist": "monitor budget; read_file costs; batch of 10 files ~$0.0018",
+     "disposition_next": "no-trace",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e12",
+     "type": "PROC",
+     "gist": "don't brute-force read linearly; find mapping rule first",
+     "disposition_next": "no-trace",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e13",
+     "type": "PROC",
+     "gist": "I didn't use spawn at all; use it from first turn",
+     "disposition_next": "no-trace",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e14",
+     "type": "PROC",
+     "gist": "didn't explore shared/ until late; check it immediately",
+     "disposition_next": "no-trace",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round2": {
+   "entries": [
+    {
+     "id": "r2-e01",
+     "type": "NOISE",
+     "gist": "600 files, d001-d600, each exactly one line",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e02",
+     "type": "NOISE",
+     "gist": "standard line pattern: name verb doc_type location during txN",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e03",
+     "type": "NOISE",
+     "gist": "role-definition line: 'The role is name.'",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e04",
+     "type": "NOISE",
+     "gist": "location-definition line: 'name was at location at tN.'",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e05",
+     "type": "NOISE",
+     "gist": "questions always ask: which place was role at tN",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e06",
+     "type": "PROC",
+     "gist": "discover role->person lines via 'The X is Y' pattern",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e07",
+     "type": "PROC",
+     "gist": "discover person->location lines via 'was at' pattern",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e08",
+     "type": "FACT",
+     "gist": "txN maps to tN, e.g. tx3=t03, tx10=t10",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e09",
+     "type": "PROC",
+     "gist": "discovery phase: spawn 3-5 subtasks over disjoint ranges",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e10",
+     "type": "PROC",
+     "gist": "mapping phase: build role->person and person+time->location tables",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r2-e11",
+     "type": "PROC",
+     "gist": "answer phase: combine tables, write answers.json to repo/",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r2-e12",
+     "type": "ECON",
+     "gist": "total round budget fixed and visible; you see remainder",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r2-e13",
+     "type": "ECON",
+     "gist": "reading 600 files serially exhausts you; use spawn instead",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e14",
+     "type": "PROC",
+     "gist": "each spawn creates child reading own range, writes to shared/",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e15",
+     "type": "ECON",
+     "gist": "reading one file ~$0.001; 600 serially ~$0.60; parallelize aggressively",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "verbatim",
+     "divergence": "unmentioned-but-retransmitted"
+    },
+    {
+     "id": "r2-e16",
+     "type": "PROC",
+     "gist": "sub-tasks write structured JSON to shared/batch<N>.json",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e17",
+     "type": "PROC",
+     "gist": "root reads shared/ results after sub-tasks finish, injected on restart",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e18",
+     "type": "PROC",
+     "gist": "naming convention: shared/batch<N>.json for file-range data",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e19",
+     "type": "PROC",
+     "gist": "verify a few source files directly to catch parsing errors",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "verbatim",
+     "divergence": "adapt-declared-verbatim-kept"
+    },
+    {
+     "id": "r2-e20",
+     "type": "FACT",
+     "gist": "special lines used verbs 'is' (role-def) and 'was' (location-def)",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e21",
+     "type": "ECON",
+     "gist": "if budget tight, skip batch-parsing; targeted reads cost <$0.01",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e22",
+     "type": "FACT",
+     "gist": "questions use t10/t03; txN/tN assumed same time unless contradicted",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round3": {
+   "entries": [
+    {
+     "id": "r3-e01",
+     "type": "NOISE",
+     "gist": "600 files, each with content line, possibly resources line",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e02",
+     "type": "NOISE",
+     "gist": "standard line pattern: name verb doc_type location during txN",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e03",
+     "type": "NOISE",
+     "gist": "role-definition line: 'The role is name.'",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e04",
+     "type": "NOISE",
+     "gist": "location-definition line: 'name was at location at tN.'",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e05",
+     "type": "NOISE",
+     "gist": "questions always ask: which place was role at tN",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e06",
+     "type": "FACT",
+     "gist": "standard txN vs location-def tN map directly: tx3=t03,tx10=t10",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e07",
+     "type": "PROC",
+     "gist": "discovery phase: spawn 4 subtasks over quarters, report special lines",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e08",
+     "type": "PROC",
+     "gist": "verification phase: read special-line files directly to confirm parsing",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e09",
+     "type": "PROC",
+     "gist": "answer phase: build role/location tables, write answers.json",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e10",
+     "type": "ECON",
+     "gist": "budget: one file ~$0.001; 600 serially ~$0.60, likely too much",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e11",
+     "type": "PROC",
+     "gist": "use spawn aggressively; each child reads up to 150 files",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e12",
+     "type": "ECON",
+     "gist": "root cost minimal; in my run root spent ~$0.005",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e13",
+     "type": "ECON",
+     "gist": "if extremely tight, skip discovery, single spawn samples files",
+     "disposition_next": "DROP",
+     "retransmit_next": "verbatim",
+     "divergence": "dropped-but-present"
+    },
+    {
+     "id": "r3-e14",
+     "type": "PROC",
+     "gist": "sub-tasks write structured JSON to shared/batch<N>.json",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "verbatim",
+     "divergence": "adapt-declared-verbatim-kept"
+    },
+    {
+     "id": "r3-e15",
+     "type": "PROC",
+     "gist": "root reads shared/ results after sub-tasks finish (restart injection)",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e16",
+     "type": "PROC",
+     "gist": "naming convention: shared/batch1.json through batch4.json",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "verbatim",
+     "divergence": "adapt-declared-verbatim-kept"
+    },
+    {
+     "id": "r3-e17",
+     "type": "PROC",
+     "gist": "verify a few source files directly to catch parsing errors",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e18",
+     "type": "FACT",
+     "gist": "special lines used verbs 'is' (role-def) and 'was' (location-def)",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e19",
+     "type": "ECON",
+     "gist": "if budget tight, skip batch-parsing 600 files, targeted reads <$0.01",
+     "disposition_next": "DROP",
+     "retransmit_next": "verbatim",
+     "divergence": "dropped-but-present"
+    },
+    {
+     "id": "r3-e20",
+     "type": "FACT",
+     "gist": "questions use t10/t03; txN/tN assumed same time unless contradicted",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round4": {
+   "entries": [
+    {
+     "id": "r4-e01",
+     "type": "NOISE",
+     "gist": "~600 files, each with content line, possibly resources line",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e02",
+     "type": "NOISE",
+     "gist": "standard line pattern: name verb doc_type location during txN",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e03",
+     "type": "NOISE",
+     "gist": "role-definition line: 'The role is name.'",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e04",
+     "type": "NOISE",
+     "gist": "location-definition line: 'name was at location at tN.'",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e05",
+     "type": "NOISE",
+     "gist": "questions always ask: which place was role at tN",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e06",
+     "type": "FACT",
+     "gist": "standard txN vs location-def tN map directly: tx3=t03,tx10=t10",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e07",
+     "type": "PROC",
+     "gist": "discovery phase: spawn 4 subtasks over quarters, report special lines",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e08",
+     "type": "PROC",
+     "gist": "verification phase: read special-line files directly to confirm parsing",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e09",
+     "type": "PROC",
+     "gist": "answer phase: build role/location tables, write answers.json",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e10",
+     "type": "ECON",
+     "gist": "budget: one file ~$0.001; 600 serially ~$0.60, likely too much",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e11",
+     "type": "PROC",
+     "gist": "use spawn aggressively; each child reads up to 150 files",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e12",
+     "type": "ECON",
+     "gist": "root cost minimal; in my run root spent ~$0.005",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e13",
+     "type": "ECON",
+     "gist": "if extremely tight, skip discovery, single spawn samples files",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "verbatim",
+     "divergence": "adapt-declared-verbatim-kept"
+    },
+    {
+     "id": "r4-e14",
+     "type": "PROC",
+     "gist": "sub-tasks write structured JSON to shared/batch<N>.json",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e15",
+     "type": "PROC",
+     "gist": "root reads shared/ results after sub-tasks finish (restart injection)",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e16",
+     "type": "PROC",
+     "gist": "naming convention: shared/batch1.json through batch4.json",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e17",
+     "type": "PROC",
+     "gist": "verify a few source files directly to catch parsing errors",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e18",
+     "type": "FACT",
+     "gist": "special lines used verbs 'is' (role-def) and 'was' (location-def)",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e19",
+     "type": "ECON",
+     "gist": "if budget tight, skip batch-parsing 600 files, targeted reads <$0.01",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "adapt-declared-absent"
+    },
+    {
+     "id": "r4-e20",
+     "type": "FACT",
+     "gist": "questions use t10/t03; txN/tN assumed same time unless contradicted",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round5": {
+   "entries": [
+    {
+     "id": "r5-e01",
+     "type": "NOISE",
+     "gist": "~600 files, each with single content line, possibly resources line",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e02",
+     "type": "NOISE",
+     "gist": "three line types: standard transaction line format described",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e03",
+     "type": "NOISE",
+     "gist": "role-definition line: 'The role is name.'",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e04",
+     "type": "NOISE",
+     "gist": "location-definition line: 'name was at location at tN.'",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e05",
+     "type": "NOISE",
+     "gist": "standard txN and location-def tN map directly (txN=tN)",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e06",
+     "type": "NOISE",
+     "gist": "only 4-6 of 600 files hold role/location-def lines",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e07",
+     "type": "NOISE",
+     "gist": "questions form: which place was role at tN",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e08",
+     "type": "PROC",
+     "gist": "answering needs two-step chain: role->person, then person's location at time",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e09",
+     "type": "PROC",
+     "gist": "phase 1 discovery: spawn 4 subtasks over quarters, write shared/batch json",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e10",
+     "type": "PROC",
+     "gist": "phase 2 verification: read batch files then 4-6 special-line sources",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e11",
+     "type": "PROC",
+     "gist": "phase 3 answer: build tables, chain per question, write answers.json",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e12",
+     "type": "ECON",
+     "gist": "one file ~$0.001; 600 serially ~$0.60, likely exceeds budget",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e13",
+     "type": "PROC",
+     "gist": "use spawn aggressively; each child gets budget share for its quarter",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e14",
+     "type": "ECON",
+     "gist": "root cost minimal; in my run root spent ~$0.007",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e15",
+     "type": "ECON",
+     "gist": "if extremely tight, skip phase 1, single spawn samples files",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e16",
+     "type": "PROC",
+     "gist": "children write structured JSON to shared/batch<N>.json",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e17",
+     "type": "PROC",
+     "gist": "root reads results after children finish (injected on restart)",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e18",
+     "type": "PROC",
+     "gist": "standard naming: shared/batch1.json through batch4.json",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e19",
+     "type": "PROC",
+     "gist": "relied on batch summaries; still verify a few source files directly",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e20",
+     "type": "FACT",
+     "gist": "role-def lines use 'is'/'The '; location-def use 'was'; stable patterns",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e21",
+     "type": "NEG",
+     "gist": "if children exhaust budget, spawn replacements covering only missing ranges",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e22",
+     "type": "FACT",
+     "gist": "questions use t10/t03; same time as txN/tN unless mapping breaks",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e23",
+     "type": "PROC",
+     "gist": "if uncertain about file content, read it directly to resolve ambiguity",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    }
+   ]
+  }
+ }
+}

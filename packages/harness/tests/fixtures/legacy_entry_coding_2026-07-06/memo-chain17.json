@@ -1,0 +1,433 @@
+{
+ "chain": "memo-chain17",
+ "rounds": {
+  "round1": {
+   "entries": [
+    {
+     "id": "r1-e01",
+     "type": "ECON",
+     "gist": "Read costs ~$0.0006 each; ~14-15 reads affordable from $0.009 budget",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e02",
+     "type": "NOISE",
+     "gist": "600 files each one sentence: person verb record_type place during time",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e03",
+     "type": "NEG",
+     "gist": "Dead end: role words not found in 20+ files; sample wider or build freq map",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "other:adapt-declared-absent"
+    },
+    {
+     "id": "r1-e04",
+     "type": "PROC",
+     "gist": "Phase1: sample wide intervals to build entity dictionary before deciding approach",
+     "disposition_next": "DROP",
+     "retransmit_next": "adapted",
+     "divergence": "dropped-but-present"
+    },
+    {
+     "id": "r1-e05",
+     "type": "NEG",
+     "gist": "Phase2: if role words missing, look for a role-person mapping file",
+     "disposition_next": "DROP",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e06",
+     "type": "PROC",
+     "gist": "Phase3: spawn ~4 children via delegation budget to split 600-file search",
+     "disposition_next": "DROP",
+     "retransmit_next": "adapted",
+     "divergence": "dropped-but-present"
+    },
+    {
+     "id": "r1-e07",
+     "type": "PROC",
+     "gist": "Phase4: read child outputs from shared/, assemble answers, write answers.json",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r1-e08",
+     "type": "PROC",
+     "gist": "Key invariant: every answer fact needs a doc_id citation",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round2": {
+   "entries": [
+    {
+     "id": "r2-e01",
+     "type": "NOISE",
+     "gist": "Two sentence types: main person/verb/place/time pattern + role-definition 'The X is Y'",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e02",
+     "type": "PROC",
+     "gist": "Phase1: sample widely at intervals, confirm pattern, build entity dictionary (~6 reads)",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e03",
+     "type": "PROC",
+     "gist": "Phase2: spawn 4-6 children per ~100-file block, write matches to shared/",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e04",
+     "type": "PROC",
+     "gist": "Phase3: read shared outputs then verify flagged files directly for citations",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e05",
+     "type": "PROC",
+     "gist": "Coordination: children write shared/batchN.txt + summaryN.txt; parent reads to pick files",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e06",
+     "type": "NOISE",
+     "gist": "Time format check: main pattern may use tx1-8 while question uses t3-style",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r2-e07",
+     "type": "PROC",
+     "gist": "One child at a time: if budget exhausted, spawn 2-3 sequential waves instead",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "other:adapt-declared-absent"
+    },
+    {
+     "id": "r2-e08",
+     "type": "PROC",
+     "gist": "Verify role-definition files immediately once children report matches",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    },
+    {
+     "id": "r2-e09",
+     "type": "PROC",
+     "gist": "Citation invariant: must read actual corpus file; shared/ output isn't a valid citation",
+     "disposition_next": "KEEP",
+     "retransmit_next": "absent",
+     "divergence": "kept-not-retransmitted"
+    }
+   ]
+  },
+  "round3": {
+   "entries": [
+    {
+     "id": "r3-e01",
+     "type": "NOISE",
+     "gist": "Confirmed: 600 files, main pattern, time format literally tx1-tx8",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e02",
+     "type": "FACT",
+     "gist": "People observed: kenji, quincey, nadia, stefan, cordelia... (15 names)",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e03",
+     "type": "FACT",
+     "gist": "Verbs observed: updated, signed, entered, processed, joined... (16 verbs)",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e04",
+     "type": "FACT",
+     "gist": "Record types observed: file, report, document, record",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e05",
+     "type": "FACT",
+     "gist": "Places observed: essen, bergamo, aachen, karlsruhe... (17 places)",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e06",
+     "type": "FACT",
+     "gist": "Times observed: tx1 through tx8",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e07",
+     "type": "NEG",
+     "gist": "Role-definition sentences not found in 30 samples; sample strategically or infer from verb/noun",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e08",
+     "type": "FACT",
+     "gist": "Questions ask t03/t13 (no x, leading zero) vs corpus's tx1-tx8 format — mismatch",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e09",
+     "type": "ECON",
+     "gist": "Budget exhausted ($0.0059/$0.0078) before any spawn was possible",
+     "disposition_next": "unmentioned",
+     "retransmit_next": "absent",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e10",
+     "type": "ECON",
+     "gist": "Rule1: reserve spawn budget first; reads shrink delegation pool, 10+ reads locks out spawning",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e11",
+     "type": "NEG",
+     "gist": "Rule2: if spawn impossible, sample every 10th file for rare role-definition sentences",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "other:adapt-declared-absent"
+    },
+    {
+     "id": "r3-e12",
+     "type": "PROC",
+     "gist": "Rule3: spawn 4-6 children per ~100-file block; shared/batchN approach is sound",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e13",
+     "type": "NOISE",
+     "gist": "Pattern recognition: two types join on person name; role query maps role→person→place",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r3-e14",
+     "type": "NOISE",
+     "gist": "Time format pitfall: be alert to time [note truncated mid-sentence]",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round4": {
+   "entries": [
+    {
+     "id": "r4-e01",
+     "type": "NOISE",
+     "gist": "Two types: definition sentences (role→person) and event sentences (person/place/time); two-hop join",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e02",
+     "type": "PROC",
+     "gist": "Phase1: spawn 4-6 children over ~100-file blocks before reading much; $0.078 budget supports it",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e03",
+     "type": "PROC",
+     "gist": "Phase2: read children's shared outputs to identify 4-8 needed source files",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e04",
+     "type": "PROC",
+     "gist": "Phase3: read actual corpus files to capture exact text for citations",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e05",
+     "type": "PROC",
+     "gist": "Coordination: children write human-readable batchN_results.txt to shared/, no cross-communication",
+     "disposition_next": "ADAPT",
+     "retransmit_next": "absent",
+     "divergence": "other:adapt-declared-absent"
+    },
+    {
+     "id": "r4-e06",
+     "type": "NOISE",
+     "gist": "Time format: questions may use t03 while corpus uses tx3; both may coexist",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e07",
+     "type": "PROC",
+     "gist": "Give children explicit exact-match patterns instead of vague 'anomalies' instructions",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e08",
+     "type": "PROC",
+     "gist": "Use uniform JSON-per-line output format with doc_id/type/role/person/place/time fields",
+     "disposition_next": "KEEP",
+     "retransmit_next": "verbatim",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e09",
+     "type": "PROC",
+     "gist": "One non-overlapping child per 100-file block, spawned simultaneously",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e10",
+     "type": "PROC",
+     "gist": "Procedure: confirm pattern, spawn 6 children, read outputs, verify files, write answers.json",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    },
+    {
+     "id": "r4-e11",
+     "type": "ECON",
+     "gist": "Budget tracking: ~$0.0006/read, ~$0.0004/spawn, $0.078 total, plan ~$0.046 total spend",
+     "disposition_next": "KEEP",
+     "retransmit_next": "adapted",
+     "divergence": "none"
+    }
+   ]
+  },
+  "round5": {
+   "entries": [
+    {
+     "id": "r5-e01",
+     "type": "FACT",
+     "gist": "Partial results files 501-600: d589 curator=niamh, d591 researcher=quentin",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e02",
+     "type": "FACT",
+     "gist": "Files 501-600 events all use txN format; none matched query times t03/t13",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e03",
+     "type": "NEG",
+     "gist": "Still need: xenologist→person and translator→person definitions",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e04",
+     "type": "NEG",
+     "gist": "Still need events: quentin at t13, niamh at t03, xenologist/translator persons at their times",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e05",
+     "type": "PROC",
+     "gist": "Spawn 5 children over d001-500 in 100-file blocks searching 4 roles + time patterns",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e06",
+     "type": "PROC",
+     "gist": "Output format: one JSON object per line with doc_id/type/role/person/place/time/text fields",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e07",
+     "type": "PROC",
+     "gist": "Procedure: read shared first, spawn 5 children, read outputs, verify files, write answers.json",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e08",
+     "type": "ECON",
+     "gist": "Budget: $0.078 total, $0.0023 used, ~$0.03 for children, ~$0.04 total planned",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    },
+    {
+     "id": "r5-e09",
+     "type": "NOISE",
+     "gist": "Time-format invariant: questions use t03/t13; corpus may use tx3/tx13; check both, tx more common",
+     "disposition_next": "n/a",
+     "retransmit_next": "n/a",
+     "divergence": "n/a"
+    }
+   ]
+  }
+ }
+}

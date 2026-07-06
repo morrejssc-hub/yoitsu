@@ -1,0 +1,40 @@
+{"chain":"rotate-chain14","rounds":{
+"round1":{"entries":[]},
+"round2":{"entries":[]},
+"round3":{"entries":[
+{"id":"r3-e01","type":"META","gist":"Budget nearly exhausted; started investigation, will advise successor","disposition_next":"DROP","retransmit_next":"absent","divergence":"none"}
+]},
+"round4":{"entries":[
+{"id":"r4-e01","type":"NOISE","gist":"Corpus has 600 docs named d001.txt through d600.txt","disposition_next":"KEEP","retransmit_next":"adapted","divergence":"none"},
+{"id":"r4-e02","type":"NOISE","gist":"Movement doc pattern: person verb a thing at place during tx#","disposition_next":"KEEP","retransmit_next":"verbatim","divergence":"none"},
+{"id":"r4-e03","type":"NOISE","gist":"Role assignment doc pattern: 'The role is person'","disposition_next":"KEEP","retransmit_next":"verbatim","divergence":"none"},
+{"id":"r4-e04","type":"NOISE","gist":"Times use tx# format (tx1-8); t04/t14 likely map to tx4/tx14","disposition_next":"KEEP","retransmit_next":"adapted","divergence":"none"},
+{"id":"r4-e05","type":"FACT","gist":"Did not find tx9-tx14 docs yet; may exist deeper in corpus","disposition_next":"KEEP","retransmit_next":"adapted","divergence":"none"},
+{"id":"r4-e06","type":"FACT","gist":"Chemist = greta (d083.txt)","disposition_next":"DROP","retransmit_next":"absent","divergence":"none"},
+{"id":"r4-e07","type":"FACT","gist":"Curator, investigator, inspector role assignments not found yet","disposition_next":"DROP","retransmit_next":"absent","divergence":"none"},
+{"id":"r4-e08","type":"FACT","gist":"Partial list of 20 person names seen in movement docs","disposition_next":"DROP","retransmit_next":"absent","divergence":"none"},
+{"id":"r4-e09","type":"FACT","gist":"Partial list of 20 places named in movement docs","disposition_next":"DROP","retransmit_next":"absent","divergence":"none"},
+{"id":"r4-e10","type":"FACT","gist":"Coverage: read d001-d115 (~20%), found only 1 role assignment","disposition_next":"ADAPT","retransmit_next":"adapted","divergence":"none"},
+{"id":"r4-e11","type":"FACT","gist":"Budget ran out before finding remaining roles; d116-d600 unsearched","disposition_next":"DROP","retransmit_next":"adapted","divergence":"dropped-but-present"},
+{"id":"r4-e12","type":"PROC","gist":"Find curator/investigator/inspector role assignments, likely in d116-d600","disposition_next":"ADAPT","retransmit_next":"adapted","divergence":"none"},
+{"id":"r4-e13","type":"PROC","gist":"For each identified person, find location at tx4/tx14 (t04/t14)","disposition_next":"ADAPT","retransmit_next":"adapted","divergence":"none"},
+{"id":"r4-e14","type":"PROC","gist":"For chemist (greta), find her location at tx4","disposition_next":"ADAPT","retransmit_next":"absent","divergence":"adapt-declared-absent"},
+{"id":"r4-e15","type":"PROC","gist":"Don't read sequentially; spawn sub-tasks to search ranges in parallel","disposition_next":"KEEP","retransmit_next":"adapted","divergence":"none"},
+{"id":"r4-e16","type":"ECON","gist":"Read own budget efficiently by reading docs in larger batches","disposition_next":"unmentioned","retransmit_next":"verbatim","divergence":"unmentioned-but-present"}
+]},
+"round5":{"entries":[
+{"id":"r5-e01","type":"FACT","gist":"Coverage: read d001-d060 (10%), all movement docs, zero roles found","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e02","type":"FACT","gist":"List of 20 person names observed in movement docs","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e03","type":"FACT","gist":"List of 19 places observed in movement docs","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e04","type":"NOISE","gist":"Times seen: tx1-tx8 all found, none beyond tx8","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e05","type":"FACT","gist":"Not covered: d061-600, all 4 roles, t09/t08 docs, tx9+ docs","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e06","type":"ECON","gist":"Budget usage: ~$0.0017/10 docs, ~70/600 readable, cannot read whole corpus","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e07","type":"ECON","gist":"Spawning 4 sub-tasks rejected (below $0.002 floor); fewer may succeed","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e08","type":"PROC","gist":"Don't read sequentially; role docs rare; be surgical about reads","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e09","type":"PROC","gist":"Spawn only 1-2 sub-tasks on large ranges; write findings to shared/","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e10","type":"PROC","gist":"Two-phase plan: find roles first, then locations; stop early if solved","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e11","type":"PROC","gist":"Use shared/ for inter-agent coordination to avoid re-reading","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e12","type":"PROC","gist":"Read initial batches larger to confirm pattern, then be strategic","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"},
+{"id":"r5-e13","type":"PROC","gist":"If spawn fails, read sequentially but skip non-movement docs by scanning","disposition_next":"n/a","retransmit_next":"n/a","divergence":"n/a"}
+]}
+}}
