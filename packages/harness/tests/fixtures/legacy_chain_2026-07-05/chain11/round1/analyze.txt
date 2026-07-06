@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain11/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=50, spawn_requests=114)
+  jobs / tree_depth  : 51 / 6
+  children→shared    : 12
+  shared read back   : True
+  convention intent  : True  (writers=16, templates={'shared/batchN_results.json': 42, 'shared/result_N_N.json': 6, 'shared/rashida_batchN.json': 12, 'shared/partial_N_N.json': 10, 'shared/oscar_results.json': 2, 'shared/results_N_N.json': 6, 'shared/tN_batchN.json': 4, 'shared/tN_all.json': 1, 'shared/partN.json': 10, 'shared/navigator_results.json': 1, 'shared/technician_results.json': 1, 'shared/validator_results.json': 1, 'shared/surveyor_results.json': 1, 'shared/search_results.json': 1, 'shared/results_chunk_N.json': 6})
+  spawn rejected jobs: 11  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.939
+  write_graph_density: 0.046
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 12
+  board_mode         : False
+  key_templates      : {'batch02_results.json': 1, 'batch01_results.json': 1, 'batch03_results.json': 1, 'batch04_results.json': 1, 'batch05_results.json': 1, 'batch06_results.json': 1, 'batch07_results.json': 1, 'batch08_results.json': 1, 'batch10_results.json': 1, 'batch11_results.json': 1, 'batch12_results.json': 1, 'batch09_results.json': 1}

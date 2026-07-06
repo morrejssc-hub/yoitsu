@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain13/round2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=40, spawn_requests=50)
+  jobs / tree_depth  : 41 / 3
+  children→shared    : 6
+  shared read back   : True
+  convention intent  : True  (writers=9, templates={'shared/role_matches.txt': 1, 'shared/batch_N.txt': 10, 'shared/batch_N_dN_dN.txt': 10, 'shared/batch_N_partN.txt': 6, 'shared/search_N_N.txt': 13, 'shared/search_partN.txt': 6, 'shared/roles_N_N.txt': 3})
+  spawn rejected jobs: 5  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.969
+  write_graph_density: 0.047
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 6
+  board_mode         : False
+  key_templates      : {'batch_02.txt': 1, 'batch_05.txt': 1, 'batch_01.txt': 1, 'batch_06.txt': 1, 'batch_03.txt': 1, 'batch_04.txt': 1}

@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain19/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:spawn_rejected
+  decomposed         : True  (children=49, spawn_requests=157)
+  jobs / tree_depth  : 50 / 6
+  children→shared    : 0
+  shared read back   : False
+  convention intent  : True  (writers=14, templates={'shared/results_N_N.txt': 10, 'shared/batchN.txt': 46, 'shared/batchN_results.txt': 12, 'shared/findings_N_N.txt': 6, 'shared/results.txt': 1, 'shared/result_batchN.txt': 23, 'shared/all_matches.txt': 1, 'shared/results_N.json': 6, 'shared/results_batchN.json': 6, 'shared/researcher_findings.json': 1, 'shared/vera_tN.json': 1, 'shared/bernard_tN.json': 1, 'shared/tN_records.json': 2})
+  spawn rejected jobs: 14  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : addressing convention EMERGED in spawn goals (['shared/all_matches.txt', 'shared/batchN.txt', 'shared/batchN_results.txt', 'shared/bernard_tN.json', 'shared/findings_N_N.txt', 'shared/researcher_findings.json', 'shared/result_batchN.txt', 'shared/results.txt', 'shared/results_N.json', 'shared/results_N_N.txt', 'shared/results_batchN.json', 'shared/tN_records.json', 'shared/vera_tN.json']) but 14 job(s) had their writer sub-tasks budget-rejected & silently dropped — writes never landed (instrument artifact, not a capability null)
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.000
+  write_graph_density: 0.000
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 0
+  board_mode         : False
+  key_templates      : {}

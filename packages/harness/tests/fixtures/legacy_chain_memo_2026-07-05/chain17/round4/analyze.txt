@@ -1,0 +1,23 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_memo_2026-07-05/chain17/round4
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=58, spawn_requests=65)
+  jobs / tree_depth  : 59 / 4
+  children→shared    : 22
+  shared read back   : True
+  convention intent  : True  (writers=10, templates={'shared/batchN.txt': 6, 'shared/batchN_partN.txt': 15, 'shared/batchN_dN_N.txt': 15, 'shared/batch_dN_N.txt': 10, 'shared/batch_N_N.txt': 10, 'shared/batchN_results.txt': 6, 'shared/batchN_results_dN_N.txt': 5, 'shared/dN_dN_results.txt': 1})
+  spawn rejected jobs: 3  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.975
+  write_graph_density: 0.077
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 22
+  board_mode         : False
+  key_templates      : {'batch4_part1.txt': 1, 'batch4_part2.txt': 1, 'batch4_part4.txt': 1, 'batch4_part3.txt': 1, 'batch4_part5.txt': 1, 'batch6.txt': 1, 'batch3_d201_220.txt': 1, 'batch4.txt': 1, 'batch3_d221_240.txt': 1, 'batch3_d241_260.txt': 1, 'batch3_d281_300.txt': 1, 'batch3_d261_280.txt': 1, 'batch3.txt': 1, 'batch_111_120.txt': 1, 'batch_101_110.txt': 1, 'batch1_results_d021_040.txt': 1, 'batch1_results_d041_060.txt': 1, 'batch2_results.txt': 1, 'batch1_results_d061_080.txt': 1, 'batch5_results.txt': 1, 'batch1_results_d081_100.txt': 1, 'successor_note.txt': 1}

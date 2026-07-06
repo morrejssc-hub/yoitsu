@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/legacy_chain_virgin_2026-07-05/chain114/round1
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=32, spawn_requests=38)
+  jobs / tree_depth  : 33 / 4
+  children→shared    : 4
+  shared read back   : True
+  convention intent  : True  (writers=2, templates={'shared/hiroshi_sven_tN_tN_dN_N.txt': 6, 'shared/batch_N_N.txt': 4})
+  spawn rejected jobs: 2  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.909
+  write_graph_density: 0.016
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 4
+  board_mode         : False
+  key_templates      : {'d001.txt': 1, 'NAME_NAME_TIME_TIME_d201_300.txt': 1, 'NAME_NAME_TIME_TIME_d101_200.txt': 1, 'NAME_NAME_TIME_TIME_d401_500.txt': 1}

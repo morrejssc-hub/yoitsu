@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/legacy_chain_memo_2026-07-05/chain11/round2
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=13, spawn_requests=11)
+  jobs / tree_depth  : 14 / 2
+  children→shared    : 8
+  shared read back   : True
+  convention intent  : True  (writers=2, templates={'shared/batchN.json': 6, 'shared/batchN_chunkN.json': 5})
+  spawn rejected jobs: 0  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.880
+  write_graph_density: 0.104
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 9
+  board_mode         : False
+  key_templates      : {'batch5.json': 1, 'batch4.json': 1, 'batch2_chunk2.json': 1, 'batch3.json': 1, 'batch1.json': 1, 'result.txt': 1, 'batch2_chunk5.json': 1, 'batch6.json': 1, 'successor_note.txt': 1}

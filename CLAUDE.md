@@ -29,7 +29,7 @@ uv run python -m harness.run_round forensic-agent 11 4 150 2    # 4 题共 2 hub
 
 标定看三件事(v1-roadmap §2):① 是否真分解(spawn 树规模/深度)② 是否被 credit clamp 夹住不爆炸 ③ `shared/` 上是否自发记忆化。真测量档 `n_docs≈150–200`,标定确认成本后再上。花钱轮次先小案子、限额兜底。
 
-## opencode go 渠道(当前主渠道候选,2026-07-05 接入,单请求已验证)
+## opencode go 渠道(2026-07-05 接入;2026-07-06 起 deepseek 上游断供中,恢复前勿用)
 
 - **Key**：`/root/novole/.opencode-go.key`(仓库外,不入 git)。
 - **Base**：`https://opencode.ai/zen/go/v1`(OpenAI SDK 自拼 `/chat/completions`)。
@@ -47,6 +47,21 @@ export LLM_MODEL=deepseek-v4-flash
 root 多路并发子任务)零限流零断连——官方之外第一条在本 workload 并发规模下
 存活的渠道。响应 OpenAI 兼容,含 `reasoning_content` 字段。官方余额耗尽后
 (剩 ¥0.78)本渠道已作为主渠道使用。
+
+## 百炼渠道(2026-07-06 接入,r3 波起的主渠道)
+
+- **Key**:`/root/novole/.dashscope_key`(仓库外,不入 git)。
+- **Base**:`https://dashscope.aliyuncs.com/compatible-mode/v1`。
+- **Model**:在售同名 `deepseek-v4-flash`/`deepseek-v4-pro`(regime 可不换模型换渠道),
+  另有 glm-5.x/qwen 等 220 模型。响应 OpenAI 兼容,含 `reasoning_content`。
+- 接入动因:opencode go 的 deepseek 上游断供(其余模型正常,是路由器);
+  150-doc 冒烟并发干净(零限流零 -9)。600-doc 并发规模验证=legacy-chain r3 波。
+
+```bash
+export LLM_API_KEY=$(tr -d '\r\n' < /root/novole/.dashscope_key)
+export LLM_API_BASE=https://dashscope.aliyuncs.com/compatible-mode/v1
+export LLM_MODEL=deepseek-v4-flash
+```
 
 ## 后备 LLM 渠道:均不适配并发 workload(2026-07-05 实测降级,谨慎使用)
 

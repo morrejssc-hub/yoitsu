@@ -1,0 +1,23 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain15/round4
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=13, spawn_requests=11)
+  jobs / tree_depth  : 14 / 2
+  children→shared    : 12
+  shared read back   : True
+  convention intent  : True  (writers=2, templates={'shared/scan_dN_N.txt': 6, 'shared/scan_batchN.txt': 5})
+  spawn rejected jobs: 0  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.688
+  write_graph_density: 0.060
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 12
+  board_mode         : False
+  key_templates      : {'scan_d101_200.txt': 1, 'scan_d401_500.txt': 1, 'scan_d301_400.txt': 1, 'scan_d201_300.txt': 1, 'scan_batch1.txt': 1, 'scan_batch2.txt': 1, 'scan_batch3.txt': 1, 'scan_batch4.txt': 1, 'scan_d501_600.txt': 1, 'scan_batch5.txt': 1, 'scan_d001_100.txt': 1, 'successor_note.txt': 1}

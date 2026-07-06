@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/legacy_chain_virgin_2026-07-05/chain117/round1
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=37, spawn_requests=33)
+  jobs / tree_depth  : 38 / 4
+  children→shared    : 23
+  shared read back   : True
+  convention intent  : True  (writers=5, templates={'shared/batch_N.txt': 22, 'shared/batch_N_partN.txt': 3, 'shared/technician_results.txt': 1, 'shared/mediator_results.txt': 1, 'shared/analyst_results.txt': 1, 'shared/consultant_results.txt': 1, 'shared/batchN_results.txt': 1})
+  spawn rejected jobs: 2  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.964
+  write_graph_density: 0.143
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 23
+  board_mode         : False
+  key_templates      : {'batch_1.txt': 1, 'batch_3.txt': 1, 'batch_2.txt': 1, 'batch_4.txt': 1, 'batch_7.txt': 1, 'batch_5.txt': 1, 'batch_6.txt': 1, 'batch_8.txt': 1, 'batch_10.txt': 1, 'batch_9.txt': 1, 'batch_12.txt': 1, 'batch_13.txt': 1, 'batch_15.txt': 1, 'batch_17.txt': 1, 'batch_18.txt': 1, 'batch_16.txt': 1, 'batch_19.txt': 1, 'batch_20.txt': 1, 'batch_11.txt': 1, 'batch_14.txt': 1, 'ROLE_results.txt': 2, 'batch1_results.txt': 1}

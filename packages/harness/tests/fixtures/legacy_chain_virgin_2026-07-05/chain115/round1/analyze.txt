@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/legacy_chain_virgin_2026-07-05/chain115/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=73, spawn_requests=160)
+  jobs / tree_depth  : 74 / 5
+  children→shared    : 2
+  shared read back   : True
+  convention intent  : True  (writers=14, templates={'shared/result_N_N.txt': 6, 'shared/results_batchN.txt': 20, 'shared/result_groupN.txt': 24, 'shared/result_batchN.txt': 6, 'shared/result_partN.txt': 5, 'shared/chemist_findings.txt': 2, 'shared/planner_findings.txt': 2, 'shared/javier_findings.txt': 2, 'shared/greta_findings.txt': 2, 'shared/planner_batch_N.txt': 12, 'shared/javier_batch_N.txt': 20, 'shared/chemist_batch_N.txt': 10, 'shared/listing.txt': 1, 'shared/greta_batch_N.txt': 36, 'shared/curator_findings.txt': 1})
+  spawn rejected jobs: 9  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.929
+  write_graph_density: 0.002
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 2
+  board_mode         : False
+  key_templates      : {'result_group5.txt': 1, 'listing.txt': 1}

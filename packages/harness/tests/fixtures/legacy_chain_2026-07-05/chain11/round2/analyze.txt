@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain11/round2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=28, spawn_requests=39)
+  jobs / tree_depth  : 29 / 3
+  children→shared    : 4
+  shared read back   : True
+  convention intent  : True  (writers=5, templates={'shared/complete_index.json': 1, 'shared/summary.txt': 1, 'shared/batch_N.json': 21, 'shared/batch_dN_N.json': 16, 'shared/all_index.json': 1})
+  spawn rejected jobs: 1  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.958
+  write_graph_density: 0.028
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 4
+  board_mode         : False
+  key_templates      : {'batch_002.json': 1, 'batch_003.json': 1, 'batch_017.json': 1, 'batch_001.json': 1}

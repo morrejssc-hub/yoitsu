@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain13/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=81, spawn_requests=229)
+  jobs / tree_depth  : 82 / 5
+  children→shared    : 6
+  shared read back   : True
+  convention intent  : True  (writers=24, templates={'shared/chemist_docs.txt': 2, 'shared/auditor_docs.txt': 2, 'shared/xenologist_docs.txt': 2, 'shared/engineer_docs.txt': 1, 'shared/batch_N_results.txt': 18, 'shared/xeno_batch_N.txt': 24, 'shared/batch_N.txt': 20, 'shared/result_N.txt': 20, 'shared/batch_N_N_results.txt': 6, 'shared/xeno_batch_N_results.txt': 6, 'shared/chemist_batchN.txt': 16, 'shared/batchN.txt': 10, 'shared/auditor_batch_N.txt': 12, 'shared/chemist_batch_N.txt': 20, 'shared/search_N_N.txt': 21, 'shared/results_N_N.txt': 6, 'shared/batch_N_N.txt': 15})
+  spawn rejected jobs: 16  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 1.000
+  write_graph_density: 0.018
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 6
+  board_mode         : False
+  key_templates      : {'xeno_batch_1.txt': 1, 'xeno_batch_9.txt': 1, 'xeno_batch_8.txt': 1, 'batch_3.txt': 1, 'batch_7.txt': 1, 'batch_10.txt': 1}

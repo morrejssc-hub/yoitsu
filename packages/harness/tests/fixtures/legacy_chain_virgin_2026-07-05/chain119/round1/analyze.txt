@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/legacy_chain_virgin_2026-07-05/chain119/round1
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=27, spawn_requests=49)
+  jobs / tree_depth  : 28 / 5
+  children→shared    : 11
+  shared read back   : True
+  convention intent  : True  (writers=7, templates={'shared/batchN_results.txt': 6, 'shared/batchN_results_dN_N.txt': 5, 'shared/batchN_partN.txt': 10, 'shared/batchN_remaining_results.txt': 1, 'shared/batchNa_results.txt': 1, 'shared/batchNb_results.txt': 1, 'shared/gap_dN_dN_results.txt': 3, 'shared/batch_dN_dN.txt': 8, 'shared/search_dN_dN.txt': 12})
+  spawn rejected jobs: 4  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.974
+  write_graph_density: 0.081
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 11
+  board_mode         : False
+  key_templates      : {'batch1_results.txt': 1, 'batch5_results.txt': 1, 'batch2_results.txt': 1, 'batch4_results_d301_320.txt': 1, 'batch4_results_d321_340.txt': 1, 'batch6_results.txt': 1, 'batch4a_results.txt': 1, 'batch3_remaining_results.txt': 1, 'batch4b_results.txt': 1, 'gap_d361_d370_results.txt': 1, 'gap_d381_d400_results.txt': 1}

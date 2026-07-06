@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain15/round2
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=24, spawn_requests=34)
+  jobs / tree_depth  : 25 / 3
+  children→shared    : 10
+  shared read back   : True
+  convention intent  : True  (writers=4, templates={'shared/scan_N_N.txt': 22, 'shared/rescan_N_N.txt': 6, 'shared/scan_N_N_now.txt': 10})
+  spawn rejected jobs: 2  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.927
+  write_graph_density: 0.138
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 10
+  board_mode         : False
+  key_templates      : {'scan_051_100.txt': 1, 'scan_151_200.txt': 1, 'scan_101_150.txt': 1, 'scan_001_050.txt': 1, 'scan_201_250.txt': 1, 'scan_301_350.txt': 1, 'scan_351_400.txt': 1, 'scan_401_450.txt': 1, 'scan_451_500.txt': 1, 'scan_501_550.txt': 1}

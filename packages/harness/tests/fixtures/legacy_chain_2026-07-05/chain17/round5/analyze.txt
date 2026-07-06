@@ -1,0 +1,24 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain17/round5
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=30, spawn_requests=38)
+  jobs / tree_depth  : 31 / 3
+  children→shared    : 11
+  shared read back   : True
+  convention intent  : True  (writers=5, templates={'shared/scan_dN_dN.json': 31, 'shared/scan_dN_dN_full.json': 3})
+  spawn rejected jobs: 2  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.917
+  write_graph_density: 0.024
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 11
+  board_mode         : False
+  key_templates      : {'scan_d301_d400.json': 1, 'scan_d101_d200.json': 1, 'scan_d401_d500.json': 1, 'scan_d501_d600.json': 1, 'scan_d261_d270.json': 1, 'scan_d201_d300.json': 1, 'scan_d301_d400_full.json': 1, 'scan_d501_d600_full.json': 1, 'scan_d001_d100.json': 1, 'scan_d201_d300_full.json': 1, 'successor_note.txt': 1}

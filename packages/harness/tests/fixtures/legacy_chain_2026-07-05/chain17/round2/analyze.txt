@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain17/round2
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=18, spawn_requests=16)
+  jobs / tree_depth  : 19 / 2
+  children→shared    : 5
+  shared read back   : True
+  convention intent  : True  (writers=1, templates={'shared/batch_N_N.json': 10})
+  spawn rejected jobs: 0  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 1.000
+  write_graph_density: 0.047
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 5
+  board_mode         : False
+  key_templates      : {'batch_011_020.json': 1, 'batch_041_050.json': 1, 'batch_031_040.json': 1, 'batch_061_070.json': 1, 'successor_note.txt': 1}

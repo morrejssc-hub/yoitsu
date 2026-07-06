@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/legacy_chain_memo_2026-07-05/chain11/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=58, spawn_requests=152)
+  jobs / tree_depth  : 59 / 5
+  children→shared    : 2
+  shared read back   : True
+  convention intent  : True  (writers=14, templates={'shared/results_batchN.txt': 34, 'shared/batchN_results.txt': 6, 'shared/batchN_partN.txt': 10, 'shared/batch_dN_dN.json': 12, 'shared/batchN.json': 20, 'shared/batch_N_results.json': 13, 'shared/result_N_N.json': 10, 'shared/results_N.json': 6, 'shared/list.txt': 1})
+  spawn rejected jobs: 11  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.714
+  write_graph_density: 0.001
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 2
+  board_mode         : False
+  key_templates      : {'list.txt': 1, 'batch_1_results.json': 1}

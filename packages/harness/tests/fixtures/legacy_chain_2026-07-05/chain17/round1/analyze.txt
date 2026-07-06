@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain17/round1
+
+## P1 — decomposition & assembly
+  failure_class      : non_decompose
+  decomposed         : False  (children=0, spawn_requests=0)
+  jobs / tree_depth  : 1 / 0
+  children→shared    : 0
+  shared read back   : False
+  convention intent  : False  (writers=0, templates={})
+  spawn rejected jobs: 0  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : partial / budget_exhausted / endgame
+  note               : single agent, no spawn — structurally cannot assemble multi-evidence deliverable
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.000
+  write_graph_density: 0.000
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 0
+  board_mode         : False
+  key_templates      : {}

@@ -1,0 +1,23 @@
+# run: packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain15/round3
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=55, spawn_requests=77)
+  jobs / tree_depth  : 56 / 4
+  children→shared    : 16
+  shared read back   : True
+  convention intent  : True  (writers=12, templates={'shared/scan_N_N.txt': 34, 'shared/batch_N_N.txt': 22, 'shared/result_N.txt': 20})
+  spawn rejected jobs: 5  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.969
+  write_graph_density: 0.050
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 16
+  board_mode         : False
+  key_templates      : {'scan_101_200.txt': 1, 'scan_301_400.txt': 1, 'scan_501_600.txt': 1, 'scan_081_100.txt': 1, 'batch_201_210.txt': 1, 'batch_231_240.txt': 1, 'batch_241_250.txt': 1, 'scan_401_420.txt': 1, 'scan_441_460.txt': 1, 'scan_461_480.txt': 1, 'batch_101_120.txt': 1, 'scan_421_500.txt': 1, 'batch_161_180.txt': 1, 'scan_256_270.txt': 1, 'scan_271_285.txt': 1, 'successor_note.txt': 1}

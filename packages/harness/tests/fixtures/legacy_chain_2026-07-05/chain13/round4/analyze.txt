@@ -1,0 +1,23 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain13/round4
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=25, spawn_requests=30)
+  jobs / tree_depth  : 26 / 3
+  children→shared    : 11
+  shared read back   : True
+  convention intent  : True  (writers=4, templates={'shared/phaseN_batchN.txt': 6, 'shared/persons_batchN.txt': 6, 'shared/phaseN_bN_subN.txt': 5, 'shared/persons_bN_subN.txt': 5, 'shared/batchN_results.txt': 10, 'shared/phaseN_dN_dN.txt': 9, 'shared/persons_dN_dN.txt': 9})
+  spawn rejected jobs: 1  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.966
+  write_graph_density: 0.089
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 20
+  board_mode         : False
+  key_templates      : {'persons_batch3.txt': 1, 'phase1_batch3.txt': 1, 'persons_batch4.txt': 1, 'phase1_batch4.txt': 1, 'persons_batch1.txt': 1, 'phase1_batch1.txt': 1, 'persons_batch5.txt': 1, 'phase1_batch5.txt': 1, 'persons_b2_sub1.txt': 1, 'phase1_b2_sub1.txt': 1, 'persons_b2_sub2.txt': 1, 'phase1_b2_sub2.txt': 1, 'persons_b2_sub3.txt': 1, 'phase1_b2_sub3.txt': 1, 'persons_b2_sub5.txt': 1, 'phase1_b2_sub5.txt': 1, 'batch8_results.txt': 1, 'persons_batch2.txt': 1, 'phase1_batch2.txt': 1, 'successor_note.txt': 1}

@@ -1,0 +1,24 @@
+# run: packages/harness/tests/fixtures/legacy_chain_memo_2026-07-05/chain17/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:spawn_rejected
+  decomposed         : True  (children=71, spawn_requests=195)
+  jobs / tree_depth  : 72 / 6
+  children→shared    : 0
+  shared read back   : False
+  convention intent  : True  (writers=21, templates={'shared/results_a.txt': 1, 'shared/results_b.txt': 11, 'shared/results_c.txt': 1, 'shared/results_d.txt': 1, 'shared/results_e.txt': 1, 'shared/results_f.txt': 1, 'shared/found_curator_N.json': 10, 'shared/results_N_N.txt': 5, 'shared/result_dN_N.json': 11, 'shared/results_d_partN.txt': 6, 'shared/result_N_N.json': 14, 'shared/batch_N_N.json': 30, 'shared/researcher_results.txt': 2, 'shared/xenologist_results.txt': 2, 'shared/translator_results.txt': 3, 'shared/curator_results.txt': 2, 'shared/batch_N_results.txt': 12, 'shared/curator_batch_N.txt': 10, 'shared/batch_N.txt': 22, 'shared/batchN_results.txt': 16, 'shared/xenologist_batchN.txt': 12, 'shared/researcher_partN.txt': 12, 'shared/file_list.txt': 1})
+  spawn rejected jobs: 16  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : addressing convention EMERGED in spawn goals (['shared/batchN_results.txt', 'shared/batch_N.txt', 'shared/batch_N_N.json', 'shared/batch_N_results.txt', 'shared/curator_batch_N.txt', 'shared/curator_results.txt', 'shared/file_list.txt', 'shared/found_curator_N.json', 'shared/researcher_partN.txt', 'shared/researcher_results.txt', 'shared/result_N_N.json', 'shared/result_dN_N.json', 'shared/results_N_N.txt', 'shared/results_a.txt', 'shared/results_b.txt', 'shared/results_c.txt', 'shared/results_d.txt', 'shared/results_d_partN.txt', 'shared/results_e.txt', 'shared/results_f.txt', 'shared/translator_results.txt', 'shared/xenologist_batchN.txt', 'shared/xenologist_results.txt']) but 16 job(s) had their writer sub-tasks budget-rejected & silently dropped — writes never landed (instrument artifact, not a capability null)
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.000
+  write_graph_density: 0.000
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 0
+  board_mode         : False
+  key_templates      : {}

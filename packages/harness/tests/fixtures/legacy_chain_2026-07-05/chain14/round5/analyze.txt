@@ -1,0 +1,24 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain14/round5
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=61, spawn_requests=129)
+  jobs / tree_depth  : 62 / 4
+  children→shared    : 3
+  shared read back   : True
+  convention intent  : True  (writers=7, templates={'shared/niamh_docs.json': 1, 'shared/leopold_docs.json': 1, 'shared/batch_N.json': 17, 'shared/batch_N_N.json': 26, 'shared/batch_N_partN.json': 3, 'shared/range_N_N.json': 4})
+  spawn rejected jobs: 8  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 1.000
+  write_graph_density: 0.007
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 3
+  board_mode         : False
+  key_templates      : {'batch_01.json': 1, 'batch_06.json': 1, 'batch_09.json': 1}

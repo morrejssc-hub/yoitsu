@@ -1,0 +1,23 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_2026-07-05/chain15/round5
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=18, spawn_requests=16)
+  jobs / tree_depth  : 19 / 2
+  children→shared    : 16
+  shared read back   : True
+  convention intent  : True  (writers=2, templates={'shared/scan_dN_dN.txt': 6, 'shared/scan_N_N.txt': 10})
+  spawn rejected jobs: 0  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.840
+  write_graph_density: 0.058
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 17
+  board_mode         : False
+  key_templates      : {'scan_d201_d300.txt': 1, 'scan_d001_d100.txt': 1, 'scan_d101_d200.txt': 1, 'scan_d301_d400.txt': 1, 'scan_411_420.txt': 1, 'scan_431_440.txt': 1, 'scan_401_410.txt': 1, 'scan_441_450.txt': 1, 'scan_d501_d600.txt': 1, 'scan_461_470.txt': 1, 'scan_451_460.txt': 1, 'scan_471_480.txt': 1, 'scan_481_490.txt': 1, 'scan_491_500.txt': 1, 'scan_421_430.txt': 1, 'scan_d401_d500.txt': 1, 'successor_note.txt': 1}
