@@ -1,0 +1,24 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_virgin_r4_2026-07-06/chain319/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=67, spawn_requests=122)
+  jobs / tree_depth  : 68 / 4
+  children→shared    : 16
+  shared read back   : True
+  convention intent  : True  (writers=16, templates={'shared/roles_found.txt': 1, 'shared/tN_found.txt': 2, 'shared/batchN_results.txt': 64, 'shared/batch_N_N.txt': 30, 'shared/batchN_partN.txt': 9, 'shared/batchN_final.txt': 1, 'shared/tN_files.txt': 2, 'shared/txN_txN_files.txt': 1, 'shared/batch_N.txt': 6, 'shared/txN_txN_batchN.txt': 6, 'shared/range_N_N_results.txt': 4})
+  spawn rejected jobs: 10  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.993
+  write_graph_density: 0.035
+  rewrite_rate       : 0.231
+  dag_overlap        : 0.000
+  non_memo_writes    : 16
+  board_mode         : False
+  key_templates      : {'batch4_results.txt': 2, 'batch3_results.txt': 1, 'batch1_results.txt': 1, 'batch2_results.txt': 1, 'batch8_results.txt': 1, 'batch6_results.txt': 1, 'batch7_results.txt': 1, 'batch5_results.txt': 2, 'batch10_results.txt': 1, 'batch9_results.txt': 2, 'batch_1_50.txt': 1, 'batch_201_250.txt': 1, 'batch12_results.txt': 1}

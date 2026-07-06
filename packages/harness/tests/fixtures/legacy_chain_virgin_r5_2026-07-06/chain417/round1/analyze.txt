@@ -1,0 +1,23 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_virgin_r5_2026-07-06/chain417/round1
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=30, spawn_requests=42)
+  jobs / tree_depth  : 31 / 4
+  children→shared    : 10
+  shared read back   : True
+  convention intent  : True  (writers=5, templates={'shared/role_definitions.txt': 1, 'shared/batch_N_N.txt': 11, 'shared/time_location_search.txt': 1, 'shared/batch_N_N_results.txt': 3})
+  spawn rejected jobs: 2  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.884
+  write_graph_density: 0.037
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 10
+  board_mode         : False
+  key_templates      : {'batch_301_400.txt': 1, 'batch_201_300.txt': 1, 'batch_101_200.txt': 1, 'batch_401_500.txt': 1, 'batch_501_600.txt': 1, 'batch_041_060.txt': 1, 'role_definitions.txt': 1, 'batch_381_400_results.txt': 1, 'batch_491_500_results.txt': 1, 'time_location_search.txt': 1}

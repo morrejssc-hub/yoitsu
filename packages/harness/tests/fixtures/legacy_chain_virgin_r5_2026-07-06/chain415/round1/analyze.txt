@@ -1,0 +1,23 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_virgin_r5_2026-07-06/chain415/round1
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=36, spawn_requests=32)
+  jobs / tree_depth  : 37 / 4
+  children→shared    : 20
+  shared read back   : True
+  convention intent  : True  (writers=8, templates={'shared/role_info_N.txt': 3, 'shared/batch_N_N.txt': 10, 'shared/batch_N.txt': 11, 'shared/batchN_results.txt': 3, 'shared/missing_batch_results.txt': 1, 'shared/gap_N_N.txt': 4})
+  spawn rejected jobs: 1  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.980
+  write_graph_density: 0.110
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 20
+  board_mode         : False
+  key_templates      : {'batch_201_225.txt': 1, 'batch_226_250.txt': 1, 'batch_251_275.txt': 1, 'batch_276_300.txt': 1, 'batch_301_325.txt': 1, 'batch_351_375.txt': 1, 'batch_326_350.txt': 1, 'batch_376_400.txt': 1, 'batch_3.txt': 1, 'batch_2.txt': 1, 'role_info_2.txt': 1, 'batch_4.txt': 1, 'batch_6.txt': 1, 'batch_7.txt': 1, 'batch_501_600.txt': 1, 'batch_401_500.txt': 1, 'batch_1.txt': 1, 'role_info_3.txt': 1, 'batch2_results.txt': 1, 'missing_batch_results.txt': 1}

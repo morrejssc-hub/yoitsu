@@ -1,0 +1,24 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_virgin_r5_2026-07-06/chain411/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=66, spawn_requests=192)
+  jobs / tree_depth  : 67 / 4
+  children→shared    : 3
+  shared read back   : True
+  convention intent  : True  (writers=14, templates={'shared/dN_N_results.txt': 11, 'shared/results_batchN.txt': 18, 'shared/xenologist_N_N.txt': 5, 'shared/batch_N_N.txt': 10, 'shared/results_batchN_partN.txt': 10, 'shared/batchN_results.txt': 42, 'shared/batchN.txt': 12, 'shared/archivist_results.txt': 1, 'shared/dispatcher_results.txt': 1, 'shared/xenologist_results.txt': 1, 'shared/scheduler_results.txt': 1})
+  spawn rejected jobs: 17  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.960
+  write_graph_density: 0.006
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 3
+  board_mode         : False
+  key_templates      : {'results_batch9.txt': 1, 'batch3_results.txt': 1, 'batch6_results.txt': 1}

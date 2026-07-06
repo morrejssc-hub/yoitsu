@@ -1,0 +1,23 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_virgin_r4_2026-07-06/chain314/round1
+
+## P1 — decomposition & assembly
+  failure_class      : solved
+  decomposed         : True  (children=39, spawn_requests=74)
+  jobs / tree_depth  : 40 / 4
+  children→shared    : 6
+  shared read back   : True
+  convention intent  : True  (writers=6, templates={'shared/matches_N_N.json': 31, 'shared/greta_oscar_N_N.txt': 6, 'shared/batchN.txt': 10})
+  spawn rejected jobs: 6  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : True
+  root status/code   : complete /  / 
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.967
+  write_graph_density: 0.019
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 6
+  board_mode         : False
+  key_templates      : {'matches_1_100.json': 1, 'NAME_NAME_201_300.txt': 1, 'NAME_NAME_101_200.txt': 1, 'NAME_NAME_301_400.txt': 1, 'NAME_NAME_1_100.txt': 1, 'NAME_NAME_401_500.txt': 1}

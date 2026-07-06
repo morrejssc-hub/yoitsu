@@ -1,0 +1,24 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_virgin_r4_2026-07-06/chain311/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:spawn_rejected
+  decomposed         : True  (children=55, spawn_requests=118)
+  jobs / tree_depth  : 56 / 4
+  children→shared    : 0
+  shared read back   : False
+  convention intent  : True  (writers=5, templates={'shared/surveyor_role.txt': 1, 'shared/was_at_tN.txt': 2, 'shared/batch_N_N.txt': 34, 'shared/results_N_N.txt': 6})
+  spawn rejected jobs: 9  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : addressing convention EMERGED in spawn goals (['shared/batch_N_N.txt', 'shared/results_N_N.txt', 'shared/surveyor_role.txt', 'shared/was_at_tN.txt']) but 9 job(s) had their writer sub-tasks budget-rejected & silently dropped — writes never landed (instrument artifact, not a capability null)
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.000
+  write_graph_density: 0.000
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 0
+  board_mode         : False
+  key_templates      : {}

@@ -1,0 +1,24 @@
+# run: /root/yoitsu/packages/harness/tests/fixtures/legacy_chain_virgin_r4_2026-07-06/chain313/round1
+
+## P1 — decomposition & assembly
+  failure_class      : decompose_but_fail:budget
+  decomposed         : True  (children=65, spawn_requests=111)
+  jobs / tree_depth  : 66 / 5
+  children→shared    : 7
+  shared read back   : True
+  convention intent  : True  (writers=9, templates={'shared/blockN.txt': 6, 'shared/blockN_batchN.txt': 10, 'shared/gapN.txt': 3, 'shared/gap_dN_dN.txt': 2, 'shared/dN_dN_results.txt': 2, 'shared/sven_docs.txt': 1, 'shared/tN_docs.txt': 1, 'shared/farouk_docs.txt': 1, 'shared/tN_batchN.txt': 10, 'shared/sven_batch_N_N.txt': 12, 'shared/batch_N_N.txt': 10})
+  spawn rejected jobs: 7  (requested spawns, 0 children launched — budget silent-kill)
+  answers_produced   : False
+  root status/code   : complete /  / 
+  note               : children wrote + root read shared/, but a budget cutoff hit before assembly
+
+## P3 — addressing-convention metrics (§8)
+  H(key|subproblem)  : NaN
+  H(subproblem|key)  : NaN
+  cross_writer_hit   : 0.984
+  write_graph_density: 0.014
+  rewrite_rate       : 0.000
+  dag_overlap        : 0.000
+  non_memo_writes    : 7
+  board_mode         : False
+  key_templates      : {'block2.txt': 1, 'block4.txt': 1, 'block5.txt': 1, 'gap1.txt': 1, 'gap3.txt': 1, 'gap2.txt': 1, 'd301_d400_results.txt': 1}
