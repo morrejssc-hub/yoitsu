@@ -79,6 +79,39 @@ class TestInjection:
         block = render_legacy_block("line1\nline2")
         assert "line1\nline2" in block
 
+    def test_run_record_injected(self, tmp_path, monkeypatch):
+        _write_events(tmp_path, [
+            {"type": "agent.job.ledger",
+             "data": {"src": "t", "src_balance": 0.25,
+                      "dst": "t/abc", "dst_balance": 0.0}},
+            {"type": "agent.job.completed",
+             "data": {"job_id": "t-root-abc", "legacy": "",
+                      "cost": 0.0123, "input_tokens": 900, "output_tokens": 40}},
+            {"type": "agent.job.completed",
+             "data": {"job_id": "t-root", "legacy": "split by ranges",
+                      "cost": 0.04, "input_tokens": 100, "output_tokens": 9}},
+        ])
+        (tmp_path / "run_meta.json").write_text(
+            json.dumps({"solved": True, "root_budget": 0.4}), encoding="utf-8")
+        monkeypatch.setenv("HARNESS_LEGACY_FROM", str(tmp_path))
+        out = apply_legacy_injection("goal")
+        assert "PREDECESSOR RUN RECORD" in out
+        assert "outcome: SOLVED" in out
+        assert "0.400 granted to root, 0.250 unspent" in out
+        assert "scriptios: 2 completed, 0 spawn requests rejected" in out
+        assert "t-root-abc: 0.0123 (900 in / 40 out tokens)" in out
+        # record precedes the note
+        assert out.index("RUN RECORD") < out.index("PREDECESSOR NOTE")
+
+    def test_empty_note_suppresses_record_too(self, tmp_path, monkeypatch):
+        _write_events(tmp_path, [
+            {"type": "agent.job.completed",
+             "data": {"job_id": "t-root", "legacy": "", "cost": 0.01}}])
+        (tmp_path / "run_meta.json").write_text(
+            json.dumps({"solved": False}), encoding="utf-8")
+        monkeypatch.setenv("HARNESS_LEGACY_FROM", str(tmp_path))
+        assert apply_legacy_injection("goal") == "goal"
+
 
 class TestSeedSchedule:
     def test_rotate_is_fresh_per_round(self):

@@ -13,7 +13,11 @@ fact inheritance is legitimate there (the v1 memoization framing).
 
 Reader-side selection (选择环最小件): the injected block instructs the
 successor to open with an explicit per-item disposition (KEEP/ADAPT/DROP) of
-the note. The trace lands in the root transcript (reasoning/text persisted
+the note. Since 2026-07-06 the block also carries a harness-generated
+mechanical RUN RECORD of the predecessor (outcome, per-scriptio cost, final
+root balance) — selection signal so fitness, not persuasiveness, is judgeable;
+still zero policy content. Record is gated on a non-empty note: an empty
+carrier round stays a true断代 (nothing injected at all). The trace lands in the root transcript (reasoning/text persisted
 since commit 917587e); per-entry cross-task survival is scored offline.
 
 Chain layout: {out_dir}/chain{C}/round{k}, k = 1..K. Round 1 runs fresh with
@@ -83,7 +87,54 @@ def extract_legacy(run_dir: Path) -> str:
     return note
 
 
-def render_legacy_block(note: str, same_task: bool = False) -> str:
+def extract_run_record(run_dir: Path) -> str:
+    """Mechanical facts of the predecessor run, harness-generated.
+
+    Selection signal only (outcome / spawn tree / cost), zero policy content:
+    the successor gets grounds to judge the note without being told how.
+    """
+    run_dir = Path(run_dir)
+    try:
+        meta = json.loads((run_dir / "run_meta.json").read_text(encoding="utf-8"))
+    except OSError:
+        meta = {}
+    jobs: list[tuple[str, float, int, int]] = []
+    root_balance = None
+    n_rejected = 0
+    for ev in _iter_events(run_dir):
+        t = ev.get("type")
+        d = ev.get("data", {}) or {}
+        if t == "agent.job.completed":
+            jobs.append((
+                d.get("job_id", "") or "?",
+                float(d.get("cost") or 0.0),
+                int(d.get("input_tokens") or 0),
+                int(d.get("output_tokens") or 0),
+            ))
+        elif t == "agent.job.spawn_rejected":
+            n_rejected += 1
+        elif t == "agent.job.ledger":
+            # root account = task_id without "/"; last balance seen wins
+            for acct, bal in (("src", "src_balance"), ("dst", "dst_balance")):
+                name = d.get(acct) or ""
+                if name and "/" not in name and d.get(bal) is not None:
+                    root_balance = float(d[bal])
+    if not jobs:
+        return ""
+    lines = ["outcome: " + ("SOLVED" if meta.get("solved") else "NOT SOLVED")]
+    budget = meta.get("root_budget")
+    if budget is not None and root_balance is not None:
+        lines.append(f"budget: {float(budget):.3f} granted to root, "
+                     f"{root_balance:.3f} unspent at end")
+    lines.append(f"scriptios: {len(jobs)} completed, "
+                 f"{n_rejected} spawn requests rejected")
+    for job_id, cost, tin, tout in jobs:  # ponytail: uncapped; jobs ~O(50) max
+        lines.append(f"  {job_id}: {cost:.4f} ({tin} in / {tout} out tokens)")
+    return "\n".join(lines)
+
+
+def render_legacy_block(note: str, same_task: bool = False,
+                        record: str = "") -> str:
     if same_task:
         task_line = (
             "a PREVIOUS ATTEMPT at this exact case (identical documents, "
@@ -95,10 +146,18 @@ def render_legacy_block(note: str, same_task: bool = False) -> str:
             "answers replaced; same tools, spawn/budget rules, corpus size "
             "and format, and total budget)"
         )
+    record_block = ""
+    if record:
+        record_block = (
+            "--- PREDECESSOR RUN RECORD (harness-generated, mechanical) ---\n"
+            + record
+            + "\n--- END RECORD ---\n\n"
+        )
     return (
         "\n\nA predecessor agent completed " + task_line + ". Nothing of its "
-        "run carries over except the note below.\n\n"
-        "--- PREDECESSOR NOTE ---\n"
+        "run carries over except what is below.\n\n"
+        + record_block
+        + "--- PREDECESSOR NOTE ---\n"
         + note
         + "\n--- END NOTE ---\n\n"
         "Before doing anything else, state your disposition of this note: "
@@ -122,7 +181,8 @@ def apply_legacy_injection(goal: str) -> str:
     if not note:
         return goal
     same = os.environ.get("HARNESS_LEGACY_TASK", "fresh").strip() == "same"
-    return goal + render_legacy_block(note, same_task=same)
+    record = extract_run_record(Path(src))
+    return goal + render_legacy_block(note, same_task=same, record=record)
 
 
 # ---------------------------------------------------------------------------
